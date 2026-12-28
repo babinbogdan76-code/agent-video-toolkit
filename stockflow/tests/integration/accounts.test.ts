@@ -27,9 +27,9 @@ async function owner() {
   return { email, headers, cookie: cookieOf(headers), user, ctx: (await loadContext(user))! };
 }
 
-const signIn = async (email: string, password: string) => {
+const signIn = async (email: string, password: string, from = info) => {
   const headers = new Headers();
-  await login(loginSchema.parse({ email, password }), request(), info, headers);
+  await login(loginSchema.parse({ email, password }), request(), from, headers);
   return cookieOf(headers);
 };
 
@@ -59,6 +59,11 @@ describe("облікові записи", () => {
     expect(await session(await signIn(email, PASSWORD))).toMatchObject({ email });
     for (let i = 0; i < 8; i++) await signIn(email, "неправильний-пароль").catch(() => undefined);
     await expect(signIn(email, PASSWORD)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    // Чужі спроби не замикають вхід власнику, який входить зі свого пристрою.
+    expect(await session(await signIn(email, PASSWORD, { ip: "198.51.100.4" }))).toMatchObject({ email });
+    // Перебір із багатьох адрес зупиняє загальний лічильник.
+    await Promise.allSettled(Array.from({ length: 60 }, (_, i) => signIn(email, "неправильний-пароль", { ip: `192.0.2.${i}` })));
+    await expect(signIn(email, PASSWORD, { ip: "198.51.100.4" })).rejects.toMatchObject({ code: "RATE_LIMITED" });
   });
 
   it("вихід завершує сеанс на сервері, а не лише стирає cookie", async () => {
@@ -86,12 +91,16 @@ describe("облікові записи", () => {
   it("зміна пароля вимагає поточний і завершує інші сеанси", async () => {
     const { email, cookie, user } = await owner();
     const other = await signIn(email, PASSWORD);
-    const change = (currentPassword: string, headers = new Headers()) => changePassword(user, changePasswordSchema.parse({ currentPassword, newPassword: "Zminenyi-parol-1" }), request(cookie), headers);
+    const change = (currentPassword: string, headers = new Headers()) => changePassword(user, changePasswordSchema.parse({ currentPassword, newPassword: "Zminenyi-parol-1" }), request(cookie), info, headers);
     await expect(change("не той пароль")).rejects.toMatchObject({ code: "VALIDATION" });
     const headers = new Headers();
     await change(PASSWORD, headers);
     expect(await session(other)).toBeNull();
     expect(await session(cookieOf(headers))).toMatchObject({ email });
+    const { tenantId } = (await loadContext(user))!;
+    const [entry] = await db().auditLog.findMany({ where: { tenantId, action: "user.password" } });
+    expect(entry).toMatchObject({ userId: user.userId, summary: "Змінено пароль", ip: info.ip });
+    expect(JSON.stringify(entry, (_, value: unknown) => (typeof value === "bigint" ? String(value) : value))).not.toContain("Zminenyi-parol-1");
   });
 
   it("сеанси: перелік пристроїв і завершення лише власних", async () => {
@@ -128,6 +137,9 @@ describe("облікові записи", () => {
     const reset = await createMemberResetLink(ctx, member.membershipId);
     await resetPassword({ token: tokenOf(reset.url), password: "Parol-pratsivnyka-1" });
     expect(await session(await signIn(email, "Parol-pratsivnyka-1"))).toMatchObject({ email });
+    // Власник бачить у журналі і посилання, яке створив, і те, що ним скористалися.
+    const actions = await db().auditLog.findMany({ where: { tenantId: ctx.tenantId, entityId: member.userId }, orderBy: { seq: "asc" }, select: { action: true } });
+    expect(actions.map((entry) => entry.action)).toEqual(["user.join", "user.reset-link", "user.password.reset"]);
   });
 
   it("наявний користувач приймає запрошення лише після входу у власний запис", async () => {

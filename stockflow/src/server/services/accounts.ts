@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import type { z } from "zod";
 import type { acceptInvitationSchema, changePasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "@/lib/schemas/auth";
 import { type RequestInfo, forwardCookies } from "@/server/api/route";
+import { recordAccountEvent } from "@/server/auth/account-events";
 import { auth } from "@/server/auth/auth";
 import type { SessionUser } from "@/server/auth/context";
 import { acceptMembership, findInvitation, hasAccount } from "@/server/auth/invitations";
@@ -11,10 +12,14 @@ import { isEmailConfigured } from "@/server/env";
 import { AppError, invalid } from "@/server/errors";
 import { type RateLimitRule, consumeRateLimit, resetRateLimit } from "@/server/rate-limit";
 
-/** Обмеження спроб. Лічильник за адресою пошти зупиняє перебір пароля навіть із багатьох IP. */
+/**
+ * Обмеження спроб. Після восьми невдалих входів чекає лише той пристрій, з якого їх робили: інакше сторонній міг би
+ * замкнути вхід самому власнику. Загальний лічильник адреси зупиняє перебір із багатьох IP.
+ */
 export const LIMITS = {
   loginIp: { name: "login:ip", limit: 30, windowSeconds: 15 * 60 },
-  loginEmail: { name: "login:email", limit: 8, windowSeconds: 15 * 60 },
+  loginEmail: { name: "login:email+ip", limit: 8, windowSeconds: 15 * 60 },
+  loginEmailTotal: { name: "login:email", limit: 60, windowSeconds: 60 * 60 },
   register: { name: "register:ip", limit: 10, windowSeconds: 60 * 60 },
   forgotIp: { name: "forgot:ip", limit: 10, windowSeconds: 60 * 60 },
   forgotEmail: { name: "forgot:email", limit: 3, windowSeconds: 60 * 60 },
@@ -34,7 +39,8 @@ const sessionHeaders = (request: Request, info: RequestInfo): Headers => {
 const codeOf = (error: unknown): string | undefined => (error instanceof APIError ? (error.body as { code?: string } | undefined)?.code : undefined);
 
 export async function login(input: z.output<typeof loginSchema>, request: Request, info: RequestInfo, responseHeaders: Headers) {
-  await consumeRateLimit(LIMITS.loginEmail, input.email);
+  const attempts = [[LIMITS.loginEmail, `${input.email} ${info.ip}`], [LIMITS.loginEmailTotal, input.email]] as const;
+  for (const [rule, subject] of attempts) await consumeRateLimit(rule, subject);
   try {
     const { headers } = await auth().api.signInEmail({ body: { ...input, rememberMe: true }, headers: sessionHeaders(request, info), returnHeaders: true });
     forwardCookies(headers, responseHeaders);
@@ -43,7 +49,7 @@ export async function login(input: z.output<typeof loginSchema>, request: Reques
     if (error instanceof APIError) throw invalid("Неправильна адреса пошти або пароль.");
     throw error;
   }
-  await resetRateLimit(LIMITS.loginEmail, input.email);
+  for (const [rule, subject] of attempts) await resetRateLimit(rule, subject);
   return { ok: true };
 }
 
@@ -95,7 +101,7 @@ export async function resetPassword(input: z.output<typeof resetPasswordSchema>)
   return { ok: true };
 }
 
-export async function changePassword(user: { userId: string }, input: z.output<typeof changePasswordSchema>, request: Request, responseHeaders: Headers) {
+export async function changePassword(user: { userId: string }, input: z.output<typeof changePasswordSchema>, request: Request, info: RequestInfo, responseHeaders: Headers) {
   await consumeRateLimit(LIMITS.password, user.userId);
   try {
     const { headers } = await auth().api.changePassword({
@@ -106,6 +112,7 @@ export async function changePassword(user: { userId: string }, input: z.output<t
     if (error instanceof APIError) throw invalid("Поточний пароль неправильний.", { currentPassword: "Перевірте пароль" });
     throw error;
   }
+  await recordAccountEvent(user.userId, "user.password", "Змінено пароль", info);
   return { ok: true };
 }
 

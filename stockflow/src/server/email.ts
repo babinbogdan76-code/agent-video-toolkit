@@ -1,7 +1,6 @@
 import "server-only";
 import { env, isEmailConfigured } from "@/server/env";
 import { AppError } from "@/server/errors";
-import { logger } from "@/server/logger";
 
 interface Email {
   to: string;
@@ -41,7 +40,8 @@ export async function sendEmail(email: Email): Promise<void> {
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
-    logger.warn("Поштовий сервіс відхилив лист", { status: response.status });
-    throw new AppError("UNAVAILABLE", "Не вдалося надіслати лист. Спробуйте пізніше.");
+    // Причину («домен не підтверджено») бачить у журналі той, хто налаштовує пошту. Адреси журнал приховує сам.
+    const { message } = (await response.json().catch(() => ({}))) as { message?: string };
+    throw new AppError("UNAVAILABLE", `Поштовий сервіс відповів кодом ${response.status}${message ? `: ${message.slice(0, 200)}` : ""}`);
   }
 }
