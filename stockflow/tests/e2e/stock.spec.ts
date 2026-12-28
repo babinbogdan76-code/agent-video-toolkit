@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { ElementHandle, Page } from "@playwright/test";
 import { expect, open, test } from "./support/fixtures";
 import { type Shop, query } from "./support/shop";
 
@@ -54,6 +54,28 @@ test("коригування: вводимо фактичну кількість
   await page.getByRole("button", { name: "Виправити залишки" }).click();
   await expect(page.getByText(/Залишки виправлено/)).toBeVisible();
   expect(await shop.stock(product)).toBe(7);
+});
+
+test("поле кількості не забирає фокус, коли людина вже перейшла в інше поле", async ({ page, shop }) => {
+  await shop.product({ name: "Склянка", quantity: "5" });
+  await open(page, "/stock/operation?type=ADJUSTMENT");
+  await pick(page, "Склянка");
+  const reason = page.getByLabel("Причина коригування");
+  await quantity(page, "Склянка").evaluate(
+    async (input: HTMLInputElement, next) => {
+      input.focus();
+      next!.focus();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    },
+    (await reason.elementHandle()) as ElementHandle<HTMLElement>,
+  );
+  await expect(reason).toBeFocused();
+  await quantity(page, "Склянка").fill("7");
+  await reason.click();
+  await quantity(page, "Склянка").click();
+  await page.waitForTimeout(100);
+  await page.keyboard.type("8");
+  await expect(quantity(page, "Склянка"), "набране замінює старе число").toHaveValue("8");
 });
 
 test("надходження зі своєю собівартістю змінює середню, а переміщення між складами ні", async ({ page, shop }) => {

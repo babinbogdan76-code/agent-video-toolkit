@@ -18,6 +18,7 @@ import { ScanCountButton } from "@/features/inventory/scan-count";
 import { type CountState, type Countable, type Counting, useCounting } from "@/features/inventory/use-counting";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, inputNumber, variantLabel } from "@/lib/format";
+import { selectOnFocus } from "@/lib/select-on-focus";
 import { UNIT_INFO } from "@/lib/units";
 import type { InventoryItemRow } from "@/server/services/inventory";
 
@@ -237,7 +238,7 @@ function CountCell({ item, state, counting }: { item: InventoryItemRow; state: C
         placeholder="–"
         value={text}
         className="h-9 w-24 text-right tabular-nums"
-        onFocus={(event) => event.currentTarget.select()}
+        onFocus={selectOnFocus}
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {

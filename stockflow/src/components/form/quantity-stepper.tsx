@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { cleanNumber } from "@/lib/schemas/common";
 import { type Dec, dec } from "@/lib/decimal";
+import { selectOnFocus } from "@/lib/select-on-focus";
 import { cn } from "@/lib/utils";
 
 interface QuantityStepperProps {
@@ -90,8 +91,7 @@ export function QuantityStepper({
         value={draft ?? value.replace(".", ",")}
         onFocus={(event) => {
           setDraft(value.replace(".", ","));
-          const input = event.currentTarget;
-          requestAnimationFrame(() => input.select());
+          selectOnFocus(event);
         }}
         onChange={(event) => type(event.target.value)}
         onBlur={(event) => commit(event.target.value)}

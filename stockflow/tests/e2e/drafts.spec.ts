@@ -26,6 +26,44 @@ const supplier = (shop: Shop, name = "Гончарня") =>
     notes: "",
   });
 
+/** Сервер виконує операцію, але ні відповідь, ні перша перевірка до телефона не доходять. Потім сторінку перезавантажують. */
+async function loseReply(page: Page, url: string, press: () => Promise<void>, message: string): Promise<void> {
+  let checks = 0;
+  await page.route(url, async (route) => {
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await page.route("**/api/operations/*", async (route) => {
+    await route.abort("connectionreset");
+    checks++;
+  });
+  await press();
+  await expect(page.getByText(message)).toBeVisible();
+  await expect.poll(() => checks).toBe(1);
+  await page.unroute(url);
+  await page.unroute("**/api/operations/*");
+  await page.reload();
+}
+
+/** Замовлена закупівля на десять одиниць, яку ще не отримали. */
+async function orderedPurchase(shop: Shop, variantId: string): Promise<string> {
+  const { id: supplierId } = await supplier(shop);
+  const { id } = await shop.call<{ id: string }>("POST", "/api/purchases", {
+    supplierId,
+    warehouseId: shop.warehouseId,
+    orderDate: new Date().toISOString().slice(0, 10),
+    expectedDate: "",
+    currency: "UAH",
+    exchangeRate: "1",
+    allocationMethod: "BY_VALUE",
+    comment: "",
+    items: [{ variantId, quantity: "10", unitPrice: "60" }],
+    costs: [],
+    place: true,
+  });
+  return id;
+}
+
 async function halfPurchase(page: Page, shop: Shop): Promise<void> {
   await shop.product({ name: "Глечик", quantity: "0", cost: "60" });
   await supplier(shop);
@@ -71,22 +109,8 @@ test("наполовину введена закупівля повертаєт�
 
 test("відповідь про закупівлю загубилася, сторінку перезавантажено: другої закупівлі немає", async ({ page, shop }) => {
   await halfPurchase(page, shop);
-  let checks = 0;
-  await page.route("**/api/purchases", async (route) => {
-    await route.fetch();
-    await route.abort("connectionreset");
-  });
-  await page.route("**/api/operations/*", async (route) => {
-    await route.abort("connectionreset");
-    checks++;
-  });
-  await page.getByRole("button", { name: "Замовити" }).click();
-  await expect(page.getByText("Невідомо, чи збережено закупівлю")).toBeVisible();
-  await expect.poll(() => checks).toBe(1);
-  await page.unroute("**/api/purchases");
-  await page.unroute("**/api/operations/*");
-
-  await page.reload();
+  const press = () => page.getByRole("button", { name: "Замовити" }).click();
+  await loseReply(page, "**/api/purchases", press, "Невідомо, чи збережено закупівлю");
   await expect(page).toHaveURL(/\/purchases\/[0-9a-f-]{36}$/);
   await expect(page.getByText(/Закупівлю З-00001 збережено/)).toBeVisible();
   expect(await count("purchases", shop)).toBe(1);
@@ -104,21 +128,8 @@ test("списання без відповіді сервера не прово�
   await expect(page.getByRole("textbox", { name: "Кількість: Склянка" })).toHaveValue("2");
   await expect(page.getByText("За обліком 5 шт")).toBeVisible();
 
-  let checks = 0;
-  await page.route("**/api/stock/operations", async (route) => {
-    await route.fetch();
-    await route.abort("connectionreset");
-  });
-  await page.route("**/api/operations/*", async (route) => {
-    await route.abort("connectionreset");
-    checks++;
-  });
-  await page.getByRole("button", { name: "Списати", exact: true }).last().click();
-  await expect(page.getByText("Невідомо, чи збережено операцію")).toBeVisible();
-  await expect.poll(() => checks).toBe(1);
-  await page.unroute("**/api/stock/operations");
-  await page.unroute("**/api/operations/*");
-  await page.reload();
+  const press = () => page.getByRole("button", { name: "Списати", exact: true }).last().click();
+  await loseReply(page, "**/api/stock/operations", press, "Невідомо, чи збережено операцію");
   await expect(page).toHaveURL(/\/stock$/);
   await expect(page.getByText(/Товар списано/)).toBeVisible();
   expect(await shop.stock(product)).toBe(3);
@@ -127,21 +138,7 @@ test("списання без відповіді сервера не прово�
 
 test("порахована поставка не губиться, але стара лічба не діє, якщо частину вже отримали", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "0" });
-  const { id: supplierId } = await supplier(shop);
-  const today = new Date().toISOString().slice(0, 10);
-  const { id } = await shop.call<{ id: string }>("POST", "/api/purchases", {
-    supplierId,
-    warehouseId: shop.warehouseId,
-    orderDate: today,
-    expectedDate: "",
-    currency: "UAH",
-    exchangeRate: "1",
-    allocationMethod: "BY_VALUE",
-    comment: "",
-    items: [{ variantId: product.variantId, quantity: "10", unitPrice: "60" }],
-    costs: [],
-    place: true,
-  });
+  const id = await orderedPurchase(shop, product.variantId);
   const received = page.getByRole("textbox", { name: "Отримано: Глечик" });
   await open(page, `/purchases/${id}/receive`);
   await received.fill("7");
@@ -158,6 +155,19 @@ test("порахована поставка не губиться, але ста
   await page.reload();
   await expect(received).toHaveValue("6");
   await expect(restored(page)).toBeHidden();
+});
+
+test("часткове отримання без відповіді сервера не збільшує залишок двічі", async ({ page, shop }) => {
+  const product = await shop.product({ name: "Глечик", quantity: "0" });
+  const id = await orderedPurchase(shop, product.variantId);
+  await open(page, `/purchases/${id}/receive`);
+  await page.getByRole("textbox", { name: "Отримано: Глечик" }).fill("4");
+  const press = () => page.getByRole("button", { name: "Отримати на склад" }).click();
+  await loseReply(page, `**/api/purchases/${id}/receive`, press, "Невідомо, чи збережено отримання");
+  await expect(page).toHaveURL(new RegExp(`/purchases/${id}$`));
+  await expect(page.getByText("Товар на складі, решту очікуємо")).toBeVisible();
+  expect(await shop.stock(product)).toBe(4);
+  expect(await deviceKeys(page)).toEqual([]);
 });
 
 test("картка товару: введене повертається, «Скасувати» і вихід нічого не лишають на пристрої", async ({

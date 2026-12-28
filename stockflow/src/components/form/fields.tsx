@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { selectOnFocus } from "@/lib/select-on-focus";
 import { cn } from "@/lib/utils";
 
 /** Поля прив'язані до форми. Власний onChange замінює стандартний, тоді значення треба записати самому. */
@@ -104,7 +105,7 @@ export function NumberInput({
         autoComplete="off"
         className={cn("tabular-nums", suffix && "pr-14", className)}
         onFocus={(event) => {
-          event.currentTarget.select();
+          selectOnFocus(event);
           onFocus?.(event);
         }}
         {...props}
