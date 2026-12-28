@@ -1,5 +1,5 @@
 /**
- * Інфраструктура StockFlow на Railway: вебсервіс, PostgreSQL і приватне сховище фотографій.
+ * Інфраструктура StockFlow на Railway: вебсервіс, PostgreSQL і приватне сховище для фото та резервних копій.
  *
  *   railway config plan    показує, що зміниться, і нічого не робить
  *   railway config apply   застосовує зміни після вашого підтвердження
@@ -12,12 +12,12 @@ import { bucket, defineRailway, github, postgres, preserve, project, ref, servic
 /** Репозиторій і тека. Після перенесення в окремий репозиторій тека стане порожньою: див. RAILWAY_DEPLOYMENT.md. */
 const REPOSITORY = process.env.STOCKFLOW_REPOSITORY ?? "babinbogdan76-code/agent-video-toolkit";
 const DIRECTORY = process.env.STOCKFLOW_DIRECTORY ?? "stockflow";
+/** Копії тому PostgreSQL Railway робить лише на тарифі Pro. Копії у сховищі StockFlow щодня створює сам на будь-якому. */
+const VOLUME_BACKUPS = process.env.STOCKFLOW_VOLUME_BACKUPS === "true";
 
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
-  const database = postgres("Postgres", {
-    volume: { backupSchedules: production ? ["DAILY", "WEEKLY", "MONTHLY"] : ["DAILY"] },
-  });
+  const database = postgres("Postgres", VOLUME_BACKUPS && production ? { volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } } : {});
   const photos = bucket("photos", { region: "ams" });
 
   const web = service("StockFlow Web", {

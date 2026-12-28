@@ -10,6 +10,8 @@ const optional = z
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "не вказано рядок підключення до PostgreSQL"),
+  /** Логін власника бази. Потрібен, лише якщо застосунок працює під обмеженим (docs/SECURITY.md). */
+  MIGRATION_DATABASE_URL: optional,
   DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
   BETTER_AUTH_SECRET: z.string().min(32, "потрібно щонайменше 32 символи"),
   APP_URL: optional,

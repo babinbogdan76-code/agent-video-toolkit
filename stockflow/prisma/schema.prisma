@@ -30,6 +30,12 @@ enum ReminderFrequency {
   WEEKLY
 }
 
+enum BackupStatus {
+  RUNNING
+  READY
+  FAILED
+}
+
 enum MembershipStatus {
   ACTIVE
   DISABLED
@@ -206,6 +212,7 @@ model User {
   idempotencyKeys      IdempotencyKey[]
   importJobs           ImportJob[]
   costCalculations     CostCalculation[]
+  backupsRequested     Backup[]
 
   @@map("users")
 }
@@ -272,6 +279,26 @@ model RateLimit {
 
   @@index([expiresAt])
   @@map("rate_limits")
+}
+
+/// Журнал резервних копій усієї бази. Копія охоплює всі організації, тому рядок не належить жодній із них,
+/// а роль stockflow_app цієї таблиці не бачить.
+model Backup {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  status      BackupStatus @default(RUNNING)
+  /// Місце у сховищі. Місця використовуються по колу, тому нова копія замінює найстарішу.
+  storageKey  String       @map("storage_key")
+  /// Хто попросив зробити копію. Порожнє для щоденної.
+  requestedBy String?      @map("requested_by") @db.Uuid
+  sizeBytes   BigInt?      @map("size_bytes")
+  error       String?
+  startedAt   DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime?    @map("finished_at") @db.Timestamptz(3)
+
+  requester User? @relation(fields: [requestedBy], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@map("backups")
 }
 
 // ───────────────────────────── Організація та доступ ─────────────────────────────

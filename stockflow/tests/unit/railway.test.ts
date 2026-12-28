@@ -1,15 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRailwayContext, project, type ServiceNode } from "railway/iac";
-import { describe, expect, it } from "vitest";
-import program from "../../.railway/railway";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const define = async (environment: string) => {
+  vi.resetModules();
+  const { default: program } = await import("../../.railway/railway");
   const { resources = [] } = await program(createRailwayContext({ environment }), project);
   const all = resources.flat();
   return { all, web: all.find((resource): resource is ServiceNode => resource.type === "service")! };
 };
 
 describe("опис інфраструктури Railway", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("вебсервіс збирається з Dockerfile, спершу застосовує міграції і стає доступним лише готовим", async () => {
     const { web } = await define("production");
     expect(web.build).toMatchObject({ builder: "DOCKERFILE", dockerfilePath: "Dockerfile" });
@@ -29,9 +32,12 @@ describe("опис інфраструктури Railway", () => {
     expect(web.networking?.tcpProxies ?? {}, "порти назовні не відкрито").toEqual({});
   });
 
-  it("для production є щоденні, щотижневі та щомісячні копії, а тестове середовище засинає", async () => {
-    const production = await define("production");
-    expect(production.all.find(({ type }) => type === "database")).toMatchObject({ volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } });
+  it("копії тому вмикаються лише на прохання, бо потребують тарифу Pro, а тестове середовище засинає", async () => {
+    const schedules = async (environment: string) => (await define(environment)).all.flatMap((resource) => (resource.type === "database" ? (resource.volume?.backupSchedules ?? []) : []));
+    expect(await schedules("production")).toEqual([]);
+    vi.stubEnv("STOCKFLOW_VOLUME_BACKUPS", "true");
+    expect(await schedules("production")).toEqual(["DAILY", "WEEKLY", "MONTHLY"]);
+    expect(await schedules("staging")).toEqual([]);
     const staging = await define("staging");
     expect(staging.web.source).toMatchObject({ branch: "staging" });
     expect(staging.web.deploy).toMatchObject({ sleepApplication: true });

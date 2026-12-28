@@ -1,61 +1,51 @@
 import "server-only";
-import { AwsClient } from "aws4fetch";
+import { openAsBlob } from "node:fs";
 import { env, isStorageConfigured } from "@/server/env";
 import { AppError } from "@/server/errors";
+import { type Bucket, openBucket } from "@/server/storage/bucket";
 
-/**
- * Мінімальний клієнт S3-сумісного сховища (Railway Buckets, Cloudflare R2, AWS S3, MinIO).
- * Підпис AWS SigV4 рахує aws4fetch: повний AWS SDK для чотирьох операцій зайвий.
- */
-let client: AwsClient | undefined;
+let bucket: Bucket | undefined;
 
-function connection(): { client: AwsClient; url: (key: string) => string } {
+function connection(): Bucket {
   if (!isStorageConfigured()) {
     throw new AppError("NOT_CONFIGURED", "Сховище фотографій ще не налаштоване. Товар можна зберегти без фото.");
   }
   const e = env();
-  client ??= new AwsClient({
-    accessKeyId: e.S3_ACCESS_KEY_ID!,
-    secretAccessKey: e.S3_SECRET_ACCESS_KEY!,
-    region: e.S3_REGION ?? "auto",
-    service: "s3",
-    retries: 2,
+  bucket ??= openBucket({
+    endpoint: e.S3_ENDPOINT!, bucket: e.S3_BUCKET!, region: e.S3_REGION, accessKeyId: e.S3_ACCESS_KEY_ID!, secretAccessKey: e.S3_SECRET_ACCESS_KEY!, pathStyle: e.S3_FORCE_PATH_STYLE,
   });
-  const endpoint = new URL(e.S3_ENDPOINT!);
-  return {
-    client,
-    url: (key) => {
-      const path = key.split("/").map(encodeURIComponent).join("/");
-      return e.S3_FORCE_PATH_STYLE
-        ? `${endpoint.origin}/${e.S3_BUCKET}/${path}`
-        : `${endpoint.protocol}//${e.S3_BUCKET}.${endpoint.host}/${path}`;
-    },
-  };
+  return bucket;
 }
 
-const failed = (action: string): AppError => new AppError("UNAVAILABLE", `Сховище фотографій недоступне: не вдалося ${action}.`);
+const failed = (action: string): AppError => new AppError("UNAVAILABLE", `Сховище файлів недоступне: не вдалося ${action}.`);
 
-export async function putObject(key: string, data: Buffer, contentType: string): Promise<void> {
-  const { client, url } = connection();
-  const response = await client.fetch(url(key), {
+/** Фото ніколи не змінюються, тому їх можна кешувати назавжди. Для файлів, які замінюються, потрібне "no-store". */
+export async function putObject(key: string, data: Buffer, contentType: string, cacheControl = "private, max-age=31536000, immutable"): Promise<void> {
+  const response = await connection()(key, {
     method: "PUT",
     body: new Uint8Array(data),
-    headers: { "content-type": contentType, "cache-control": "private, max-age=31536000, immutable" },
+    headers: { "content-type": contentType, "cache-control": cacheControl },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw failed("зберегти файл");
 }
 
+/** Великий файл читається з диска частинами і не займає пам'ять. */
+export async function putFile(key: string, file: string, contentType: string): Promise<void> {
+  const response = await connection()(key, {
+    method: "PUT", body: await openAsBlob(file), headers: { "content-type": contentType, "cache-control": "no-store" }, signal: AbortSignal.timeout(10 * 60_000),
+  });
+  if (!response.ok) throw failed("зберегти файл");
+}
+
 export async function getObject(key: string): Promise<Response | null> {
-  const { client, url } = connection();
-  const response = await client.fetch(url(key), { signal: AbortSignal.timeout(15_000) });
+  const response = await connection()(key, { signal: AbortSignal.timeout(15_000) });
   if (response.status === 404) return null;
   if (!response.ok) throw failed("отримати файл");
   return response;
 }
 
 export async function deleteObject(key: string): Promise<void> {
-  const { client, url } = connection();
-  const response = await client.fetch(url(key), { method: "DELETE", signal: AbortSignal.timeout(15_000) });
+  const response = await connection()(key, { method: "DELETE", signal: AbortSignal.timeout(15_000) });
   if (!response.ok && response.status !== 404) throw failed("видалити файл");
 }

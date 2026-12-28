@@ -27,7 +27,7 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
           key={option.value}
           value={option.value}
           disabled={option.disabled}
-          className="flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-45 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border lg:h-9 dark:data-[state=on]:bg-background [&_svg]:size-4 [&_svg]:shrink-0"
+          className="flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-45 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-border lg:h-9 dark:data-[state=on]:bg-background [&_svg]:size-4 [&_svg]:shrink-0 max-[359px]:[&_svg]:hidden"
         >
           {option.icon}
           <span className="truncate">{option.label}</span>

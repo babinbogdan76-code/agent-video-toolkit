@@ -1,11 +1,12 @@
 import {
-  BadgePercent, Bell, Building2, CircleDollarSign, type LucideIcon, ScrollText, ShieldCheck, Smartphone, UserRound, Users, Warehouse, KeyRound,
+  BadgePercent, Bell, Building2, CircleDollarSign, DatabaseBackup, type LucideIcon, ScrollText, ShieldCheck, Smartphone, UserRound, Users, Warehouse, KeyRound,
 } from "lucide-react";
 import type { Metadata } from "next";
 import { PageHeader, Row, Section } from "@/components/layout/page";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { formatNumber } from "@/lib/format";
+import { formatDay, formatNumber } from "@/lib/format";
 import { can, requirePage } from "@/server/auth/context";
+import { canManageBackups, listBackups } from "@/server/backup/backups";
 import { withTenant } from "@/server/db/tenant";
 
 export const metadata: Metadata = { title: "Налаштування" };
@@ -23,7 +24,7 @@ const Group = ({ title, items }: { title: string; items: Item[] }) =>
     <Section title={title} flush>
       <ul className="divide-y">
         {items.map(({ href, label, icon: Icon, value }) => (
-          <Row key={href} href={href} leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />} title={label} detail={value} chevron />
+          <Row key={href} href={href} leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />} title={label} detail={value && <span className="max-[359px]:hidden">{value}</span>} chevron />
         ))}
       </ul>
     </Section>
@@ -38,6 +39,7 @@ export default async function SettingsPage() {
     dollar: manage ? await tx.exchangeRate.findFirst({ where: { currency: "USD" }, select: { rate: true } }) : null,
     members: users ? await tx.membership.count({ where: { status: "ACTIVE" } }) : 0,
   }));
+  const backups = manage && (await canManageBackups(ctx)) ? await listBackups(ctx) : null;
 
   return (
     <>
@@ -83,6 +85,9 @@ export default async function SettingsPage() {
               items={[
                 ...(can(ctx, "audit.view") ? [{ href: "/settings/audit", label: "Журнал дій", icon: ScrollText }] : []),
                 ...(manage ? [{ href: "/settings/integrity", label: "Перевірка обліку", icon: ShieldCheck }] : []),
+                ...(backups
+                  ? [{ href: "/settings/backups", label: "Резервні копії", icon: DatabaseBackup, value: !backups.configured ? "Не налаштовано" : backups.last ? formatDay(backups.last.startedAt, ctx.settings.timezone) : "Ще немає" }]
+                  : []),
               ]}
             />
           )}

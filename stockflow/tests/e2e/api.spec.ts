@@ -144,6 +144,8 @@ const RULES: Record<string, Rule> = {
   "GET settings/integrity": { needs: "settings.manage", own: true },
   "POST settings/integrity": { needs: "settings.manage", own: true },
 
+  "POST backups": { needs: "settings.manage", own: true },
+
   "PUT users/[id]": { needs: "users.manage", body: (ids) => ({ roleId: ids.role, status: "DISABLED", categoryScope: [] }) },
   "POST users/[id]/reset-link": { needs: "users.manage" },
   "POST users/invitations": { needs: "users.manage", body: (ids) => ({ email: "stranger@example.test", roleId: ids.role }) },

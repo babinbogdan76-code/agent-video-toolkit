@@ -66,7 +66,7 @@ erDiagram
 | Продажі | `sales`, `sale_items`, `returns`, `return_items` |
 | Гроші | `payments`, `expenses`, `expense_categories` |
 | Інвентаризація | `inventory_counts`, `inventory_items` |
-| Службові | `audit_logs`, `notifications`, `notification_reads`, `idempotency_keys`, `document_counters`, `import_jobs`, `cost_calculations` |
+| Службові | `audit_logs`, `notifications`, `notification_reads`, `idempotency_keys`, `document_counters`, `import_jobs`, `cost_calculations`, `backups` |
 
 Товар без варіантів має один рядок у `product_variants`: артикул, штрихкод, ціна та залишок завжди живуть на рівні
 варіанта, тому решта системи не розрізняє прості й складні товари.
@@ -89,9 +89,9 @@ quantity_before = quantity_after попереднього руху цього т
 3. Розрахунок собівартості за методом організації.
 4. Вставка рухів, оновлення залишку, за FIFO також партій.
 
-Функція бази `sf_stock_mismatches(tenant)` порівнює залишки із сумою журналу. Її викликають сторінка «Перевірка
-обліку», команда `npm run stock:verify` та інтеграційні тести. Якщо розбіжність колись з'явиться, залишок
-перебудовується з журналу, а не навпаки.
+Функція бази `sf_stock_mismatches(tenant)` порівнює залишки із сумою журналу. Її викликають щоденне обслуговування
+(розбіжність стає критичним сповіщенням для власника), сторінка «Перевірка обліку», перевірка відновленої резервної
+копії та інтеграційні тести. Якщо розбіжність колись з'явиться, залишок перебудовується з журналу, а не навпаки.
 
 ## 4. Собівартість
 

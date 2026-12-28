@@ -3,13 +3,13 @@ import { AppShell } from "@/components/shell/app-shell";
 import { requirePage } from "@/server/auth/context";
 import { listOrganizations } from "@/server/auth/sessions";
 import { withTenant } from "@/server/db/tenant";
-import { maintenanceInBackground } from "@/server/services/maintenance";
+import { dailyJobs } from "@/server/services/maintenance";
 import { unreadCount } from "@/server/services/notifications";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePage();
   const [organizations, unread] = await Promise.all([listOrganizations(ctx.userId), withTenant(ctx.tenantId, (tx) => unreadCount(tx, ctx))]);
-  after(maintenanceInBackground(ctx));
+  after(dailyJobs(ctx));
 
   return (
     <AppShell

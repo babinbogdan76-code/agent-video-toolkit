@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { RESET_LINK_MINUTES, auth, resetPasswordUrl } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
-import { AppError, notFound } from "@/server/errors";
+import { AppError } from "@/server/errors";
 
 /**
  * Одноразове посилання для нового пароля без пошти. Токен записується тим самим шляхом, що й під час
@@ -15,13 +15,6 @@ export async function createResetLink(userId: string): Promise<string> {
     identifier: `reset-password:${token}`, value: userId, expiresAt: new Date(Date.now() + RESET_LINK_MINUTES * 60_000),
   });
   return resetPasswordUrl(token);
-}
-
-/** Для аварійного відновлення доступу власника: npm run auth:reset-link -- адреса */
-export async function createResetLinkByEmail(email: string): Promise<string> {
-  const user = await db().user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true } });
-  if (!user) throw notFound("Користувача");
-  return createResetLink(user.id);
 }
 
 /**

@@ -3,12 +3,14 @@ import { Prisma } from "@/generated/prisma/client";
 import { formatCount, formatQuantity, sentence, variantLabel } from "@/lib/format";
 import type { Unit } from "@/lib/units";
 import type { RequestContext } from "@/server/auth/context";
+import { dailyBackup } from "@/server/backup/backups";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { logger } from "@/server/logger";
 import { purgeRateLimits } from "@/server/rate-limit";
 import { notify } from "@/server/services/notifications";
 
 const INTERVAL = "20 hours";
+const CHECK_EVERY_MS = 10 * 60_000;
 const DAYS_FORMS = ["день", "дні", "днів"] as const;
 
 /**
@@ -26,6 +28,7 @@ export async function runDailyMaintenance(ctx: RequestContext): Promise<boolean>
     await withTenant(
       ctx.tenantId,
       async (tx) => {
+        await verifyStock(tx, ctx);
         await detectSlowMoving(tx, ctx);
         await remind(tx, ctx);
         await tx.$executeRaw`DELETE FROM idempotency_keys WHERE tenant_id = ${ctx.tenantId}::uuid AND created_at < now() - interval '30 days'`;
@@ -36,7 +39,7 @@ export async function runDailyMaintenance(ctx: RequestContext): Promise<boolean>
       { timeout: 60_000 },
     );
   } catch (error) {
-    // Наступне звернення спробує ще раз, а не чекатиме до завтра.
+    // Наступна перевірка спробує ще раз, а не чекатиме до завтра.
     await withTenant(ctx.tenantId, (tx) => tx.settings.updateMany({ data: { lastMaintenanceAt: null } }));
     throw error;
   }
@@ -44,13 +47,31 @@ export async function runDailyMaintenance(ctx: RequestContext): Promise<boolean>
   return true;
 }
 
-export const maintenanceInBackground = (ctx: RequestContext) => async (): Promise<void> => {
-  try {
-    await runDailyMaintenance(ctx);
-  } catch (error) {
-    logger.error("Щоденне обслуговування не завершено", error);
-  }
+const nextCheck = new Map<string, number>();
+
+/**
+ * Усі щоденні роботи: after(dailyJobs(ctx)). Їх запускає відкриття сторінки та регулярний запит сповіщень, тож
+ * застосунок, який тижнями не перезавантажують на телефоні, теж отримує обслуговування і резервні копії.
+ */
+export const dailyJobs = (ctx: RequestContext) => async (): Promise<void> => {
+  if (Date.now() < (nextCheck.get(ctx.tenantId) ?? 0)) return;
+  nextCheck.set(ctx.tenantId, Date.now() + CHECK_EVERY_MS);
+  await runDailyMaintenance(ctx).catch((error: unknown) => logger.error("Щоденне обслуговування не завершено", error));
+  await dailyBackup().catch((error: unknown) => logger.error("Не вдалося перевірити, чи потрібна резервна копія", error));
 };
+
+/** Залишки щодня звіряються з журналом рухів. У справній системі розбіжностей немає, тому про першу ж власник дізнається одразу. */
+async function verifyStock(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {
+  const [row] = await tx.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM sf_stock_mismatches(${ctx.tenantId}::uuid)`;
+  if (!row || row.count === 0) return;
+  logger.error("Залишки не збігаються з журналом рухів", new Error(`Позицій: ${row.count}`), { tenantId: ctx.tenantId });
+  await notify(tx, ctx, [
+    {
+      type: "SYSTEM", severity: "CRITICAL", title: "Залишки не збігаються з журналом", body: `Позицій із розбіжністю: ${row.count}. Перевірка обліку покаже різницю і відновить залишки за журналом.`,
+      link: "/settings/integrity", permission: "settings.manage", key: `integrity:${new Date().toISOString().slice(0, 10)}`,
+    },
+  ]);
+}
 
 /** Товар є на складі, але останній продаж (або перше надходження) був давніше за налаштовану кількість днів. */
 export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {

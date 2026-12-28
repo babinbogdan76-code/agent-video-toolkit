@@ -3,7 +3,7 @@ import { loginSchema, registerSchema, resetPasswordSchema, changePasswordSchema 
 import { auth } from "@/server/auth/auth";
 import { loadContext } from "@/server/auth/context";
 import { listOrganizations, listSessions, revokeOtherSessions, revokeSession } from "@/server/auth/sessions";
-import { createResetLinkByEmail } from "@/server/auth/reset-links";
+import { createResetLink } from "@/server/auth/reset-links";
 import { db } from "@/server/db/client";
 import { acceptInvitation, changePassword, forgotPassword, login, logout, register, resetPassword } from "@/server/services/accounts";
 import { createMemberResetLink, invite, listMembers, revokeInvitation } from "@/server/services/users";
@@ -69,8 +69,8 @@ describe("облікові записи", () => {
   });
 
   it("посилання для відновлення: хеш у базі, одне використання, усі сеанси завершено", async () => {
-    const { email, cookie } = await owner();
-    const token = tokenOf(await createResetLinkByEmail(email.toUpperCase()));
+    const { email, cookie, user } = await owner();
+    const token = tokenOf(await createResetLink(user.userId));
     const stored = await db().verification.findMany();
     expect(JSON.stringify(stored)).not.toContain(token);
     await expect(resetPassword(resetPasswordSchema.parse({ token: `${token}x`, password: "Novyi-parol-2027" }))).rejects.toMatchObject({ code: "VALIDATION" });

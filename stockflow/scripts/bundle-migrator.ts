@@ -1,5 +1,5 @@
 /**
- * Складає теку для Pre-deploy Command: інструмент Prisma, драйвер PostgreSQL, міграції та сценарії.
+ * Складає теку для роботи на сервері: інструмент Prisma, драйвер PostgreSQL, міграції та сценарії.
  * Версії беруться з package-lock.json, тому образ застосовує міграції тією самою версією, що й розробка.
  *
  *   node scripts/bundle-migrator.ts <тека>
@@ -40,7 +40,7 @@ function collect(location: string): void {
     else if (dependencies?.[name]) throw new Error(`Не знайдено пакет ${name}, потрібний для ${location}. Виконайте npm ci.`);
   }
 }
-for (const name of ["prisma", "pg"]) collect(`node_modules/${name}`);
+for (const name of ["prisma", "pg", "aws4fetch"]) collect(`node_modules/${name}`);
 
 for (const location of needed) {
   cpSync(path.join(root, location), path.join(target, location), {
@@ -50,7 +50,8 @@ for (const location of needed) {
   });
 }
 mkdirSync(path.join(target, "scripts"), { recursive: true });
-for (const file of ["prisma", "prisma.config.ts", "scripts/lib", "scripts/migrate.ts", "scripts/reset-link.ts"]) cpSync(path.join(root, file), path.join(target, file), { recursive: true });
+const FILES = ["prisma", "prisma.config.ts", "scripts/lib", "scripts/migrate.ts", "scripts/reset-link.ts", "scripts/restore.ts", "src/server/backup/dump.ts", "src/server/backup/tools.ts", "src/server/storage/bucket.ts"];
+for (const file of FILES) cpSync(path.join(root, file), path.join(target, file), { recursive: true });
 // Сценарії використовують import, тому тека має бути ES-модулем.
 cpSync(path.join(root, "package.json"), path.join(target, "package.json"));
 console.log(`Скопійовано пакетів: ${needed.size}`);

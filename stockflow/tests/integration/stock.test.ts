@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stockOperationSchema } from "@/lib/schemas/stock";
 import { db } from "@/server/db/client";
+import { runDailyMaintenance } from "@/server/services/maintenance";
 import { checkIntegrity, createWarehouse, rebuildBalances, removeWarehouse } from "@/server/services/settings";
 import { stockOperation } from "@/server/services/stock";
 import { listMovements, listStock, stockTotals } from "@/server/repositories/stock";
@@ -98,6 +99,13 @@ describe("складські операції", () => {
     const broken = await checkIntegrity(ctx);
     expect(broken.stock).toHaveLength(1);
     expect(broken.stock[0]).toMatchObject({ name: "Зіпсований", balance_quantity: "99", journal_quantity: "8" });
+    // Щоденна звірка сама повідомляє про розбіжність, один раз на добу.
+    await runDailyMaintenance(ctx);
+    const alerts = () => db().notification.findMany({ where: { tenantId: ctx.tenantId, type: "SYSTEM" }, select: { severity: true, link: true } });
+    expect(await alerts()).toEqual([{ severity: "CRITICAL", link: "/settings/integrity" }]);
+    await db().settings.update({ where: { tenantId: ctx.tenantId }, data: { lastMaintenanceAt: null } });
+    await runDailyMaintenance(ctx);
+    expect(await alerts()).toHaveLength(1);
     await expect(rebuildBalances(await addMember(ctx, "ADMIN"))).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(await rebuildBalances(ctx)).toEqual({ fixed: 1 });
     expect(await stockOf(ctx, variantId)).toEqual({ quantity: "8", cost: "80" });

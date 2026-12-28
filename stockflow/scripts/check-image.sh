@@ -39,6 +39,7 @@ call() { curl -sS -o "$work/body" -w '%{http_code}' -b "$work/cookies" -c "$work
 start
 echo "Застосунок готовий: $(curl -s "http://localhost:$port/api/health")"
 [ "$(docker exec "$name-app" id -u)" != 0 ] || fail "процес працює від імені root"
+docker exec "$name-app" sh -c 'pg_dump --format=custom "$DATABASE_URL" | pg_restore --list' | grep -q "TABLE DATA public organizations" || fail "pg_dump не створює копію бази"
 
 status="$(call -H 'content-type: application/json' -d '{"name":"Перевірка","organizationName":"Перевірка","email":"check@example.test","password":"перевірка-образу-1"}' "http://localhost:$port/api/auth/register")"
 [ "$status" = 200 ] || fail "реєстрація: $status $(cat "$work/body")"

@@ -45,9 +45,9 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
           )
         }
       >
-        <div className="flex min-w-0 items-center gap-2.5 pb-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pb-1">
           <SaleStatusBadge status={sale.status} />
-          <span className="truncate text-sm text-muted-foreground tabular-nums">{formatDateTime(sale.soldAt, timezone)}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{formatDateTime(sale.soldAt, timezone)}</span>
         </div>
       </PageHeader>
 

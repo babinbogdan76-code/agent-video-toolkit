@@ -149,6 +149,15 @@ export function formatDay(value: string | Date, timezone: string, now: Date = ne
 /** «Сьогодні, 14:05», «Вчора, 9:30» або звичайна дата з часом. */
 export const formatRelative = (value: string | Date, timezone: string, now: Date = new Date()): string => `${formatDay(value, timezone, now)}, ${formatTime(value, timezone)}`;
 
+const BYTE_UNITS = ["Б", "КБ", "МБ", "ГБ"];
+
+/** Розмір файла: «812 КБ», «2,4 МБ». */
+export function formatBytes(size: number): string {
+  const power = Math.min(Math.floor(Math.log2(Math.max(size, 1)) / 10), BYTE_UNITS.length - 1);
+  const value = size / 1024 ** power;
+  return `${formatNumber(value, { max: power > 1 && value < 10 ? 1 : 0 })}${NBSP}${BYTE_UNITS[power]}`;
+}
+
 export const formatMonth = (yearMonth: string): string => {
   const [year = "", month = "1"] = yearMonth.split("-");
   return `${MONTH_NAMES[Number(month) - 1]} ${year}`;

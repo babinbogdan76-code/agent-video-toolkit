@@ -20,6 +20,6 @@ test-results/
 blob-report/
 
 # резервні копії бази ніколи не потрапляють у репозиторій
-backups/
+/backups/
 *.dump
 *.sql.gz

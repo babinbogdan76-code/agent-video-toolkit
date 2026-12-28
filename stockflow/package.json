@@ -24,6 +24,8 @@
     "db:deploy": "node scripts/migrate.ts",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
+    "db:backup": "node scripts/backup.ts",
+    "db:restore": "node scripts/restore.ts",
     "auth:reset-link": "node scripts/reset-link.ts",
     "postinstall": "prisma generate",
     "postbuild": "node scripts/standalone-assets.mjs",
