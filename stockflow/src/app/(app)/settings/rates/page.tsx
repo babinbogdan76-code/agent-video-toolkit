@@ -9,10 +9,15 @@ export const metadata: Metadata = { title: "Курси валют" };
 
 export default async function RatesPage() {
   const ctx = await requirePage("settings.manage");
-  const rows = await withTenant(ctx.tenantId, (tx) => tx.exchangeRate.findMany({ select: { currency: true, rate: true, updatedAt: true } }));
+  const rows = await withTenant(ctx.tenantId, (tx) =>
+    tx.exchangeRate.findMany({ select: { currency: true, rate: true, updatedAt: true } }),
+  );
   const of = (currency: string) => {
     const row = rows.find((item) => item.currency === currency);
-    return { rate: row ? inputNumber(row.rate) : "", updated: row ? formatDate(row.updatedAt, ctx.settings.timezone, { year: true }) : null };
+    return {
+      rate: row ? inputNumber(row.rate) : "",
+      updated: row ? formatDate(row.updatedAt, ctx.settings.timezone, { year: true }) : null,
+    };
   };
   return (
     <>

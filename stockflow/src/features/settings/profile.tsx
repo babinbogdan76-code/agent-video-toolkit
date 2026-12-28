@@ -28,12 +28,22 @@ export function ProfileName({ name, email }: { name: string; email: string }) {
   });
   return (
     <Section title="Хто ви">
-      <form noValidate className="grid gap-4" onSubmit={(event) => void form.handleSubmit((values) => void action.run(values))(event)}>
+      <form
+        noValidate
+        className="grid gap-4"
+        onSubmit={(event) => void form.handleSubmit((values) => void action.run(values))(event)}
+      >
         <TextField form={form} name="name" label="Ім'я" hint="Його видно в чеках і журналах." autoComplete="name" />
         <p className="text-sm">
           <span className="text-muted-foreground">Email для входу:</span> <span className="break-all">{email}</span>
         </p>
-        <Button type="submit" variant="outline" className="justify-self-start" pending={action.pending} disabled={!form.formState.isDirty}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="justify-self-start"
+          pending={action.pending}
+          disabled={!form.formState.isDirty}
+        >
           Зберегти
         </Button>
       </form>
@@ -50,11 +60,21 @@ export function ChangePassword({ email }: { email: string }) {
   });
   return (
     <Section title="Пароль">
-      <form noValidate className="grid gap-4" onSubmit={(event) => void form.handleSubmit((values) => void action.run(values))(event)}>
+      <form
+        noValidate
+        className="grid gap-4"
+        onSubmit={(event) => void form.handleSubmit((values) => void action.run(values))(event)}
+      >
         {/* Менеджер паролів розуміє, для якого облікового запису зберегти новий пароль. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
         <PasswordField form={form} name="currentPassword" label="Поточний пароль" autoComplete="current-password" />
-        <PasswordField form={form} name="newPassword" label="Новий пароль" autoComplete="new-password" hint={`Щонайменше ${PASSWORD_MIN} символів. На інших пристроях доведеться увійти знову.`} />
+        <PasswordField
+          form={form}
+          name="newPassword"
+          label="Новий пароль"
+          autoComplete="new-password"
+          hint={`Щонайменше ${PASSWORD_MIN} символів. На інших пристроях доведеться увійти знову.`}
+        />
         <Button type="submit" variant="outline" className="justify-self-start" pending={action.pending}>
           Змінити пароль
         </Button>
@@ -105,7 +125,12 @@ export function Sessions({ sessions, timezone }: { sessions: SessionItem[]; time
               {session.current ? (
                 <Badge variant="success">Цей пристрій</Badge>
               ) : (
-                <Button variant="ghost" size="sm" disabled={revoke.pending} onClick={() => void revoke.run(undefined, `/api/auth/sessions/${session.id}`)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={revoke.pending}
+                  onClick={() => void revoke.run(undefined, `/api/auth/sessions/${session.id}`)}
+                >
                   Завершити
                 </Button>
               )}

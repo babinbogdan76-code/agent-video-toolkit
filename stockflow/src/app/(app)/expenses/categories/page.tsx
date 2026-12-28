@@ -12,7 +12,11 @@ export default async function ExpenseCategoriesPage() {
   const categories = await withTenant(ctx.tenantId, (tx) => listExpenseCategories(tx));
   return (
     <>
-      <PageHeader title="Категорії витрат" back={{ href: "/expenses", label: "Витрати" }} actions={<AddExpenseCategoryButton />} />
+      <PageHeader
+        title="Категорії витрат"
+        back={{ href: "/expenses", label: "Витрати" }}
+        actions={<AddExpenseCategoryButton />}
+      />
       <ExpenseCategories categories={categories} />
     </>
   );

@@ -18,4 +18,5 @@ export interface ChartPoint {
   values: Record<SeriesKey, string | null>;
 }
 
-export const formatSeriesValue = (key: SeriesKey, value: string | null): string => (SERIES[key].format === "money" ? formatMoney(value) : formatNumber(value, { max: 0 }));
+export const formatSeriesValue = (key: SeriesKey, value: string | null): string =>
+  SERIES[key].format === "money" ? formatMoney(value) : formatNumber(value, { max: 0 });

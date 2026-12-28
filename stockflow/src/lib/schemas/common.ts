@@ -13,7 +13,8 @@ export const typedNumber = (value: string | null | undefined): Dec | null => {
 };
 
 /** Не дає ввести зайві знаки після коми: копійки рахуються до сотих. */
-export const limitScale = (value: string, scale = 2): string => value.replace(new RegExp(`([.,]\\d{${scale}})\\d+$`), "$1");
+export const limitScale = (value: string, scale = 2): string =>
+  value.replace(new RegExp(`([.,]\\d{${scale}})\\d+$`), "$1");
 
 interface DecimalOptions {
   /** Скільки знаків після коми дозволено. */
@@ -28,9 +29,11 @@ const problem = (value: string, { scale, positive, min = 0, max = 999_999_999 }:
   if (!/^-?\d+(\.\d*)?$/.test(value)) return "Вкажіть число, наприклад 12,5";
   const number = dec(value);
   if (positive && number.lessThanOrEqualTo(0)) return "Має бути більше за нуль";
-  if (number.lessThan(dec(min))) return dec(min).isZero() ? "Не може бути від'ємним" : `Не менше ніж ${dec(min).toFixed()}`;
+  if (number.lessThan(dec(min)))
+    return dec(min).isZero() ? "Не може бути від'ємним" : `Не менше ніж ${dec(min).toFixed()}`;
   if (number.greaterThan(dec(max))) return `Не більше ніж ${dec(max).toFixed()}`;
-  if (number.decimalPlaces() > scale) return scale === 0 ? "Вкажіть ціле число" : `Не більше ${scale} знаків після коми`;
+  if (number.decimalPlaces() > scale)
+    return scale === 0 ? "Вкажіть ціле число" : `Не більше ${scale} знаків після коми`;
   return null;
 };
 
@@ -96,6 +99,11 @@ export const optionalDate = () =>
     .optional()
     .transform((value) => value || null);
 
-export const email = z.string({ error: "Вкажіть email" }).trim().toLowerCase().min(1, "Вкажіть email").pipe(z.email("Перевірте адресу пошти").max(200));
+export const email = z
+  .string({ error: "Вкажіть email" })
+  .trim()
+  .toLowerCase()
+  .min(1, "Вкажіть email")
+  .pipe(z.email("Перевірте адресу пошти").max(200));
 
 export const page = z.coerce.number().int().min(1).max(100_000).catch(1);

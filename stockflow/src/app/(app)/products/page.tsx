@@ -7,7 +7,12 @@ import { type FilterField, Filters } from "@/components/list/filters";
 import { Pagination, withParams } from "@/components/list/pagination";
 import { SearchField } from "@/components/list/search-field";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { FindByCode } from "@/features/products/find-by-code";
 import { ProductList } from "@/features/products/product-list";
 import { QuickAddButton } from "@/features/products/quick-add";
@@ -41,15 +46,45 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   }));
   const manage = can(ctx, "products.manage");
   const photosEnabled = isStorageConfigured();
-  const params = { q: query.q, category: query.category, supplier: query.supplier, stock: query.stock === "all" ? undefined : query.stock, archived: query.archived, sort: query.sort === "name" ? undefined : query.sort };
+  const params = {
+    q: query.q,
+    category: query.category,
+    supplier: query.supplier,
+    stock: query.stock === "all" ? undefined : query.stock,
+    archived: query.archived,
+    sort: query.sort === "name" ? undefined : query.sort,
+  };
   const filtered = Boolean(query.q || query.category || query.supplier || query.stock !== "all");
   // У порожньому каталозі додавання пропонує сама сторінка, друга така кнопка в шапці зайва.
   const empty = list.items.length === 0 && !filtered && query.page === 1;
 
   const fields: FilterField[] = [
-    { name: "stock", label: "Наявність", options: [{ value: "all", label: "Будь-яка наявність" }, { value: "in", label: "Є в наявності" }, { value: "low", label: "Закінчується" }, { value: "out", label: "Немає в наявності" }] },
-    { name: "category", label: "Категорія", all: "Усі категорії", options: categories.map(({ id, name }) => ({ value: id, label: name })) },
-    ...(suppliers.length > 0 ? [{ name: "supplier", label: "Постачальник", all: "Усі постачальники", options: suppliers.map(({ id, name }) => ({ value: id, label: name })) }] : []),
+    {
+      name: "stock",
+      label: "Наявність",
+      options: [
+        { value: "all", label: "Будь-яка наявність" },
+        { value: "in", label: "Є в наявності" },
+        { value: "low", label: "Закінчується" },
+        { value: "out", label: "Немає в наявності" },
+      ],
+    },
+    {
+      name: "category",
+      label: "Категорія",
+      all: "Усі категорії",
+      options: categories.map(({ id, name }) => ({ value: id, label: name })),
+    },
+    ...(suppliers.length > 0
+      ? [
+          {
+            name: "supplier",
+            label: "Постачальник",
+            all: "Усі постачальники",
+            options: suppliers.map(({ id, name }) => ({ value: id, label: name })),
+          },
+        ]
+      : []),
     { name: "sort", label: "Порядок", options: SORTS },
   ];
 
@@ -102,19 +137,47 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
 
       {list.items.length > 0 ? (
         <>
-          <ProductList items={list.items} total={list.total} categories={categories} suppliers={suppliers} archived={Boolean(query.archived)} />
-          <Pagination pathname="/products" params={params} page={query.page} pageSize={PRODUCTS_PAGE_SIZE} total={list.total} />
+          <ProductList
+            items={list.items}
+            total={list.total}
+            categories={categories}
+            suppliers={suppliers}
+            archived={Boolean(query.archived)}
+          />
+          <Pagination
+            pathname="/products"
+            params={params}
+            page={query.page}
+            pageSize={PRODUCTS_PAGE_SIZE}
+            total={list.total}
+          />
         </>
       ) : !empty ? (
-        <EmptyState icon={SearchX} title="Нічого не знайдено" description="Спробуйте іншу назву або приберіть частину фільтрів.">
+        <EmptyState
+          icon={SearchX}
+          title="Нічого не знайдено"
+          description="Спробуйте іншу назву або приберіть частину фільтрів."
+        >
           <Button asChild variant="secondary">
             <Link href={withParams("/products", { archived: query.archived })}>Скинути пошук і фільтри</Link>
           </Button>
         </EmptyState>
       ) : query.archived ? (
-        <EmptyState icon={Archive} title="Архів порожній" description="Тут зберігаються товари, які ви більше не продаєте." />
+        <EmptyState
+          icon={Archive}
+          title="Архів порожній"
+          description="Тут зберігаються товари, які ви більше не продаєте."
+        />
       ) : (
-        <EmptyState icon={Package} title="У каталозі ще немає товарів" description={manage ? "Додайте перший товар: досить назви та ціни. Якщо маєте список у таблиці, завантажте його одним файлом." : "Коли їх додадуть, вони з'являться тут."}>
+        <EmptyState
+          icon={Package}
+          title="У каталозі ще немає товарів"
+          description={
+            manage
+              ? "Додайте перший товар: досить назви та ціни. Якщо маєте список у таблиці, завантажте його одним файлом."
+              : "Коли їх додадуть, вони з'являться тут."
+          }
+        >
           {manage && <QuickAddButton photosEnabled={photosEnabled} />}
           {can(ctx, "data.import") && (
             <Button asChild variant="secondary">

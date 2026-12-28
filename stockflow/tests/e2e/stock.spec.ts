@@ -8,7 +8,14 @@ const pick = async (page: Page, name: string): Promise<void> => {
 };
 const quantity = (page: Page, name: string) => page.getByRole("textbox", { name: `Кількість: ${name}` });
 const movements = (shop: Shop) =>
-  query<{ type: string; quantity: string; before: string; after: string; reason: string | null; user_name: string | null }>(
+  query<{
+    type: string;
+    quantity: string;
+    before: string;
+    after: string;
+    reason: string | null;
+    user_name: string | null;
+  }>(
     `SELECT m.type, m.quantity, m.quantity_before AS before, m.quantity_after AS after, m.reason, u.name AS user_name
      FROM stock_movements m LEFT JOIN users u ON u.id = m.user_id WHERE m.tenant_id = $1 ORDER BY m.occurred_at DESC, m.id DESC`,
     [shop.tenantId],
@@ -67,14 +74,25 @@ test("надходження зі своєю собівартістю зміню
   await quantity(page, "Склянка").fill("4");
   await page.getByRole("button", { name: "Перемістити", exact: true }).last().dblclick();
   await expect(page.getByText(/Товар переміщено/)).toBeVisible();
-  const balances = await query<{ warehouse_id: string; quantity: string; total_cost: string }>("SELECT warehouse_id, quantity, total_cost FROM stock_balances WHERE variant_id = $1", [product.variantId]);
+  const balances = await query<{ warehouse_id: string; quantity: string; total_cost: string }>(
+    "SELECT warehouse_id, quantity, total_cost FROM stock_balances WHERE variant_id = $1",
+    [product.variantId],
+  );
   // (10 × 60 + 5 × 90) / 15 = 70 за одиницю
-  expect(Object.fromEntries(balances.map((row) => [row.warehouse_id, [Number(row.quantity), Number(row.total_cost)]]))).toEqual({ [shop.warehouseId]: [11, 770], [second]: [4, 280] });
-  expect((await movements(shop)).filter(({ type }) => type === "TRANSFER"), "подвійне натискання не дублює переміщення").toHaveLength(2);
+  expect(
+    Object.fromEntries(balances.map((row) => [row.warehouse_id, [Number(row.quantity), Number(row.total_cost)]])),
+  ).toEqual({ [shop.warehouseId]: [11, 770], [second]: [4, 280] });
+  expect(
+    (await movements(shop)).filter(({ type }) => type === "TRANSFER"),
+    "подвійне натискання не дублює переміщення",
+  ).toHaveLength(2);
 });
 
 test("інвентаризація: залишки змінюються лише після підтвердження підсумку", async ({ page, shop }) => {
-  const [cup, bowl] = [await shop.product({ name: "Склянка", quantity: "10", cost: "60" }), await shop.product({ name: "Миска", quantity: "4", cost: "100" })];
+  const [cup, bowl] = [
+    await shop.product({ name: "Склянка", quantity: "10", cost: "60" }),
+    await shop.product({ name: "Миска", quantity: "4", cost: "100" }),
+  ];
   await shop.product({ name: "Не рахована", quantity: "7" });
   await open(page, "/inventory");
   await page.getByRole("button", { name: "Почати інвентаризацію" }).first().click();
@@ -86,7 +104,17 @@ test("інвентаризація: залишки змінюються лише
   await page.getByRole("dialog").getByRole("button", { name: "Записати" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   // Продаж посеред підрахунку: різниця рахується від залишку на момент підрахунку цього товару.
-  await expect.poll(async () => (await query("SELECT 1 FROM inventory_items i JOIN inventory_counts c ON c.id = i.count_id WHERE c.tenant_id = $1 AND i.counted_quantity IS NOT NULL", [shop.tenantId])).length).toBe(2);
+  await expect
+    .poll(
+      async () =>
+        (
+          await query(
+            "SELECT 1 FROM inventory_items i JOIN inventory_counts c ON c.id = i.count_id WHERE c.tenant_id = $1 AND i.counted_quantity IS NOT NULL",
+            [shop.tenantId],
+          )
+        ).length,
+    )
+    .toBe(2);
   await shop.sell(cup, "1");
   expect(await shop.stock(cup), "підрахунок сам не змінює залишків").toBe(9);
 

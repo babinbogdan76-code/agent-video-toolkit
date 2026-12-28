@@ -24,16 +24,20 @@ export interface DraftStore<T extends object> {
   close: () => void;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Однаковий рядок для однакових даних незалежно від порядку полів. */
 const canonical = (value: unknown): string =>
-  JSON.stringify(value, (_, item: unknown) => (isRecord(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item));
+  JSON.stringify(value, (_, item: unknown) =>
+    isRecord(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item,
+  );
 
 function parse(raw: string | null): Stored<unknown> | null {
   try {
     const { savedAt, base, value } = JSON.parse(raw ?? "null") as Stored<unknown>;
-    if (typeof savedAt === "number" && Date.now() - savedAt < DRAFT_LIFETIME_MS) return { savedAt, base: base ?? null, value };
+    if (typeof savedAt === "number" && Date.now() - savedAt < DRAFT_LIFETIME_MS)
+      return { savedAt, base: base ?? null, value };
   } catch {
     // пошкоджений або порожній запис: чернетки немає
   }
@@ -48,7 +52,8 @@ const fits = <T extends object>(value: unknown, initial: T): value is T =>
     return saved === undefined || (Array.isArray(saved) === Array.isArray(example) && typeof saved === typeof example);
   });
 
-export const draftKey = (userId: string, tenantId: string, name: string): string => `${PREFIX}${userId}:${tenantId}:${name}`;
+export const draftKey = (userId: string, tenantId: string, name: string): string =>
+  `${PREFIX}${userId}:${tenantId}:${name}`;
 
 /**
  * Чернетка форми на пристрої. iPhone вивантажує сторінку, коли людина переходить в інший застосунок,
@@ -66,7 +71,10 @@ export function createDraftStore<T extends object>(key: string, initial: T, edit
   const read = (): Stored<T> | null => {
     if (restored === undefined) {
       const stored = parse(readDevice(key));
-      restored = stored && stored.base === base && fits(stored.value, initial) ? { ...stored, value: { ...initial, ...stored.value } } : null;
+      restored =
+        stored && stored.base === base && fits(stored.value, initial)
+          ? { ...stored, value: { ...initial, ...stored.value } }
+          : null;
     }
     return restored;
   };
@@ -108,7 +116,8 @@ export function createDraftStore<T extends object>(key: string, initial: T, edit
 export function dropStaleDrafts(userId: string): void {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && (!key.startsWith(`${PREFIX}${userId}:`) || !parse(localStorage.getItem(key)))) localStorage.removeItem(key);
+      if (key.startsWith(PREFIX) && (!key.startsWith(`${PREFIX}${userId}:`) || !parse(localStorage.getItem(key))))
+        localStorage.removeItem(key);
     }
   } catch {
     // сховище недоступне: прибирати нічого

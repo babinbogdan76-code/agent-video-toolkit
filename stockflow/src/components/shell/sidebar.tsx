@@ -9,7 +9,14 @@ import { HOME, NAV_GROUPS, type NavItem, SELL, isActive, isAllowed } from "@/com
 import { useSessionActions } from "@/components/shell/session-actions";
 import { NotificationsBell } from "@/components/shell/unread";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 /** Бічне меню комп'ютера. */
@@ -22,7 +29,7 @@ export function Sidebar() {
         <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
           <Logo className="size-8 shrink-0" />
           <span className="min-w-0">
-            <span className="block truncate font-display text-base leading-tight">{session.organizationName}</span>
+            <span className="block truncate text-base leading-tight font-display">{session.organizationName}</span>
             <span className="block text-2xs text-muted-foreground">
               StockFlow<span className="sr-only">, головна</span>
             </span>
@@ -90,7 +97,9 @@ function AccountMenu() {
     <div className="border-t p-2">
       <DropdownMenu>
         <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent focus-visible:-outline-offset-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold">{session.userName.slice(0, 1).toUpperCase()}</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold">
+            {session.userName.slice(0, 1).toUpperCase()}
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{session.userName}</span>
             <span className="block truncate text-xs text-muted-foreground">{session.roleName}</span>
@@ -109,7 +118,11 @@ function AccountMenu() {
               <DropdownMenuSeparator />
               <DropdownMenuLabel>Організації</DropdownMenuLabel>
               {session.organizations.map((organization) => (
-                <DropdownMenuItem key={organization.id} disabled={actions.pending || organization.id === session.tenantId} onSelect={() => void actions.activate(organization.id)}>
+                <DropdownMenuItem
+                  key={organization.id}
+                  disabled={actions.pending || organization.id === session.tenantId}
+                  onSelect={() => void actions.activate(organization.id)}
+                >
                   <span className="min-w-0 flex-1 truncate">{organization.name}</span>
                   {organization.id === session.tenantId && <Check />}
                 </DropdownMenuItem>

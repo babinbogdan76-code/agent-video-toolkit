@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Dec, dec, sum } from "@/lib/decimal";
-import { type CostLayer, type CostingMethod, type StockChange, type StockState, emptyState, issue, receive } from "@/lib/domain/costing";
+import {
+  type CostLayer,
+  type CostingMethod,
+  type StockChange,
+  type StockState,
+  emptyState,
+  issue,
+  receive,
+} from "@/lib/domain/costing";
 import { seeded } from "../support/random";
 
 /** Невеликий склад у пам'яті: повторює те, що сервіс робить у базі. */

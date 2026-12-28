@@ -9,7 +9,12 @@ import { SwitchField, TextField } from "@/components/form/fields";
 import { FormDialog } from "@/components/form/form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { expenseCategorySchema } from "@/lib/schemas/finance";
@@ -23,10 +28,19 @@ interface Category {
 }
 
 function CategoryDialog({ category, onClose }: { category?: Category; onClose: () => void }) {
-  const form = useSchemaForm(expenseCategorySchema, { name: category?.name ?? "", isOperating: category?.isOperating ?? true });
-  const shared = { onSuccess: onClose, onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error) };
+  const form = useSchemaForm(expenseCategorySchema, {
+    name: category?.name ?? "",
+    isOperating: category?.isOperating ?? true,
+  });
+  const shared = {
+    onSuccess: onClose,
+    onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error),
+  };
   const create = useAction<typeof POST>("POST", "/api/expense-categories", { ...shared, success: "Категорію додано" });
-  const update = useAction<typeof PUT>("PUT", `/api/expense-categories/${category?.id}`, { ...shared, success: "Категорію змінено" });
+  const update = useAction<typeof PUT>("PUT", `/api/expense-categories/${category?.id}`, {
+    ...shared,
+    success: "Категорію змінено",
+  });
   return (
     <FormDialog
       open
@@ -38,7 +52,12 @@ function CategoryDialog({ category, onClose }: { category?: Category; onClose: (
       onSubmit={(values) => void (category ? update : create).run(values)}
     >
       <TextField form={form} name="name" label="Назва" autoFocus autoComplete="off" />
-      <SwitchField form={form} name="isOperating" label="Зменшує прибуток" hint="Вимкніть для платежів, які не є витратами бізнесу: наприклад, повернення позики." />
+      <SwitchField
+        form={form}
+        name="isOperating"
+        label="Зменшує прибуток"
+        hint="Вимкніть для платежів, які не є витратами бізнесу: наприклад, повернення позики."
+      />
     </FormDialog>
   );
 }
@@ -65,7 +84,9 @@ export function ExpenseCategories({ categories }: { categories: Category[] }) {
           <li key={category.id} className="flex min-h-14 items-center gap-2 py-1.5 pr-2 pl-4">
             <div className="min-w-0 flex-1 py-1.5">
               <p className="font-medium break-words">{category.name}</p>
-              <p className="text-xs text-muted-foreground">{category.isOperating ? "Зменшує прибуток" : "Не впливає на прибуток"}</p>
+              <p className="text-xs text-muted-foreground">
+                {category.isOperating ? "Зменшує прибуток" : "Не впливає на прибуток"}
+              </p>
             </div>
             {category.key ? (
               <Badge className="mr-2">Стандартна</Badge>

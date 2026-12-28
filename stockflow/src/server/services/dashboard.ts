@@ -25,17 +25,35 @@ export async function loadDashboard(ctx: RequestContext, period: Period) {
     ];
     const visible = (report: typeof current) =>
       report && {
-        revenue: report.revenue, salesCount: report.salesCount, averageCheck: report.averageCheck, returnsCount: report.returnsCount,
-        profit: finance ? { cost: report.costOfGoods, gross: report.grossProfit, net: report.netProfit, expenses: report.expenses, operating: report.operatingExpenses, losses: report.stockLosses } : null,
+        revenue: report.revenue,
+        salesCount: report.salesCount,
+        averageCheck: report.averageCheck,
+        returnsCount: report.returnsCount,
+        profit: finance
+          ? {
+              cost: report.costOfGoods,
+              gross: report.grossProfit,
+              net: report.netProfit,
+              expenses: report.expenses,
+              operating: report.operatingExpenses,
+              losses: report.stockLosses,
+            }
+          : null,
       };
     return {
       stock,
       current: visible(current),
       previous: visible(previous),
       series: series.map((point) => (finance ? point : { ...point, grossProfit: null, netProfit: null })),
-      popular: (popular?.items ?? []).filter((item) => Number(item.quantity) > 0).map(({ id, name, unit, quantity, revenue, thumb_id }) => ({ id, name, unit, quantity, revenue, thumb_id })),
-      profitable: (profitable?.items ?? []).filter((item) => Number(item.profit) > 0).map(({ id, name, profit, margin, thumb_id }) => ({ id, name, profit, margin, thumb_id })),
-      categories: categories.filter((item) => Number(item.revenue) > 0).map(({ id, name, revenue }) => ({ id, name, revenue })),
+      popular: (popular?.items ?? [])
+        .filter((item) => Number(item.quantity) > 0)
+        .map(({ id, name, unit, quantity, revenue, thumb_id }) => ({ id, name, unit, quantity, revenue, thumb_id })),
+      profitable: (profitable?.items ?? [])
+        .filter((item) => Number(item.profit) > 0)
+        .map(({ id, name, profit, margin, thumb_id }) => ({ id, name, profit, margin, thumb_id })),
+      categories: categories
+        .filter((item) => Number(item.revenue) > 0)
+        .map(({ id, name, revenue }) => ({ id, name, revenue })),
     };
   });
 }

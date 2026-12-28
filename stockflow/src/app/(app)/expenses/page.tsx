@@ -39,8 +39,21 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const empty = list.items.length === 0 && !query.q && !query.category && !query.paid && !period && query.page === 1;
   const unpaid = dec(list.unpaid);
   const fields: FilterField[] = [
-    { name: "category", label: "Категорія", all: "Усі категорії", options: categories.map(({ id, name }) => ({ value: id, label: name })) },
-    { name: "paid", label: "Оплата", all: "Оплачені й ні", options: [{ value: "yes", label: "Оплачені" }, { value: "no", label: "Не оплачені" }] },
+    {
+      name: "category",
+      label: "Категорія",
+      all: "Усі категорії",
+      options: categories.map(({ id, name }) => ({ value: id, label: name })),
+    },
+    {
+      name: "paid",
+      label: "Оплата",
+      all: "Оплачені й ні",
+      options: [
+        { value: "yes", label: "Оплачені" },
+        { value: "no", label: "Не оплачені" },
+      ],
+    },
   ];
 
   return (
@@ -74,20 +87,35 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
           <ExpenseList items={list.items} options={options} manage={manage} />
           <Pagination
             pathname="/expenses"
-            params={{ q: query.q, category: query.category, paid: query.paid, period: query.period, from: query.from, to: query.to }}
+            params={{
+              q: query.q,
+              category: query.category,
+              paid: query.paid,
+              period: query.period,
+              from: query.from,
+              to: query.to,
+            }}
             page={query.page}
             pageSize={EXPENSES_PAGE_SIZE}
             total={list.count}
           />
         </>
       ) : !empty ? (
-        <EmptyState icon={SearchX} title="Витрат не знайдено" description="Змініть період, пошук або приберіть частину фільтрів.">
+        <EmptyState
+          icon={SearchX}
+          title="Витрат не знайдено"
+          description="Змініть період, пошук або приберіть частину фільтрів."
+        >
           <Button asChild variant="secondary">
             <Link href="/expenses">Показати всі витрати</Link>
           </Button>
         </EmptyState>
       ) : (
-        <EmptyState icon={HandCoins} title="Витрат ще немає" description="Записуйте оренду, рекламу, доставку та інші витрати, щоб бачити чистий прибуток. Оплату товару постачальнику вносьте в самій закупівлі.">
+        <EmptyState
+          icon={HandCoins}
+          title="Витрат ще немає"
+          description="Записуйте оренду, рекламу, доставку та інші витрати, щоб бачити чистий прибуток. Оплату товару постачальнику вносьте в самій закупівлі."
+        >
           {manage && <AddExpenseButton options={options} wide />}
         </EmptyState>
       )}

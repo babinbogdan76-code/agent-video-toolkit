@@ -15,7 +15,15 @@ export interface RankedItem {
 }
 
 /** Рейтинг: довжина смуги показує величину, а число поруч її називає. Окрема таблиця тут не потрібна. */
-export function RankedBars({ items, color = "var(--chart-1)", className }: { items: readonly RankedItem[]; color?: string; className?: string }) {
+export function RankedBars({
+  items,
+  color = "var(--chart-1)",
+  className,
+}: {
+  items: readonly RankedItem[];
+  color?: string;
+  className?: string;
+}) {
   const longest = maxDec(dec(0), ...items.map((item) => dec(item.value)));
   return (
     <ol className={cn("grid gap-1", className)}>
@@ -31,9 +39,14 @@ export function RankedBars({ items, color = "var(--chart-1)", className }: { ite
               </span>
               <span className="mt-1.5 flex items-center gap-3">
                 <span aria-hidden className="h-2 flex-1">
-                  <span className="block h-full min-w-0.5 rounded-r-[4px]" style={{ width: `${width}%`, background: color }} />
+                  <span
+                    className="block h-full min-w-0.5 rounded-r-[4px]"
+                    style={{ width: `${width}%`, background: color }}
+                  />
                 </span>
-                {item.detail && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{item.detail}</span>}
+                {item.detail && (
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{item.detail}</span>
+                )}
               </span>
             </span>
           </>
@@ -42,7 +55,11 @@ export function RankedBars({ items, color = "var(--chart-1)", className }: { ite
         return (
           <li key={item.id}>
             {item.href ? (
-              <Link href={item.href} prefetch={false} className={cn(layout, "-mx-2 rounded-xl px-2 transition-colors hover:bg-accent/60 active:bg-accent")}>
+              <Link
+                href={item.href}
+                prefetch={false}
+                className={cn(layout, "-mx-2 rounded-xl px-2 transition-colors hover:bg-accent/60 active:bg-accent")}
+              >
                 {content}
               </Link>
             ) : (

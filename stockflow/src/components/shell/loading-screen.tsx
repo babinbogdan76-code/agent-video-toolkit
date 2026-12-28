@@ -6,13 +6,35 @@ import { HOME, NAV_GROUPS, SELL } from "@/components/shell/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-const TITLES = new Map([HOME, SELL, ...NAV_GROUPS.flatMap((group) => group.items), { href: "/more", label: "Ще" }, { href: "/notifications", label: "Сповіщення" }].map((item) => [item.href, item.label]));
-const LISTS = new Set(["/products", "/stock", "/stock/movements", "/sales", "/returns", "/purchases", "/suppliers", "/inventory", "/expenses", "/notifications", "/settings/audit"]);
+const TITLES = new Map(
+  [
+    HOME,
+    SELL,
+    ...NAV_GROUPS.flatMap((group) => group.items),
+    { href: "/more", label: "Ще" },
+    { href: "/notifications", label: "Сповіщення" },
+  ].map((item) => [item.href, item.label]),
+);
+const LISTS = new Set([
+  "/products",
+  "/stock",
+  "/stock/movements",
+  "/sales",
+  "/returns",
+  "/purchases",
+  "/suppliers",
+  "/inventory",
+  "/expenses",
+  "/notifications",
+  "/settings/audit",
+]);
 const WITH_THUMBS = new Set(["/products", "/stock"]);
 const WIDTHS = ["w-7/12", "w-5/12", "w-8/12", "w-6/12", "w-7/12", "w-4/12", "w-6/12", "w-5/12"];
 
 const Line = ({ className }: { className?: string }) => <Skeleton className={cn("h-3.5", className)} />;
-const Card = ({ className, children }: { className?: string; children: React.ReactNode }) => <div className={cn("min-w-0 rounded-2xl border bg-card p-4", className)}>{children}</div>;
+const Card = ({ className, children }: { className?: string; children: React.ReactNode }) => (
+  <div className={cn("min-w-0 rounded-2xl border bg-card p-4", className)}>{children}</div>
+);
 
 const ListRows = ({ count, thumb = false }: { count: number; thumb?: boolean }) => (
   <div className="divide-y overflow-hidden rounded-2xl border bg-card">
@@ -84,8 +106,10 @@ export function LoadingScreen() {
   const list = LISTS.has(pathname);
   return (
     <>
-      <PageHeader title={title ?? <Line className="h-5 w-44" />}>{list && <Skeleton className="h-11 rounded-xl lg:max-w-md" />}</PageHeader>
-      <div role="status" className="animate-in fill-mode-backwards delay-100 duration-200 fade-in-0">
+      <PageHeader title={title ?? <Line className="h-5 w-44" />}>
+        {list && <Skeleton className="h-11 rounded-xl lg:max-w-md" />}
+      </PageHeader>
+      <div role="status" className="animate-in delay-100 duration-200 fade-in-0 fill-mode-backwards">
         <span className="sr-only">Завантаження</span>
         {pathname === "/" || pathname === "/finance" || pathname.startsWith("/reports") ? (
           <Dashboard />

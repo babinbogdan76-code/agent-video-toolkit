@@ -7,7 +7,13 @@ import type { Draft } from "@/hooks/use-draft";
 import { formatDateTime } from "@/lib/format";
 
 /** Пояснює, звідки у щойно відкритій формі дані, і дає почати з порожньої. */
-export function DraftNotice({ draft, children }: { draft: Pick<Draft<never>, "restoredAt" | "startOver">; children?: React.ReactNode }) {
+export function DraftNotice({
+  draft,
+  children,
+}: {
+  draft: Pick<Draft<never>, "restoredAt" | "startOver">;
+  children?: React.ReactNode;
+}) {
   const { timezone } = useSession();
   if (!draft.restoredAt) return null;
   return (

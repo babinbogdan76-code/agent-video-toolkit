@@ -28,7 +28,12 @@ export function LineCard({ item, note, onRemove, error, className, children }: L
           {note && <div className="mt-0.5 text-xs text-muted-foreground">{note}</div>}
         </div>
         {onRemove && (
-          <button type="button" onClick={onRemove} aria-label={`Прибрати «${itemName(item)}»`} className="-mt-1.5 -mr-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Прибрати «${itemName(item)}»`}
+            className="-mt-1.5 -mr-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
             <X className="size-[1.125rem]" />
           </button>
         )}

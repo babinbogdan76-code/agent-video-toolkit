@@ -12,10 +12,25 @@ import { purchaseBalances } from "@/server/repositories/purchases";
 
 export const SUPPLIERS_PAGE_SIZE = 40;
 
-export async function listSuppliers(tx: Tx, ctx: RequestContext, query: { q: string; archived: boolean; page: number }) {
+export async function listSuppliers(
+  tx: Tx,
+  ctx: RequestContext,
+  query: { q: string; archived: boolean; page: number },
+) {
   const showMoney = can(ctx, "purchases.view");
   const rows = await tx.$queryRaw<
-    { id: string; name: string; contact_name: string | null; phone: string | null; currency: Currency; product_count: number; purchase_count: number; purchased_base: Prisma.Decimal; debt_base: Prisma.Decimal; total_rows: number }[]
+    {
+      id: string;
+      name: string;
+      contact_name: string | null;
+      phone: string | null;
+      currency: Currency;
+      product_count: number;
+      purchase_count: number;
+      purchased_base: Prisma.Decimal;
+      debt_base: Prisma.Decimal;
+      total_rows: number;
+    }[]
   >`
     WITH b AS (${purchaseBalances(ctx.tenantId)}), totals AS (
       SELECT supplier_id, COUNT(*) FILTER (WHERE status NOT IN ('DRAFT', 'CANCELLED'))::int AS purchase_count,
@@ -32,21 +47,43 @@ export async function listSuppliers(tx: Tx, ctx: RequestContext, query: { q: str
     ORDER BY s.name COLLATE "uk-x-icu", s.id LIMIT ${SUPPLIERS_PAGE_SIZE} OFFSET ${(query.page - 1) * SUPPLIERS_PAGE_SIZE}`;
   return {
     total: rows[0]?.total_rows ?? 0,
-    items: json(rows).map((row) => ({ ...row, purchased_base: showMoney ? row.purchased_base : null, debt_base: showMoney ? row.debt_base : null })),
+    items: json(rows).map((row) => ({
+      ...row,
+      purchased_base: showMoney ? row.purchased_base : null,
+      debt_base: showMoney ? row.debt_base : null,
+    })),
   };
 }
 export type SupplierListItem = Awaited<ReturnType<typeof listSuppliers>>["items"][number];
 
 export async function supplierOptions(tx: Tx): Promise<{ id: string; name: string; currency: Currency }[]> {
-  return tx.supplier.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, currency: true } });
+  return tx.supplier.findMany({
+    where: { archivedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, currency: true },
+  });
 }
 
 /** Картка постачальника. Суми закупівель і борг рахуються окремо за кожною валютою та разом у базовій. */
 export async function getSupplier(tx: Tx, ctx: RequestContext, id: string) {
-  const supplier = await tx.supplier.findFirst({ where: { id }, include: { _count: { select: { products: { where: { archivedAt: null } } } } } });
+  const supplier = await tx.supplier.findFirst({
+    where: { id },
+    include: { _count: { select: { products: { where: { archivedAt: null } } } } },
+  });
   if (!supplier) throw notFound("Постачальника");
   const totals = can(ctx, "purchases.view")
-    ? await tx.$queryRaw<{ currency: Currency; purchases: number; total: Prisma.Decimal; paid: Prisma.Decimal; debt: Prisma.Decimal; outstanding: Prisma.Decimal; total_base: Prisma.Decimal; debt_base: Prisma.Decimal }[]>`
+    ? await tx.$queryRaw<
+        {
+          currency: Currency;
+          purchases: number;
+          total: Prisma.Decimal;
+          paid: Prisma.Decimal;
+          debt: Prisma.Decimal;
+          outstanding: Prisma.Decimal;
+          total_base: Prisma.Decimal;
+          debt_base: Prisma.Decimal;
+        }[]
+      >`
         SELECT b.currency::text AS currency, COUNT(*)::int AS purchases, SUM(b.total) AS total, SUM(b.paid) AS paid, SUM(b.debt) AS debt, SUM(b.outstanding) AS outstanding,
           SUM(b.total_base) AS total_base, SUM(ROUND(b.debt * b.exchange_rate, 2)) AS debt_base
         FROM (${purchaseBalances(ctx.tenantId)}) b
@@ -60,8 +97,16 @@ export type SupplierDetails = Awaited<ReturnType<typeof getSupplier>>;
 export async function createSupplier(ctx: RequestContext, input: SupplierInput) {
   assertCan(ctx, "suppliers.manage");
   return withTenant(ctx.tenantId, async (tx) => {
-    const supplier = await tx.supplier.create({ data: { ...input, tenantId: ctx.tenantId }, select: { id: true, name: true, currency: true } });
-    await audit(tx, ctx, { action: "supplier.create", entityType: "supplier", entityId: supplier.id, summary: `Додано постачальника «${input.name}»` });
+    const supplier = await tx.supplier.create({
+      data: { ...input, tenantId: ctx.tenantId },
+      select: { id: true, name: true, currency: true },
+    });
+    await audit(tx, ctx, {
+      action: "supplier.create",
+      entityType: "supplier",
+      entityId: supplier.id,
+      summary: `Додано постачальника «${input.name}»`,
+    });
     return supplier;
   });
 }
@@ -74,7 +119,13 @@ export async function updateSupplier(ctx: RequestContext, id: string, input: Sup
     const changes = diffFields(before, input);
     if (changes) {
       await tx.supplier.update({ where: { id }, data: input, select: { id: true } });
-      await audit(tx, ctx, { action: "supplier.update", entityType: "supplier", entityId: id, summary: `Змінено постачальника «${input.name}»`, changes });
+      await audit(tx, ctx, {
+        action: "supplier.update",
+        entityType: "supplier",
+        entityId: id,
+        summary: `Змінено постачальника «${input.name}»`,
+        changes,
+      });
     }
     return { id };
   });
@@ -85,8 +136,17 @@ export async function setSupplierArchived(ctx: RequestContext, id: string, archi
   return withTenant(ctx.tenantId, async (tx) => {
     const supplier = await tx.supplier.findFirst({ where: { id }, select: { name: true } });
     if (!supplier) throw notFound("Постачальника");
-    await tx.supplier.update({ where: { id }, data: { archivedAt: archived ? new Date() : null }, select: { id: true } });
-    await audit(tx, ctx, { action: archived ? "supplier.archive" : "supplier.restore", entityType: "supplier", entityId: id, summary: `${archived ? "Архівовано" : "Відновлено"} постачальника «${supplier.name}»` });
+    await tx.supplier.update({
+      where: { id },
+      data: { archivedAt: archived ? new Date() : null },
+      select: { id: true },
+    });
+    await audit(tx, ctx, {
+      action: archived ? "supplier.archive" : "supplier.restore",
+      entityType: "supplier",
+      entityId: id,
+      summary: `${archived ? "Архівовано" : "Відновлено"} постачальника «${supplier.name}»`,
+    });
     return { ok: true };
   });
 }
@@ -100,10 +160,17 @@ export async function deleteSupplier(ctx: RequestContext, id: string) {
     });
     if (!supplier) throw notFound("Постачальника");
     if (Object.values(supplier._count).some((count) => count > 0)) {
-      throw conflict("За постачальником є товари, закупівлі або витрати. Перенесіть його в архів, історія збережеться.");
+      throw conflict(
+        "За постачальником є товари, закупівлі або витрати. Перенесіть його в архів, історія збережеться.",
+      );
     }
     await tx.supplier.delete({ where: { id }, select: { id: true } });
-    await audit(tx, ctx, { action: "supplier.delete", entityType: "supplier", entityId: id, summary: `Видалено постачальника «${supplier.name}»` });
+    await audit(tx, ctx, {
+      action: "supplier.delete",
+      entityType: "supplier",
+      entityId: id,
+      summary: `Видалено постачальника «${supplier.name}»`,
+    });
     return { ok: true };
   });
 }

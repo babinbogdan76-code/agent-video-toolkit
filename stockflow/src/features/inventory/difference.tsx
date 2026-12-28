@@ -4,7 +4,17 @@ import type { Unit } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 /** Різниця словами, а не лише кольором і знаком. */
-export function Difference({ expected, counted, unit, className }: { expected: string; counted: string | null; unit: Unit; className?: string }) {
+export function Difference({
+  expected,
+  counted,
+  unit,
+  className,
+}: {
+  expected: string;
+  counted: string | null;
+  unit: Unit;
+  className?: string;
+}) {
   if (counted === null) return null;
   const difference = dec(counted).minus(dec(expected));
   const [text, tone] = difference.isZero()

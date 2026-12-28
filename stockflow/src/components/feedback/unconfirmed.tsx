@@ -7,7 +7,8 @@ import type { Action } from "@/hooks/use-action";
 import { useOnline } from "@/hooks/use-online";
 
 interface UnconfirmedProps {
-  action: Pick<Action<unknown>, "unconfirmed" | "checking"> & Record<"confirm" | "verify" | "abandon", () => Promise<unknown>>;
+  action: Pick<Action<unknown>, "unconfirmed" | "checking"> &
+    Record<"confirm" | "verify" | "abandon", () => Promise<unknown>>;
   /** Що саме не підтверджено, наприклад «продаж». */
   what: string;
   className?: string;

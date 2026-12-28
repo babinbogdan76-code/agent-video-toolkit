@@ -12,7 +12,8 @@ export const margin = (revenue: Numeric, cost: Numeric): Dec | null =>
   percent(dec(revenue).minus(dec(cost)), dec(revenue));
 
 /** Рентабельність продажів: чистий операційний прибуток на 100 одиниць виручки. */
-export const profitability = (netProfit: Numeric, revenue: Numeric): Dec | null => percent(dec(netProfit), dec(revenue));
+export const profitability = (netProfit: Numeric, revenue: Numeric): Dec | null =>
+  percent(dec(netProfit), dec(revenue));
 
 /** Зміна до попереднього періоду у відсотках. null, коли порівнювати нема з чим. */
 export function change(current: Numeric, previous: Numeric): Dec | null {

@@ -53,7 +53,8 @@ function createAuth() {
           action: { label: "Створити новий пароль", url: resetPasswordUrl(token) },
         }).catch((error: unknown) => logger.error("Лист для відновлення пароля не надіслано", error));
       },
-      onPasswordReset: ({ user }) => recordAccountEvent(user.id, "user.password.reset", "Створено новий пароль за посиланням"),
+      onPasswordReset: ({ user }) =>
+        recordAccountEvent(user.id, "user.password.reset", "Створено новий пароль за посиланням"),
     },
     session: {
       expiresIn: SESSION_DAYS * 24 * 60 * 60,
@@ -76,7 +77,8 @@ function createAuth() {
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
     },
     onAPIError: {
-      onError: (error) => logger.warn("Помилка автентифікації", { code: (error as { body?: { code?: string } })?.body?.code }),
+      onError: (error) =>
+        logger.warn("Помилка автентифікації", { code: (error as { body?: { code?: string } })?.body?.code }),
     },
   });
 }
@@ -88,4 +90,5 @@ export function auth(): ReturnType<typeof createAuth> {
   return instance;
 }
 
-export const resetPasswordUrl = (token: string): string => `${env().APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
+export const resetPasswordUrl = (token: string): string =>
+  `${env().APP_URL}/reset-password?token=${encodeURIComponent(token)}`;

@@ -19,7 +19,17 @@ export const periodParams = (period: Period): { period?: string; from?: string; 
 });
 
 /** Спільна шапка звітів: вибраний період зберігається під час переходу між ними. */
-export function ReportHeader({ active, period, canExport, children }: { active: (typeof TABS)[number]["key"]; period: Period; canExport: boolean; children?: React.ReactNode }) {
+export function ReportHeader({
+  active,
+  period,
+  canExport,
+  children,
+}: {
+  active: (typeof TABS)[number]["key"];
+  period: Period;
+  canExport: boolean;
+  children?: React.ReactNode;
+}) {
   const params = periodParams(period);
   return (
     <PageHeader
@@ -27,7 +37,9 @@ export function ReportHeader({ active, period, canExport, children }: { active: 
       actions={
         canExport && (
           <DownloadButton
-            url={withParams(`/api/export/report-${active}`, { ...params, period: period.key, format: "xlsx" })} className="max-lg:size-11 max-lg:px-0" aria-label="Завантажити звіт у Excel"
+            url={withParams(`/api/export/report-${active}`, { ...params, period: period.key, format: "xlsx" })}
+            className="max-lg:size-11 max-lg:px-0"
+            aria-label="Завантажити звіт у Excel"
           >
             <Download /> <span className="max-lg:hidden">Excel</span>
           </DownloadButton>
@@ -41,7 +53,10 @@ export function ReportHeader({ active, period, canExport, children }: { active: 
               key={tab.key}
               href={withParams(tab.href, params)}
               aria-current={tab.key === active ? "page" : undefined}
-              className={cn("flex h-9 items-center justify-center rounded-lg text-sm font-medium transition-colors lg:h-8", tab.key === active ? "bg-card" : "text-muted-foreground hover:text-foreground")}
+              className={cn(
+                "flex h-9 items-center justify-center rounded-lg text-sm font-medium transition-colors lg:h-8",
+                tab.key === active ? "bg-card" : "text-muted-foreground hover:text-foreground",
+              )}
             >
               {tab.label}
             </Link>

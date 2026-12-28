@@ -23,7 +23,10 @@ export default async function AuditPage({ searchParams }: PageProps<"/settings/a
   const { timezone } = ctx.settings;
   const { list, users } = await withTenant(ctx.tenantId, async (tx) => ({
     list: await listAudit(tx, query),
-    users: await tx.membership.findMany({ orderBy: { user: { name: "asc" } }, select: { user: { select: { id: true, name: true } } } }),
+    users: await tx.membership.findMany({
+      orderBy: { user: { name: "asc" } },
+      select: { user: { select: { id: true, name: true } } },
+    }),
   }));
   const params = { q: query.q, user: query.user };
   const days = new Map<string, AuditItem[]>();
@@ -37,7 +40,20 @@ export default async function AuditPage({ searchParams }: PageProps<"/settings/a
       <PageHeader title="Журнал дій" back={{ href: "/settings", label: "Налаштування" }}>
         <div className="flex gap-2 lg:flex-wrap lg:items-center">
           <SearchField placeholder="Товар, документ, дія" className="lg:max-w-md lg:min-w-72" />
-          <Filters fields={users.length > 1 ? [{ name: "user", label: "Користувач", all: "Усі користувачі", options: users.map(({ user }) => ({ value: user.id, label: user.name })) }] : []} />
+          <Filters
+            fields={
+              users.length > 1
+                ? [
+                    {
+                      name: "user",
+                      label: "Користувач",
+                      all: "Усі користувачі",
+                      options: users.map(({ user }) => ({ value: user.id, label: user.name })),
+                    },
+                  ]
+                : []
+            }
+          />
         </div>
       </PageHeader>
       {list.items.length > 0 ? (
@@ -68,7 +84,11 @@ export default async function AuditPage({ searchParams }: PageProps<"/settings/a
           </nav>
         </div>
       ) : query.q || query.user || query.before ? (
-        <EmptyState icon={SearchX} title="Записів не знайдено" description="Змініть пошук або оберіть іншого користувача." />
+        <EmptyState
+          icon={SearchX}
+          title="Записів не знайдено"
+          description="Змініть пошук або оберіть іншого користувача."
+        />
       ) : (
         <EmptyState icon={ScrollText} title="Журнал порожній" description="Тут буде видно, хто і що змінив." />
       )}
@@ -92,7 +112,10 @@ function AuditRow({ item, timezone }: { item: AuditItem; timezone: string }) {
       <details className="group">
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
           {heading}
-          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          <ChevronDown
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
         </summary>
         <dl className="grid gap-1.5 border-t bg-secondary/40 px-4 py-3 text-xs">
           {details.slice(0, MAX_DETAILS).map((detail, index) => (
@@ -104,12 +127,15 @@ function AuditRow({ item, timezone }: { item: AuditItem; timezone: string }) {
               </dt>
               {detail.after !== undefined && (
                 <dd className="min-w-0 break-words">
-                  {detail.before !== undefined && <s className="text-muted-foreground">{detail.before}</s>} <span className="font-medium">{detail.after}</span>
+                  {detail.before !== undefined && <s className="text-muted-foreground">{detail.before}</s>}{" "}
+                  <span className="font-medium">{detail.after}</span>
                 </dd>
               )}
             </div>
           ))}
-          {details.length > MAX_DETAILS && <p className="text-muted-foreground">І ще змін: {details.length - MAX_DETAILS}</p>}
+          {details.length > MAX_DETAILS && (
+            <p className="text-muted-foreground">І ще змін: {details.length - MAX_DETAILS}</p>
+          )}
         </dl>
       </details>
     </li>

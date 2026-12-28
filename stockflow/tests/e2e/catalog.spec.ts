@@ -9,18 +9,32 @@ const catalog = async (page: Page, params = ""): Promise<void> => open(page, `/p
 
 test("повна картка: варіанти зі своїми артикулами, цінами та залишками", async ({ page, shop }) => {
   await open(page, "/products/new");
-  await page.getByRole("button", { name: "Зберегти" }).or(page.getByRole("button", { name: "Додати товар" })).last().click();
+  await page
+    .getByRole("button", { name: "Зберегти" })
+    .or(page.getByRole("button", { name: "Додати товар" }))
+    .last()
+    .click();
   await expect(page.getByText("Вкажіть назву товару")).toBeVisible();
 
   await page.getByLabel("Назва").fill("Футболка бавовняна");
   await page.getByRole("button", { name: "Є кілька кольорів, розмірів або моделей" }).click();
   for (const [index, color] of ["Чорний", "Білий"].entries()) {
     await page.getByLabel("Колір").nth(index).fill(color);
-    await page.getByRole("textbox", { name: "Ціна продажу" }).nth(index).fill(index === 0 ? "450" : "400");
+    await page
+      .getByRole("textbox", { name: "Ціна продажу" })
+      .nth(index)
+      .fill(index === 0 ? "450" : "400");
     await page.getByRole("textbox", { name: "Закупівельна ціна" }).nth(index).fill("200");
-    await page.getByLabel("Зараз у наявності").nth(index).fill(index === 0 ? "3" : "5");
+    await page
+      .getByLabel("Зараз у наявності")
+      .nth(index)
+      .fill(index === 0 ? "3" : "5");
   }
-  await page.getByRole("button", { name: "Зберегти" }).or(page.getByRole("button", { name: "Додати товар" })).last().click();
+  await page
+    .getByRole("button", { name: "Зберегти" })
+    .or(page.getByRole("button", { name: "Додати товар" }))
+    .last()
+    .click();
   await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Футболка бавовняна" })).toBeVisible();
 
@@ -28,13 +42,29 @@ test("повна картка: варіанти зі своїми артикул
     "SELECT v.sku, v.color, b.quantity, b.total_cost FROM product_variants v JOIN stock_balances b ON b.variant_id = v.id WHERE v.tenant_id = $1 ORDER BY v.color DESC",
     [shop.tenantId],
   );
-  expect(variants.map(({ color, quantity, total_cost: cost }) => [color, Number(quantity), Number(cost)])).toEqual([["Чорний", 3, 600], ["Білий", 5, 1000]]);
+  expect(variants.map(({ color, quantity, total_cost: cost }) => [color, Number(quantity), Number(cost)])).toEqual([
+    ["Чорний", 3, 600],
+    ["Білий", 5, 1000],
+  ]);
   expect(new Set(variants.map(({ sku }) => sku)).size).toBe(2);
 });
 
-test("пошук не зважає на регістр і знаходить за назвою, артикулом, штрихкодом, категорією та постачальником", async ({ page, shop }) => {
+test("пошук не зважає на регістр і знаходить за назвою, артикулом, штрихкодом, категорією та постачальником", async ({
+  page,
+  shop,
+}) => {
   const categoryId = (await shop.call("POST", "/api/categories", { name: "Їдальня", parentId: "" })).id;
-  const supplierId = (await shop.call("POST", "/api/suppliers", { name: "Ґанок і Ко", contactName: "", phone: "", email: "", address: "", currency: "UAH", notes: "" })).id;
+  const supplierId = (
+    await shop.call("POST", "/api/suppliers", {
+      name: "Ґанок і Ко",
+      contactName: "",
+      phone: "",
+      email: "",
+      address: "",
+      currency: "UAH",
+      notes: "",
+    })
+  ).id;
   const jug = await shop.product({ name: "Їжачок-сільничка", categoryId, sku: "ЇЖ-77", barcode: "4820000000017" });
   await shop.product({ name: "Підставка дерев'яна" });
   await shop.call("POST", "/api/products/bulk", { action: "supplier", ids: [jug.id], supplierId });
@@ -81,10 +111,16 @@ test("категорії: вкладеність, перейменування �
   };
   await remove("Одяг");
   await expect(page.getByText("Спочатку видаліть або перенесіть підкатегорії.")).toBeVisible();
-  await page.getByRole("region", { name: /Повідомлення/ }).getByRole("button", { name: "Закрити" }).click();
+  await page
+    .getByRole("region", { name: /Повідомлення/ })
+    .getByRole("button", { name: "Закрити" })
+    .click();
   await remove("Шкарпетки й панчохи");
   await expect(page.getByText("Категорію видалено")).toBeVisible();
-  await page.getByRole("region", { name: /Повідомлення/ }).getByRole("button", { name: "Закрити" }).click();
+  await page
+    .getByRole("region", { name: /Повідомлення/ })
+    .getByRole("button", { name: "Закрити" })
+    .click();
   await remove("Одяг");
   await expect(page.getByText("У категорії є 1 товар")).toBeVisible();
 });
@@ -128,7 +164,11 @@ test("копія, архів і видалення: товар з історіє
 
 test("масові операції: ціна на відсоток і категорія для вибраних товарів", async ({ page, shop }) => {
   await shop.call("POST", "/api/categories", { name: "Сезонне", parentId: "" });
-  const [first, second, third] = [await shop.product({ name: "Лампа", price: "199,99" }), await shop.product({ name: "Плед", price: "500" }), await shop.product({ name: "Килим", price: "900" })];
+  const [first, second, third] = [
+    await shop.product({ name: "Лампа", price: "199,99" }),
+    await shop.product({ name: "Плед", price: "500" }),
+    await shop.product({ name: "Килим", price: "900" }),
+  ];
   await catalog(page);
   await page.getByRole("button", { name: "Обрати кілька" }).click();
   for (const name of ["Лампа", "Плед"]) await page.getByRole("checkbox", { name: `Обрати «${name}»` }).click();
@@ -139,8 +179,14 @@ test("масові операції: ціна на відсоток і кате�
   await page.getByRole("dialog").getByLabel("На скільки відсотків").fill("-10");
   await page.getByRole("dialog").getByRole("button", { name: "Застосувати" }).click();
   await expect(page.getByText("Зміни збережено")).toBeVisible();
-  const price = async (id: string): Promise<number> => Number((await query<{ price: string }>("SELECT sale_price AS price FROM product_variants WHERE id = $1", [id]))[0]!.price);
-  expect(await Promise.all([first, second, third].map(({ variantId }) => price(variantId)))).toEqual([179.99, 450, 900]);
+  const price = async (id: string): Promise<number> =>
+    Number(
+      (await query<{ price: string }>("SELECT sale_price AS price FROM product_variants WHERE id = $1", [id]))[0]!
+        .price,
+    );
+  expect(await Promise.all([first, second, third].map(({ variantId }) => price(variantId)))).toEqual([
+    179.99, 450, 900,
+  ]);
 
   await catalog(page);
   await page.getByRole("button", { name: "Обрати кілька" }).click();
@@ -150,33 +196,65 @@ test("масові операції: ціна на відсоток і кате�
   await page.getByRole("dialog").getByLabel("Нова категорія").selectOption({ label: "Сезонне" });
   await page.getByRole("dialog").getByRole("button", { name: "Застосувати" }).click();
   await expect(page.getByText("Зміни збережено")).toBeVisible();
-  expect((await query("SELECT 1 FROM products p JOIN categories c ON c.id = p.category_id WHERE p.tenant_id = $1 AND c.name = 'Сезонне'", [shop.tenantId])).length).toBe(3);
+  expect(
+    (
+      await query(
+        "SELECT 1 FROM products p JOIN categories c ON c.id = p.category_id WHERE p.tenant_id = $1 AND c.name = 'Сезонне'",
+        [shop.tenantId],
+      )
+    ).length,
+  ).toBe(3);
 });
 
 test("фото з телефона зменшуються, показуються в каталозі, змінюють порядок і видаляються", async ({ page, shop }) => {
   const product = await shop.product({ name: "Ваза" });
-  const photo = (color: string): Promise<Buffer> => sharp({ create: { width: 4032, height: 3024, channels: 3, background: color } }).jpeg().toBuffer();
+  const photo = (color: string): Promise<Buffer> =>
+    sharp({ create: { width: 4032, height: 3024, channels: 3, background: color } })
+      .jpeg()
+      .toBuffer();
   await open(page, `/products/${product.id}`);
-  await page.locator('input[type="file"]').first().setInputFiles([
-    { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: await photo("#b5452c") },
-    { name: "IMG_0002.jpg", mimeType: "image/jpeg", buffer: await photo("#2c5fb5") },
-  ]);
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles([
+      { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: await photo("#b5452c") },
+      { name: "IMG_0002.jpg", mimeType: "image/jpeg", buffer: await photo("#2c5fb5") },
+    ]);
   await expect(page.getByRole("button", { name: "Фото 2 з 2" })).toBeVisible();
 
   const image = page.getByRole("button", { name: "Відкрити фото на весь екран" }).locator("img");
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(200);
-  const files = await query<{ id: string }>("SELECT id FROM attachments WHERE product_id = $1 ORDER BY sort_order", [product.id]);
+  const files = await query<{ id: string }>("SELECT id FROM attachments WHERE product_id = $1 ORDER BY sort_order", [
+    product.id,
+  ]);
   const response = await shop.http.get(`/api/photos/${files[0]!.id}?size=full`);
   const { width, format } = await sharp(await response.body()).metadata();
-  expect({ width, format, cache: response.headers()["cache-control"] }).toEqual({ width: 1280, format: "webp", cache: expect.stringContaining("private") });
+  expect({ width, format, cache: response.headers()["cache-control"] }).toEqual({
+    width: 1280,
+    format: "webp",
+    cache: expect.stringContaining("private"),
+  });
 
   await page.getByRole("button", { name: "Фото 2 з 2" }).click();
   await page.getByRole("button", { name: "Відкрити фото на весь екран" }).click();
   await page.getByRole("button", { name: "Зробити головним" }).click();
-  await expect.poll(async () => (await query<{ id: string }>("SELECT id FROM attachments WHERE product_id = $1 ORDER BY sort_order", [product.id]))[0]!.id).toBe(files[1]!.id);
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{ id: string }>("SELECT id FROM attachments WHERE product_id = $1 ORDER BY sort_order", [
+            product.id,
+          ])
+        )[0]!.id,
+    )
+    .toBe(files[1]!.id);
 
   await page.getByRole("button", { name: "Видалити", exact: true }).click();
-  await page.getByRole("alertdialog").or(page.getByRole("dialog", { name: "Видалити це фото?" })).getByRole("button", { name: "Видалити" }).click();
+  await page
+    .getByRole("alertdialog")
+    .or(page.getByRole("dialog", { name: "Видалити це фото?" }))
+    .getByRole("button", { name: "Видалити" })
+    .click();
   await expect(page.getByText("Фото видалено")).toBeVisible();
   await catalog(page);
   await expect(page.locator("main li img").first()).toBeVisible();
@@ -185,7 +263,10 @@ test("фото з телефона зменшуються, показуютьс�
 test("файл, що лише зветься фотографією, відхилено зрозумілим повідомленням", async ({ page, shop }) => {
   const product = await shop.product({ name: "Ваза" });
   await open(page, `/products/${product.id}`);
-  await page.locator('input[type="file"]').first().setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("<script>alert(1)</script>") });
   await expect(page.getByText("Фото не завантажено")).toBeVisible();
   expect(await query("SELECT 1 FROM attachments WHERE product_id = $1", [product.id])).toHaveLength(0);
 });

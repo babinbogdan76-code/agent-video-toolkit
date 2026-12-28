@@ -24,7 +24,18 @@ interface QuantityStepperProps {
 const isNumber = (value: string): boolean => /^\d+(\.\d*)?$/.test(value);
 
 /** Кількість: кнопки для кроку в одиницю і поле для будь-якого числа. */
-export function QuantityStepper({ value, onChange, label, fractional, min = "0", max, invalid, className, disabled, live = true }: QuantityStepperProps) {
+export function QuantityStepper({
+  value,
+  onChange,
+  label,
+  fractional,
+  min = "0",
+  max,
+  invalid,
+  className,
+  disabled,
+  live = true,
+}: QuantityStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const current = isNumber(value) ? dec(value) : dec(0);
 
@@ -47,11 +58,26 @@ export function QuantityStepper({ value, onChange, label, fractional, min = "0",
     const next = current.plus(delta);
     onChange((next.lessThan(min) ? dec(min) : next).toFixed());
   };
-  const button = "grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-accent active:bg-secondary disabled:opacity-35 lg:size-9";
+  const button =
+    "grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-accent active:bg-secondary disabled:opacity-35 lg:size-9";
 
   return (
-    <div role="group" aria-label={label} className={cn("flex h-11 w-fit items-center rounded-xl border border-input bg-card lg:h-9", invalid && "border-destructive", className)}>
-      <button type="button" className={button} aria-label="Зменшити" disabled={disabled || current.lessThanOrEqualTo(min)} onClick={() => step(-1)}>
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        "flex h-11 w-fit items-center rounded-xl border border-input bg-card lg:h-9",
+        invalid && "border-destructive",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        className={button}
+        aria-label="Зменшити"
+        disabled={disabled || current.lessThanOrEqualTo(min)}
+        onClick={() => step(-1)}
+      >
         <Minus className="size-4" />
       </button>
       <input
@@ -72,7 +98,13 @@ export function QuantityStepper({ value, onChange, label, fractional, min = "0",
         onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         className="h-full w-12 min-w-0 flex-1 bg-transparent text-center text-base font-semibold tabular-nums outline-none lg:text-sm"
       />
-      <button type="button" className={button} aria-label="Збільшити" disabled={disabled || (max !== undefined && current.greaterThanOrEqualTo(max))} onClick={() => step(1)}>
+      <button
+        type="button"
+        className={button}
+        aria-label="Збільшити"
+        disabled={disabled || (max !== undefined && current.greaterThanOrEqualTo(max))}
+        onClick={() => step(1)}
+      >
         <Plus className="size-4" />
       </button>
     </div>

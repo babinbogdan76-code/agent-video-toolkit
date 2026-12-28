@@ -10,7 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Бібліотека графіків важить більше за решту сторінки, тому вантажиться окремо й уже після головних чисел.
-const TimeChart = dynamic(() => import("@/components/charts/time-chart"), { ssr: false, loading: () => <Skeleton className="size-full rounded-xl" /> });
+const TimeChart = dynamic(() => import("@/components/charts/time-chart"), {
+  ssr: false,
+  loading: () => <Skeleton className="size-full rounded-xl" />,
+});
 
 interface ChartCardProps extends Omit<TimeChartProps, "label"> {
   title: string;
@@ -19,7 +22,15 @@ interface ChartCardProps extends Omit<TimeChartProps, "label"> {
   className?: string;
 }
 
-function ChartTable({ points, series, caption }: { points: ChartPoint[]; series: readonly SeriesKey[]; caption: string }) {
+function ChartTable({
+  points,
+  series,
+  caption,
+}: {
+  points: ChartPoint[];
+  series: readonly SeriesKey[];
+  caption: string;
+}) {
   const rows = points.filter((point) => series.some((key) => point.values[key] !== null));
   return (
     <div role="region" aria-label={caption} tabIndex={0} className="h-full overflow-y-auto rounded-xl border">
@@ -59,21 +70,30 @@ function ChartTable({ points, series, caption }: { points: ChartPoint[]; series:
 /** Графік із назвою, легендою і тими самими числами у вигляді таблиці. */
 export function ChartCard({ title, points, series, kind, empty, className }: ChartCardProps) {
   const [table, setTable] = useState(false);
-  const blank = points.every((point) => series.every((key) => point.values[key] === null || Number(point.values[key]) === 0));
+  const blank = points.every((point) =>
+    series.every((key) => point.values[key] === null || Number(point.values[key]) === 0),
+  );
   return (
     <Section
       title={title}
       className={className}
       actions={
         !blank && (
-          <Button variant="ghost" size="sm" aria-label={`${table ? "Графік" : "Таблиця"}: ${title}`} onClick={() => setTable(!table)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${table ? "Графік" : "Таблиця"}: ${title}`}
+            onClick={() => setTable(!table)}
+          >
             {table ? <ChartNoAxesCombined /> : <Table2 />} {table ? "Графік" : "Таблиця"}
           </Button>
         )
       }
     >
       {blank ? (
-        <p className="grid min-h-28 place-items-center text-center text-xs text-pretty text-muted-foreground">{empty}</p>
+        <p className="grid min-h-28 place-items-center text-center text-xs text-pretty text-muted-foreground">
+          {empty}
+        </p>
       ) : (
         <>
           {series.length > 1 && (
@@ -86,7 +106,13 @@ export function ChartCard({ title, points, series, kind, empty, className }: Cha
               ))}
             </ul>
           )}
-          <div className="h-52 lg:h-60">{table ? <ChartTable points={points} series={series} caption={title} /> : <TimeChart points={points} series={series} kind={kind} label={title} />}</div>
+          <div className="h-52 lg:h-60">
+            {table ? (
+              <ChartTable points={points} series={series} caption={title} />
+            ) : (
+              <TimeChart points={points} series={series} kind={kind} label={title} />
+            )}
+          </div>
         </>
       )}
     </Section>

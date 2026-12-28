@@ -14,7 +14,10 @@ interface ProductThumbProps {
 export function ProductThumb({ id, size = "thumb", alt = "", className, eager }: ProductThumbProps) {
   if (!id) {
     return (
-      <span aria-hidden className={cn("grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground", className)}>
+      <span
+        aria-hidden
+        className={cn("grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground", className)}
+      >
         <Package className="size-[42%]" strokeWidth={1.5} />
       </span>
     );

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatCompact, formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatQuantity, formatRelative, plural } from "@/lib/format";
+import {
+  formatCompact,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatQuantity,
+  formatRelative,
+  plural,
+} from "@/lib/format";
 import { buckets, resolvePeriod } from "@/lib/period";
 
 const KYIV = "Europe/Kyiv";
@@ -44,13 +54,19 @@ describe("періоди", () => {
   });
 
   it("день переходу на літній час має 23 години", () => {
-    const period = resolvePeriod({ period: "custom", from: "2026-03-29", to: "2026-03-29" }, KYIV, new Date("2026-04-10T00:00:00Z"));
+    const period = resolvePeriod(
+      { period: "custom", from: "2026-03-29", to: "2026-03-29" },
+      KYIV,
+      new Date("2026-04-10T00:00:00Z"),
+    );
     expect(period.end.getTime() - period.start.getTime()).toBe(23 * 3_600_000);
     expect([period.previous.from, period.previous.to]).toEqual(["2026-03-28", "2026-03-28"]);
   });
 
   it("довільний період приймає дати в будь-якому порядку та відкидає неправильні", () => {
-    expect(resolvePeriod({ period: "custom", from: "2026-02-10", to: "2026-02-01" }, KYIV, now).from).toBe("2026-02-01");
+    expect(resolvePeriod({ period: "custom", from: "2026-02-10", to: "2026-02-01" }, KYIV, now).from).toBe(
+      "2026-02-01",
+    );
     expect(resolvePeriod({ period: "custom", from: "2026-02-31", to: "2026-03-01" }, KYIV, now).key).toBe("30d");
     expect(resolvePeriod({ period: "щось" }, KYIV, now).key).toBe("30d");
     const year = resolvePeriod({ period: "custom", from: "2025-01-15", to: "2025-12-31" }, KYIV, now);
@@ -75,14 +91,25 @@ describe("форматування", () => {
   it("дати в часовому поясі організації", () => {
     expect(view(formatDateTime("2026-03-05T22:30:00.000Z", KYIV))).toBe("6 березня 2026, 00:30");
     expect(view(formatDate("2026-03-05"))).toBe("5 березня 2026");
-    expect(view(formatRelative("2026-03-14T22:30:00Z", KYIV, new Date("2026-03-15T10:00:00Z")))).toBe("Сьогодні, 00:30");
+    expect(view(formatRelative("2026-03-14T22:30:00Z", KYIV, new Date("2026-03-15T10:00:00Z")))).toBe(
+      "Сьогодні, 00:30",
+    );
     expect(view(formatRelative("2026-03-14T10:30:00Z", KYIV, new Date("2026-03-15T10:00:00Z")))).toBe("Вчора, 12:30");
   });
 
   it("відмінки після числа", () => {
     const forms = ["товар", "товари", "товарів"] as const;
     expect([1, 2, 5, 11, 12, 21, 22, 25, 111, 0].map((n) => plural(n, forms))).toEqual([
-      "товар", "товари", "товарів", "товарів", "товарів", "товар", "товари", "товарів", "товарів", "товарів",
+      "товар",
+      "товари",
+      "товарів",
+      "товарів",
+      "товарів",
+      "товар",
+      "товари",
+      "товарів",
+      "товарів",
+      "товарів",
     ]);
   });
 });

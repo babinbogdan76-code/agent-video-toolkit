@@ -19,7 +19,10 @@ export const categoryScope = (ctx: Pick<RequestContext, "categoryScope">, column
 export function matchesSearch(q: string, column: Prisma.Sql): Prisma.Sql {
   const tokens = searchTokens(q);
   if (tokens.length === 0) return Prisma.sql`true`;
-  return Prisma.sql`(${Prisma.join(tokens.map((token) => Prisma.sql`${column} LIKE ${likePattern(token)}`), " AND ")})`;
+  return Prisma.sql`(${Prisma.join(
+    tokens.map((token) => Prisma.sql`${column} LIKE ${likePattern(token)}`),
+    " AND ",
+  )})`;
 }
 
 export const inCategory = (categoryId: string | undefined, column: Prisma.Sql): Prisma.Sql =>
@@ -60,7 +63,12 @@ const ORDER: Record<ProductListQuery["sort"], Prisma.Sql> = {
 };
 
 /** Сторінка каталогу. Пошук, фільтри, сортування і підсумки рахує база, застосунок отримує лише рядки сторінки. */
-export async function listProducts(tx: Tx, ctx: RequestContext, query: ProductListQuery, pageSize = PRODUCTS_PAGE_SIZE) {
+export async function listProducts(
+  tx: Tx,
+  ctx: RequestContext,
+  query: ProductListQuery,
+  pageSize = PRODUCTS_PAGE_SIZE,
+) {
   const stock = {
     all: Prisma.sql`true`,
     in: Prisma.sql`f.quantity > 0`,
@@ -162,7 +170,13 @@ const active = (ctx: RequestContext): Prisma.Sql =>
  * Швидкий пошук варіантів для продажу, закупівлі та складських операцій.
  * Точний збіг штрихкоду або артикула завжди перший, далі збіг на початку назви.
  */
-export async function searchCatalog(tx: Tx, ctx: RequestContext, q: string, warehouseId: string | null, limit: number): Promise<CatalogItem[]> {
+export async function searchCatalog(
+  tx: Tx,
+  ctx: RequestContext,
+  q: string,
+  warehouseId: string | null,
+  limit: number,
+): Promise<CatalogItem[]> {
   const exact = q.trim();
   const rows = await tx.$queryRaw<CatalogRow[]>`
     SELECT ${catalogColumns(warehouseId)}
@@ -174,7 +188,12 @@ export async function searchCatalog(tx: Tx, ctx: RequestContext, q: string, ware
   return present(ctx, rows);
 }
 
-export async function findByBarcode(tx: Tx, ctx: RequestContext, code: string, warehouseId: string | null): Promise<CatalogItem | null> {
+export async function findByBarcode(
+  tx: Tx,
+  ctx: RequestContext,
+  code: string,
+  warehouseId: string | null,
+): Promise<CatalogItem | null> {
   const barcode = normalizeBarcode(code);
   const rows = await tx.$queryRaw<CatalogRow[]>`
     SELECT ${catalogColumns(warehouseId)}
@@ -185,7 +204,12 @@ export async function findByBarcode(tx: Tx, ctx: RequestContext, code: string, w
 }
 
 /** Найходовіші товари за 30 днів: каса показує їх одразу, без пошуку. */
-export async function popularItems(tx: Tx, ctx: RequestContext, warehouseId: string | null, limit: number): Promise<CatalogItem[]> {
+export async function popularItems(
+  tx: Tx,
+  ctx: RequestContext,
+  warehouseId: string | null,
+  limit: number,
+): Promise<CatalogItem[]> {
   const rows = await tx.$queryRaw<CatalogRow[]>`
     WITH sold AS (
       SELECT m.variant_id, COUNT(*) AS times FROM stock_movements m
@@ -201,7 +225,13 @@ export async function popularItems(tx: Tx, ctx: RequestContext, warehouseId: str
 }
 
 /** Варіанти за ID. Документи, створені до архівування товару, можуть попросити й архівні. */
-export async function catalogByIds(tx: Tx, ctx: RequestContext, ids: string[], warehouseId: string | null, withArchived = false): Promise<CatalogItem[]> {
+export async function catalogByIds(
+  tx: Tx,
+  ctx: RequestContext,
+  ids: string[],
+  warehouseId: string | null,
+  withArchived = false,
+): Promise<CatalogItem[]> {
   if (ids.length === 0) return [];
   const rows = await tx.$queryRaw<CatalogRow[]>`
     SELECT ${catalogColumns(warehouseId)}

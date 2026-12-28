@@ -16,7 +16,11 @@ describe("опис інфраструктури Railway", () => {
   it("вебсервіс збирається з Dockerfile, спершу застосовує міграції і стає доступним лише готовим", async () => {
     const { web } = await define("production");
     expect(web.build).toMatchObject({ builder: "DOCKERFILE", dockerfilePath: "Dockerfile" });
-    expect(web.deploy).toMatchObject({ healthcheckPath: "/api/health", restartPolicyType: "ON_FAILURE", sleepApplication: false });
+    expect(web.deploy).toMatchObject({
+      healthcheckPath: "/api/health",
+      restartPolicyType: "ON_FAILURE",
+      sleepApplication: false,
+    });
     expect(existsSync("src/app/api/health/route.ts")).toBe(true);
     const [command] = web.deploy!.preDeployCommand!;
     const script = /^node migrate\/(\S+)$/.exec(command!)![1]!;
@@ -27,7 +31,8 @@ describe("опис інфраструктури Railway", () => {
   it("секрети не записані у файлі, а база і сховище підключені посиланнями", async () => {
     const { web, all } = await define("production");
     expect(web.variables!.BETTER_AUTH_SECRET).toEqual({ type: "preserve" });
-    for (const name of ["DATABASE_URL", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]) expect(web.variables![name], name).toMatchObject({ type: "reference" });
+    for (const name of ["DATABASE_URL", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"])
+      expect(web.variables![name], name).toMatchObject({ type: "reference" });
     expect(all.map(({ type }) => type).sort()).toEqual(["bucket", "database", "service"]);
     expect(web.networking?.tcpProxies ?? {}, "порти назовні не відкрито").toEqual({});
   });
@@ -41,7 +46,10 @@ describe("опис інфраструктури Railway", () => {
   });
 
   it("копії тому вмикаються лише на прохання, бо потребують тарифу Pro, а тестове середовище засинає", async () => {
-    const schedules = async (environment: string) => (await define(environment)).all.flatMap((resource) => (resource.type === "database" ? (resource.volume?.backupSchedules ?? []) : []));
+    const schedules = async (environment: string) =>
+      (await define(environment)).all.flatMap((resource) =>
+        resource.type === "database" ? (resource.volume?.backupSchedules ?? []) : [],
+      );
     expect(await schedules("production")).toEqual([]);
     vi.stubEnv("STOCKFLOW_VOLUME_BACKUPS", "true");
     expect(await schedules("production")).toEqual(["DAILY", "WEEKLY", "MONTHLY"]);

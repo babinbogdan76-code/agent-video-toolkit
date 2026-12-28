@@ -7,7 +7,11 @@ import { cn } from "@/lib/utils";
 export const DropdownMenu = MenuPrimitive.Root;
 export const DropdownMenuTrigger = MenuPrimitive.Trigger;
 
-export function DropdownMenuContent({ className, sideOffset = 6, ...props }: React.ComponentProps<typeof MenuPrimitive.Content>) {
+export function DropdownMenuContent({
+  className,
+  sideOffset = 6,
+  ...props
+}: React.ComponentProps<typeof MenuPrimitive.Content>) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
@@ -25,14 +29,18 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Rea
 }
 
 export function DropdownMenuItem({
-  className, variant = "default", ...props
+  className,
+  variant = "default",
+  ...props
 }: React.ComponentProps<typeof MenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
         "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-accent lg:min-h-9 [&_svg]:size-[1.125rem] [&_svg]:shrink-0",
-        variant === "destructive" ? "text-destructive data-[highlighted]:bg-destructive-soft" : "[&_svg]:text-muted-foreground",
+        variant === "destructive"
+          ? "text-destructive data-[highlighted]:bg-destructive-soft"
+          : "[&_svg]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -44,6 +52,9 @@ export const DropdownMenuLabel = ({ className, ...props }: React.ComponentProps<
   <MenuPrimitive.Label className={cn("px-3 pt-2 pb-1 text-xs text-muted-foreground", className)} {...props} />
 );
 
-export const DropdownMenuSeparator = ({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Separator>) => (
+export const DropdownMenuSeparator = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof MenuPrimitive.Separator>) => (
   <MenuPrimitive.Separator className={cn("mx-3 my-1.5 h-px bg-border", className)} {...props} />
 );

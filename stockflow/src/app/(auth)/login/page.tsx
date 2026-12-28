@@ -14,10 +14,22 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getSessionUser()) redirect(next);
   const registration = await isRegistrationOpen();
   return (
-    <AuthScreen title="Вхід" footer={registration ? <>Ще не маєте обліку? <Link href="/register">Створіть його</Link></> : undefined}>
+    <AuthScreen
+      title="Вхід"
+      footer={
+        registration ? (
+          <>
+            Ще не маєте обліку? <Link href="/register">Створіть його</Link>
+          </>
+        ) : undefined
+      }
+    >
       <LoginForm next={next} />
       <p className="mt-4 text-center">
-        <Link href="/forgot-password" className="inline-flex min-h-11 items-center px-3 text-sm font-medium underline underline-offset-4">
+        <Link
+          href="/forgot-password"
+          className="inline-flex min-h-11 items-center px-3 text-sm font-medium underline underline-offset-4"
+        >
           Не пам&apos;ятаю пароль
         </Link>
       </p>

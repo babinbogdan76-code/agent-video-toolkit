@@ -31,9 +31,21 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; text: string; retry
     text: "Дозвольте камеру для цього сайту. На iPhone: «Параметри», «Програми», «Safari», «Камера», потім поверніться сюди. Або введіть код вручну.",
     retry: true,
   },
-  missing: { title: "Камеру не знайдено", text: "На цьому пристрої немає камери. Введіть код вручну або скористайтеся сканером, підключеним як клавіатура.", retry: false },
-  unsupported: { title: "Камера недоступна", text: "Браузер дозволяє камеру лише на захищеній адресі, яка починається з https. Введіть код вручну.", retry: false },
-  failed: { title: "Камера не запустилася", text: "Можливо, її зайняла інша програма. Закрийте її та спробуйте ще раз.", retry: true },
+  missing: {
+    title: "Камеру не знайдено",
+    text: "На цьому пристрої немає камери. Введіть код вручну або скористайтеся сканером, підключеним як клавіатура.",
+    retry: false,
+  },
+  unsupported: {
+    title: "Камера недоступна",
+    text: "Браузер дозволяє камеру лише на захищеній адресі, яка починається з https. Введіть код вручну.",
+    retry: false,
+  },
+  failed: {
+    title: "Камера не запустилася",
+    text: "Можливо, її зайняла інша програма. Закрийте її та спробуйте ще раз.",
+    retry: true,
+  },
 };
 
 /** Короткий сигнал підтверджує зчитування, коли око дивиться на товар, а не на екран. */
@@ -59,7 +71,14 @@ function useBeep(): (success: boolean) => void {
   };
 }
 
-export default function Scanner({ onClose, onCode, title = "Сканування", hint = "Наведіть камеру на штрихкод", status, children }: ScannerProps) {
+export default function Scanner({
+  onClose,
+  onCode,
+  title = "Сканування",
+  hint = "Наведіть камеру на штрихкод",
+  status,
+  children,
+}: ScannerProps) {
   const beep = useBeep();
   const [manual, setManual] = useState("");
   const { video, state, torch, toggleTorch, restart } = useCamera((code) => {
@@ -77,21 +96,38 @@ export default function Scanner({ onClose, onCode, title = "Сканування
           className="fixed inset-0 z-70 flex flex-col bg-black text-white outline-none"
         >
           <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
-            <DialogPrimitive.Close aria-label="Закрити сканер" className="grid size-11 place-items-center rounded-xl hover:bg-white/15 focus-visible:outline-white">
+            <DialogPrimitive.Close
+              aria-label="Закрити сканер"
+              className="grid size-11 place-items-center rounded-xl hover:bg-white/15 focus-visible:outline-white"
+            >
               <X className="size-6" />
             </DialogPrimitive.Close>
-            <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-center text-base font-semibold">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="min-w-0 flex-1 truncate text-center text-base font-semibold">
+              {title}
+            </DialogPrimitive.Title>
             {torch === null ? (
               <span className="size-11" />
             ) : (
-              <button type="button" onClick={toggleTorch} aria-label="Ліхтарик" aria-pressed={torch} className="grid size-11 place-items-center rounded-xl hover:bg-white/15 focus-visible:outline-white">
+              <button
+                type="button"
+                onClick={toggleTorch}
+                aria-label="Ліхтарик"
+                aria-pressed={torch}
+                className="grid size-11 place-items-center rounded-xl hover:bg-white/15 focus-visible:outline-white"
+              >
                 {torch ? <FlashlightOff className="size-6" /> : <Flashlight className="size-6" />}
               </button>
             )}
           </div>
 
           <div className="relative min-h-0 flex-1 overflow-hidden">
-            <video ref={video} muted playsInline aria-label="Зображення з камери" className={cn("size-full object-cover", state !== "ready" && "invisible")} />
+            <video
+              ref={video}
+              muted
+              playsInline
+              aria-label="Зображення з камери"
+              className={cn("size-full object-cover", state !== "ready" && "invisible")}
+            />
             {state === "ready" && (
               <>
                 <div
@@ -112,12 +148,19 @@ export default function Scanner({ onClose, onCode, title = "Сканування
               </div>
             )}
             {problem && (
-              <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center">
+              <div
+                role="alert"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center"
+              >
                 <Camera aria-hidden className="mb-2 size-9 text-white/70" strokeWidth={1.5} />
                 <p className="text-base font-semibold">{problem.title}</p>
                 <p className="max-w-sm text-sm text-pretty text-white/75">{problem.text}</p>
                 {problem.retry && (
-                  <button type="button" onClick={restart} className="mt-3 h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black focus-visible:outline-white">
+                  <button
+                    type="button"
+                    onClick={restart}
+                    className="mt-3 h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black focus-visible:outline-white"
+                  >
                     Увімкнути камеру
                   </button>
                 )}
@@ -129,7 +172,11 @@ export default function Scanner({ onClose, onCode, title = "Сканування
             <div aria-live="polite" className="empty:hidden">
               {status && (
                 <p className="flex items-start gap-2.5 text-sm font-medium">
-                  {status.kind === "success" ? <CircleCheck aria-hidden className="size-5 shrink-0 text-success" /> : <CircleAlert aria-hidden className="size-5 shrink-0 text-destructive" />}
+                  {status.kind === "success" ? (
+                    <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
+                  ) : (
+                    <CircleAlert aria-hidden className="size-5 shrink-0 text-destructive" />
+                  )}
                   <span className="min-w-0 break-words">{status.text}</span>
                 </p>
               )}

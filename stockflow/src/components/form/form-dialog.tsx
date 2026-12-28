@@ -29,7 +29,19 @@ interface FormDialogProps<S extends z.ZodType<unknown, FieldValues>, H> {
 
 /** Форма в нижній панелі або вікні. Незбережені зміни не зникають від випадкового дотику повз неї. */
 export function FormDialog<S extends z.ZodType<unknown, FieldValues>, H>({
-  open, onOpenChange, title, description, form, action, onSubmit, submitLabel, what = "зміни", submitVariant, footer, className, children,
+  open,
+  onOpenChange,
+  title,
+  description,
+  form,
+  action,
+  onSubmit,
+  submitLabel,
+  what = "зміни",
+  submitVariant,
+  footer,
+  className,
+  children,
 }: FormDialogProps<S, H>) {
   const id = useId();
   return (
@@ -43,7 +55,13 @@ export function FormDialog<S extends z.ZodType<unknown, FieldValues>, H>({
       footer={
         <>
           {footer}
-          <Button type="submit" form={id} variant={submitVariant} pending={action.pending} disabled={action.unconfirmed}>
+          <Button
+            type="submit"
+            form={id}
+            variant={submitVariant}
+            pending={action.pending}
+            disabled={action.unconfirmed}
+          >
             {submitLabel}
           </Button>
         </>

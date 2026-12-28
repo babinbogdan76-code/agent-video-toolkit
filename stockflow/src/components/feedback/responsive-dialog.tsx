@@ -22,14 +22,32 @@ interface ResponsiveDialogProps {
 }
 
 /** Нижня панель на телефоні та вікно по центру на комп'ютері. */
-export function ResponsiveDialog({ open, onOpenChange, title, description, children, footer, className, flush, persistent }: ResponsiveDialogProps) {
+export function ResponsiveDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  className,
+  flush,
+  persistent,
+}: ResponsiveDialogProps) {
   const desktop = useIsDesktop();
-  const body = <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", flush ? "pb-2" : "px-5 py-4")}>{children}</div>;
+  const body = (
+    <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", flush ? "pb-2" : "px-5 py-4")}>
+      {children}
+    </div>
+  );
 
   if (desktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className={className} onInteractOutside={persistent ? (event) => event.preventDefault() : undefined} {...(description ? {} : { "aria-describedby": undefined })}>
+        <DialogContent
+          className={className}
+          onInteractOutside={persistent ? (event) => event.preventDefault() : undefined}
+          {...(description ? {} : { "aria-describedby": undefined })}
+        >
           <div className="border-b py-4 pr-14 pl-5">
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription className="mt-0.5">{description}</DialogDescription>}
@@ -52,13 +70,19 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, child
             <DrawerTitle>{title}</DrawerTitle>
             {description && <DrawerDescription className="mt-0.5">{description}</DrawerDescription>}
           </div>
-          <button type="button" onClick={() => onOpenChange(false)} className="-mt-1 -mr-2 h-10 shrink-0 rounded-lg px-2 text-sm font-medium text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="-mt-1 -mr-2 h-10 shrink-0 rounded-lg px-2 text-sm font-medium text-muted-foreground"
+          >
             Закрити
           </button>
         </div>
         {body}
         {footer && (
-          <div className="flex gap-2 border-t px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] *:flex-1 keyboard:pb-3">{footer}</div>
+          <div className="flex gap-2 border-t px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] *:flex-1 keyboard:pb-3">
+            {footer}
+          </div>
         )}
         {!footer && <div className="h-[env(safe-area-inset-bottom)] shrink-0" />}
       </DrawerContent>

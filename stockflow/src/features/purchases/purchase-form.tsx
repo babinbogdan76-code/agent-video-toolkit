@@ -50,24 +50,49 @@ interface PurchaseFormProps {
 }
 
 const NEW = "__new__";
-const rateText = (rates: RateTable, currency: Currency): string => (currency === "UAH" ? "1" : inputNumber(rates[currency]));
+const rateText = (rates: RateTable, currency: Currency): string =>
+  currency === "UAH" ? "1" : inputNumber(rates[currency]);
 
 /** Підсумок рахує та сама функція, що й сервер. Поки в рядках є незаповнені числа, вони вважаються нулями. */
-function preview(values: PurchaseFormValues, items: ReadonlyMap<string, CatalogItem>): { totals: PurchaseTotals | null; problem: string | null } {
+function preview(
+  values: PurchaseFormValues,
+  items: ReadonlyMap<string, CatalogItem>,
+): { totals: PurchaseTotals | null; problem: string | null } {
   const rate = values.currency === "UAH" ? dec(1) : typedNumber(values.exchangeRate);
   if (!rate || rate.isZero()) return { totals: null, problem: "Вкажіть курс, щоб побачити собівартість у гривні." };
-  const lines = values.items.map((line) => ({ quantity: typedNumber(line.quantity) ?? dec(0), unitPrice: typedNumber(line.unitPrice) ?? dec(0), weightKg: items.get(line.variantId)?.weight_kg }));
+  const lines = values.items.map((line) => ({
+    quantity: typedNumber(line.quantity) ?? dec(0),
+    unitPrice: typedNumber(line.unitPrice) ?? dec(0),
+    weightKg: items.get(line.variantId)?.weight_kg,
+  }));
   if (lines.length === 0 || lines.some((line) => line.quantity.isZero())) return { totals: null, problem: null };
   try {
-    const costs = (values.costs ?? []).map((cost) => ({ amount: typedNumber(cost.amount) ?? dec(0), exchangeRate: cost.currency === "UAH" ? 1 : (typedNumber(cost.exchangeRate) ?? dec(0)) }));
-    return { totals: calculatePurchase(lines, costs, { exchangeRate: rate, allocation: values.allocationMethod ?? "BY_VALUE" }), problem: null };
+    const costs = (values.costs ?? []).map((cost) => ({
+      amount: typedNumber(cost.amount) ?? dec(0),
+      exchangeRate: cost.currency === "UAH" ? 1 : (typedNumber(cost.exchangeRate) ?? dec(0)),
+    }));
+    return {
+      totals: calculatePurchase(lines, costs, {
+        exchangeRate: rate,
+        allocation: values.allocationMethod ?? "BY_VALUE",
+      }),
+      problem: null,
+    };
   } catch (error) {
     if (error instanceof DomainError) return { totals: null, problem: error.message };
     throw error;
   }
 }
 
-export function PurchaseForm({ purchase, source = "new", initial, items: initialItems, suppliers, warehouses, rates }: PurchaseFormProps) {
+export function PurchaseForm({
+  purchase,
+  source = "new",
+  initial,
+  items: initialItems,
+  suppliers,
+  warehouses,
+  rates,
+}: PurchaseFormProps) {
   const router = useRouter();
   const online = useOnline();
   const { can, tenantId, userId } = useSession();
@@ -75,7 +100,9 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
   const draft = useFormDraft(form, `purchase:${purchase?.id ?? source}`, initial, Boolean(purchase));
   const lines = useFieldArray({ control: form.control, name: "items", keyName: "key" });
   const costs = useFieldArray({ control: form.control, name: "costs", keyName: "key" });
-  const [picked, setPicked] = useState<ReadonlyMap<string, CatalogItem>>(() => new Map(initialItems.map((item) => [item.id, item])));
+  const [picked, setPicked] = useState<ReadonlyMap<string, CatalogItem>>(
+    () => new Map(initialItems.map((item) => [item.id, item])),
+  );
   const [extraSuppliers, setExtraSuppliers] = useState<typeof suppliers>([]);
   const [addingSupplier, setAddingSupplier] = useState(false);
   const values = useWatch({ control: form.control }) as PurchaseFormValues;
@@ -85,14 +112,20 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
   const catalog = useMemo(() => new Map([...found, ...picked]), [found, picked]);
   const { totals, problem } = preview(values, catalog);
   const currency = values.currency;
-  const allSuppliers = [...suppliers, ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id))];
+  const allSuppliers = [
+    ...suppliers,
+    ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id)),
+  ];
 
   const done = (id: string): void => {
     draft.close();
     router.replace(`/purchases/${id}`);
     router.refresh();
   };
-  const shared = { refresh: false, onProblem: (error) => applyFieldErrors(form, error) } satisfies ActionOptions<unknown>;
+  const shared = {
+    refresh: false,
+    onProblem: (error) => applyFieldErrors(form, error),
+  } satisfies ActionOptions<unknown>;
   const create = useAction<typeof POST>("POST", "/api/purchases", {
     ...shared,
     idempotent: true,
@@ -100,38 +133,55 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
     success: (result) => `Закупівлю ${result.number} збережено`,
     onSuccess: (result) => done(result.id),
   });
-  const update = useAction<typeof PUT>("PUT", `/api/purchases/${purchase?.id}`, { ...shared, success: "Зміни збережено", onSuccess: (result) => done(result.id) });
+  const update = useAction<typeof PUT>("PUT", `/api/purchases/${purchase?.id}`, {
+    ...shared,
+    success: "Зміни збережено",
+    onSuccess: (result) => done(result.id),
+  });
   const action = purchase ? update : create;
-  const submit = (place: boolean) => form.handleSubmit((output) => void (purchase ? update : create).run({ ...output, place }));
+  const submit = (place: boolean) =>
+    form.handleSubmit((output) => void (purchase ? update : create).run({ ...output, place }));
 
   /** Ціна з картки товару, перерахована у валюту закупівлі. */
   const suggestedPrice = (item: CatalogItem, target: Currency): string => {
     if (!item.purchase_price || dec(item.purchase_price).isZero()) return "";
     try {
-      return inputNumber(convert(item.purchase_price, item.purchase_currency, target, rates).toDecimalPlaces(item.purchase_currency === target ? 4 : 2));
+      return inputNumber(
+        convert(item.purchase_price, item.purchase_currency, target, rates).toDecimalPlaces(
+          item.purchase_currency === target ? 4 : 2,
+        ),
+      );
     } catch {
       return "";
     }
   };
   const setCurrency = (next: Currency): void => {
     form.setValue("currency", next, { shouldDirty: true });
-    form.setValue("exchangeRate", rateText(rates, next), { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+    form.setValue("exchangeRate", rateText(rates, next), {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    });
     // Ціни, які людина не змінювала, перераховуються разом із валютою.
     form.getValues("items").forEach((line, index) => {
       const item = catalog.get(line.variantId);
-      if (item && (line.unitPrice === "" || line.unitPrice === suggestedPrice(item, currency))) form.setValue(`items.${index}.unitPrice`, suggestedPrice(item, next), { shouldDirty: true });
+      if (item && (line.unitPrice === "" || line.unitPrice === suggestedPrice(item, currency)))
+        form.setValue(`items.${index}.unitPrice`, suggestedPrice(item, next), { shouldDirty: true });
     });
   };
   const setSupplier = (id: string, known = allSuppliers): void => {
     form.setValue("supplierId", id, { shouldDirty: true, shouldValidate: true });
     const supplier = known.find((candidate) => candidate.id === id);
-    if (supplier && supplier.currency !== currency && !form.getFieldState("currency").isDirty) setCurrency(supplier.currency);
+    if (supplier && supplier.currency !== currency && !form.getFieldState("currency").isDirty)
+      setCurrency(supplier.currency);
   };
   const add = (item: CatalogItem): void => {
     setPicked((known) => new Map(known).set(item.id, item));
     const index = form.getValues("items").findIndex((line) => line.variantId === item.id);
     if (index < 0) {
-      lines.append({ variantId: item.id, quantity: "1", unitPrice: suggestedPrice(item, currency) }, { shouldFocus: false });
+      lines.append(
+        { variantId: item.id, quantity: "1", unitPrice: suggestedPrice(item, currency) },
+        { shouldFocus: false },
+      );
     } else {
       const quantity = typedNumber(form.getValues(`items.${index}.quantity`)) ?? dec(0);
       form.setValue(`items.${index}.quantity`, inputNumber(quantity.plus(1)), { shouldDirty: true });
@@ -169,14 +219,26 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
                 ))}
                 {can("suppliers.manage") && <option value={NEW}>Додати постачальника…</option>}
               </SelectField>
-              <SelectField form={form} name="currency" label="Валюта закупівлі" onChange={(event) => setCurrency(event.target.value as Currency)}>
+              <SelectField
+                form={form}
+                name="currency"
+                label="Валюта закупівлі"
+                onChange={(event) => setCurrency(event.target.value as Currency)}
+              >
                 {CURRENCIES.map((code) => (
                   <option key={code} value={code}>
                     {code}, {CURRENCY_NAMES[code].toLowerCase()}
                   </option>
                 ))}
               </SelectField>
-              {currency !== "UAH" && <NumberField form={form} name="exchangeRate" label={`Курс, грн за 1 ${currency}`} hint="Зафіксується в цій закупівлі." />}
+              {currency !== "UAH" && (
+                <NumberField
+                  form={form}
+                  name="exchangeRate"
+                  label={`Курс, грн за 1 ${currency}`}
+                  hint="Зафіксується в цій закупівлі."
+                />
+              )}
               <DateField form={form} name="orderDate" label="Дата замовлення" />
               <DateField form={form} name="expectedDate" label="Очікувана доставка" optional />
               {warehouses.length > 1 && (
@@ -192,24 +254,50 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
           </Section>
 
           <Section title="Товари">
-            <ProductPicker onSelect={add} price="purchase" selected={new Set(values.items.map((line) => line.variantId))} invalid={Boolean(form.formState.errors.items)} />
+            <ProductPicker
+              onSelect={add}
+              price="purchase"
+              selected={new Set(values.items.map((line) => line.variantId))}
+              invalid={Boolean(form.formState.errors.items)}
+            />
             <ItemsError form={form} />
             {lines.fields.length === 0 ? (
-              <EmptyState icon={PackageSearch} title="Товарів ще немає" description="Знайдіть товар або відскануйте штрихкод. Повторне сканування додає ще одну одиницю." className="pt-8 pb-4" />
+              <EmptyState
+                icon={PackageSearch}
+                title="Товарів ще немає"
+                description="Знайдіть товар або відскануйте штрихкод. Повторне сканування додає ще одну одиницю."
+                className="pt-8 pb-4"
+              />
             ) : (
               <ul className="-mx-4 mt-3 -mb-4 divide-y border-t">
                 {lines.fields.map((field, index) => {
                   const item = catalog.get(field.variantId);
-                  if (!item) return <MissingLine key={field.key} loading={loading} onRemove={() => lines.remove(index)} />;
+                  if (!item)
+                    return <MissingLine key={field.key} loading={loading} onRemove={() => lines.remove(index)} />;
                   const line = totals?.lines[index];
                   return (
                     <LineCard key={field.key} item={item} onRemove={() => lines.remove(index)}>
-                      <NumberField form={form} name={`items.${index}.quantity`} label="Кількість" suffix={UNIT_INFO[item.unit].short} className="w-[8.5rem]" />
-                      <NumberField form={form} name={`items.${index}.unitPrice`} label="Ціна одиниці" suffix={CURRENCY_SYMBOL[currency]} className="w-[8.5rem]" />
+                      <NumberField
+                        form={form}
+                        name={`items.${index}.quantity`}
+                        label="Кількість"
+                        suffix={UNIT_INFO[item.unit].short}
+                        className="w-[8.5rem]"
+                      />
+                      <NumberField
+                        form={form}
+                        name={`items.${index}.unitPrice`}
+                        label="Ціна одиниці"
+                        suffix={CURRENCY_SYMBOL[currency]}
+                        className="w-[8.5rem]"
+                      />
                       {line && (
                         <p className="min-w-32 flex-1 pb-2 text-right text-xs text-muted-foreground lg:pb-1.5">
-                          <span className="block text-sm font-semibold text-foreground tabular-nums">{formatMoney(line.lineTotal, currency)}</span>
-                          собівартість одиниці <span className="whitespace-nowrap tabular-nums">{formatMoney(line.landedUnitCost)}</span>
+                          <span className="block text-sm font-semibold text-foreground tabular-nums">
+                            {formatMoney(line.lineTotal, currency)}
+                          </span>
+                          собівартість одиниці{" "}
+                          <span className="whitespace-nowrap tabular-nums">{formatMoney(line.landedUnitCost)}</span>
                         </p>
                       )}
                     </LineCard>
@@ -226,7 +314,12 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => costs.append({ type: "SHIPPING", amount: "", currency: "UAH", exchangeRate: "1", comment: "" }, { focusName: `costs.${costs.fields.length}.amount` })}
+                onClick={() =>
+                  costs.append(
+                    { type: "SHIPPING", amount: "", currency: "UAH", exchangeRate: "1", comment: "" },
+                    { focusName: `costs.${costs.fields.length}.amount` },
+                  )
+                }
               >
                 <Plus /> Додати
               </Button>
@@ -240,7 +333,10 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
                   {costs.fields.map((field, index) => {
                     const code = values.costs?.[index]?.currency ?? "UAH";
                     return (
-                      <li key={field.key} className="grid grid-cols-2 gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto] sm:items-end">
+                      <li
+                        key={field.key}
+                        className="grid grid-cols-2 gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto] sm:items-end"
+                      >
                         <SelectField form={form} name={`costs.${index}.type`} label="Вид">
                           {purchaseCostTypes.map((type) => (
                             <option key={type} value={type}>
@@ -248,7 +344,12 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
                             </option>
                           ))}
                         </SelectField>
-                        <NumberField form={form} name={`costs.${index}.amount`} label="Сума" suffix={CURRENCY_SYMBOL[code]} />
+                        <NumberField
+                          form={form}
+                          name={`costs.${index}.amount`}
+                          label="Сума"
+                          suffix={CURRENCY_SYMBOL[code]}
+                        />
                         <SelectField
                           form={form}
                           name={`costs.${index}.currency`}
@@ -256,7 +357,11 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
                           onChange={(event) => {
                             const next = event.target.value as Currency;
                             form.setValue(`costs.${index}.currency`, next, { shouldDirty: true });
-                            form.setValue(`costs.${index}.exchangeRate`, next === currency ? form.getValues("exchangeRate") : rateText(rates, next), { shouldDirty: true });
+                            form.setValue(
+                              `costs.${index}.exchangeRate`,
+                              next === currency ? form.getValues("exchangeRate") : rateText(rates, next),
+                              { shouldDirty: true },
+                            );
                           }}
                         >
                           {CURRENCIES.map((option) => (
@@ -265,8 +370,18 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
                             </option>
                           ))}
                         </SelectField>
-                        {code !== "UAH" ? <NumberField form={form} name={`costs.${index}.exchangeRate`} label="Курс" /> : <span className="max-sm:hidden" />}
-                        <Button variant="ghost" size="icon" onClick={() => costs.remove(index)} aria-label="Прибрати витрату" className="justify-self-end text-muted-foreground max-sm:col-span-2 max-sm:-my-2">
+                        {code !== "UAH" ? (
+                          <NumberField form={form} name={`costs.${index}.exchangeRate`} label="Курс" />
+                        ) : (
+                          <span className="max-sm:hidden" />
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => costs.remove(index)}
+                          aria-label="Прибрати витрату"
+                          className="justify-self-end text-muted-foreground max-sm:col-span-2 max-sm:-my-2"
+                        >
                           <Trash2 />
                         </Button>
                       </li>
@@ -291,7 +406,14 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
           </Section>
 
           <Section title="Коментар">
-            <TextareaField form={form} name="comment" label="Коментар до закупівлі" hideLabel rows={3} placeholder="Номер замовлення, домовленості, трек-номер" />
+            <TextareaField
+              form={form}
+              name="comment"
+              label="Коментар до закупівлі"
+              hideLabel
+              rows={3}
+              placeholder="Номер замовлення, домовленості, трек-номер"
+            />
           </Section>
         </Stack>
 
@@ -299,21 +421,30 @@ export function PurchaseForm({ purchase, source = "new", initial, items: initial
           <Section title="Разом">
             <Facts>
               <Fact label="Товари">{formatMoney(totals?.subtotal ?? 0, currency)}</Fact>
-              {(values.costs?.length ?? 0) > 0 && <Fact label="Додаткові витрати">{formatMoney(totals?.extraTotal ?? 0, currency)}</Fact>}
+              {(values.costs?.length ?? 0) > 0 && (
+                <Fact label="Додаткові витрати">{formatMoney(totals?.extraTotal ?? 0, currency)}</Fact>
+              )}
               <Fact label="До сплати" strong className="border-t pt-2.5 text-lg">
                 {formatMoney(totals?.total ?? 0, currency)}
               </Fact>
               {currency !== "UAH" && <Fact label="У гривні за курсом">{formatMoney(totals?.totalBase ?? 0)}</Fact>}
             </Facts>
             {problem && <p className="mt-3 text-xs font-medium text-warning">{problem}</p>}
-            <p className="mt-3 text-xs text-muted-foreground">Залишки на складі зміняться, лише коли ви отримаєте товар.</p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Залишки на складі зміняться, лише коли ви отримаєте товар.
+            </p>
           </Section>
         </Stack>
       </Columns>
 
       <SubmitBar>
         {purchase?.status !== "ORDERED" && (
-          <Button variant="secondary" pending={action.pending} disabled={action.unconfirmed} onClick={() => void submit(false)()}>
+          <Button
+            variant="secondary"
+            pending={action.pending}
+            disabled={action.unconfirmed}
+            onClick={() => void submit(false)()}
+          >
             <span className="max-sm:hidden">Зберегти чернетку</span>
             <span className="sm:hidden">У чернетки</span>
           </Button>

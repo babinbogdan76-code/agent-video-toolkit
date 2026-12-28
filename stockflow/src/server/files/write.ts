@@ -32,7 +32,9 @@ export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[], time
           if (type === "date") return cell instanceof Date || typeof cell === "string" ? isoDay(cell, timezone) : "";
           if (type === "datetime") return csvCell(formatDateTime(cell as Date, timezone));
           if (type === "text") return csvCell(safeText(String(cell)));
-          return dec(cell as Numeric).toFixed(type === "money" ? 2 : undefined).replace(".", ",");
+          return dec(cell as Numeric)
+            .toFixed(type === "money" ? 2 : undefined)
+            .replace(".", ",");
         })
         .join(";"),
     );
@@ -46,7 +48,12 @@ const isoDay = (value: Date | string, timezone: string): string => {
   return date.getTime() % 86_400_000 === 0 ? date.toISOString().slice(0, 10) : localDate(date, timezone);
 };
 
-export async function toXlsx<T>(columns: readonly Column<T>[], rows: readonly T[], timezone: string, sheet: string): Promise<Buffer> {
+export async function toXlsx<T>(
+  columns: readonly Column<T>[],
+  rows: readonly T[],
+  timezone: string,
+  sheet: string,
+): Promise<Buffer> {
   const header: Row = columns.map((column) => ({ value: column.header, fontWeight: "bold" as const }));
   const body = rows.map((row): Row =>
     columns.map(({ type = "text", value }) => {
@@ -55,10 +62,18 @@ export async function toXlsx<T>(columns: readonly Column<T>[], rows: readonly T[
       if (type === "text") return { value: String(cell).slice(0, 32_000), type: String };
       if (type === "date") return { value: isoDay(cell as Date, timezone), type: String };
       if (type === "datetime") return { value: formatDateTime(cell as Date, timezone), type: String };
-      return { value: dec(cell as Numeric).toNumber(), type: Number, format: type === "money" ? "#,##0.00" : undefined };
+      return {
+        value: dec(cell as Numeric).toNumber(),
+        type: Number,
+        format: type === "money" ? "#,##0.00" : undefined,
+      };
     }),
   );
-  return writeExcelFile([header, ...body], { sheet: sheet.slice(0, 31), stickyRowsCount: 1, columns: columns.map((column) => ({ width: column.width ?? 16 })) }).toBuffer();
+  return writeExcelFile([header, ...body], {
+    sheet: sheet.slice(0, 31),
+    stickyRowsCount: 1,
+    columns: columns.map((column) => ({ width: column.width ?? 16 })),
+  }).toBuffer();
 }
 
 const MIME: Record<ExportFormat, string> = {

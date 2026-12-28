@@ -17,7 +17,13 @@ interface SettingsFormProps<S extends z.ZodType<unknown, FieldValues>, H> {
 }
 
 /** Форма налаштувань: кнопка активна, лише коли є що зберігати. */
-export function SettingsForm<S extends z.ZodType<unknown, FieldValues>, H>({ form, action, onSubmit, submitLabel = "Зберегти", children }: SettingsFormProps<S, H>) {
+export function SettingsForm<S extends z.ZodType<unknown, FieldValues>, H>({
+  form,
+  action,
+  onSubmit,
+  submitLabel = "Зберегти",
+  children,
+}: SettingsFormProps<S, H>) {
   const { isDirty } = form.formState;
   useUnsavedGuard(isDirty);
   return (

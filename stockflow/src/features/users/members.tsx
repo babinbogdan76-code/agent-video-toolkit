@@ -15,7 +15,12 @@ import { Section } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { formatDate } from "@/lib/format";
@@ -43,12 +48,16 @@ interface MembersProps {
 }
 
 export function Members({ members, invitations, roles, categories, userId, timezone }: MembersProps) {
-  const [dialog, setDialog] = useState<{ kind: "edit" | "reset"; member: MemberItem } | { kind: "revoke"; invitation: InvitationItem } | null>(null);
+  const [dialog, setDialog] = useState<
+    { kind: "edit" | "reset"; member: MemberItem } | { kind: "revoke"; invitation: InvitationItem } | null
+  >(null);
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   const close = (): void => setDialog(null);
   const scopeOf = (member: MemberItem): string | null => {
     if (member.categoryScope.length === 0) return null;
-    const names = member.categoryScope.map((id) => categories.find((category) => category.id === id)?.name).filter(Boolean);
+    const names = member.categoryScope
+      .map((id) => categories.find((category) => category.id === id)?.name)
+      .filter(Boolean);
     return names.length > 0 ? `Лише категорії: ${names.join(", ")}` : "Лише вибрані категорії";
   };
 
@@ -58,15 +67,21 @@ export function Members({ members, invitations, roles, categories, userId, timez
         <ul className="divide-y">
           {members.map((member) => (
             <li key={member.id} className="flex min-h-16 items-center gap-3 py-2.5 pr-2 pl-4">
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold">
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold"
+              >
                 {member.user.name.slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">
-                  {member.user.name} {member.user.id === userId && <span className="font-normal text-muted-foreground">(це ви)</span>}
+                  {member.user.name}{" "}
+                  {member.user.id === userId && <span className="font-normal text-muted-foreground">(це ви)</span>}
                 </p>
                 <p className="text-xs break-all text-muted-foreground">{member.user.email}</p>
-                <p className="mt-0.5 text-xs text-pretty text-muted-foreground">{[member.role.name, scopeOf(member)].filter(Boolean).join(". ")}</p>
+                <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
+                  {[member.role.name, scopeOf(member)].filter(Boolean).join(". ")}
+                </p>
               </div>
               {member.status === "DISABLED" && <Badge variant="danger">Вимкнено</Badge>}
               {member.manageable && (
@@ -104,7 +119,12 @@ export function Members({ members, invitations, roles, categories, userId, timez
                     {invitation.role.name}, посилання діє до {formatDate(invitation.expiresAt, timezone)}
                   </p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label={`Скасувати запрошення для ${invitation.email}`} onClick={() => setDialog({ kind: "revoke", invitation })}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Скасувати запрошення для ${invitation.email}`}
+                  onClick={() => setDialog({ kind: "revoke", invitation })}
+                >
                   <Trash2 />
                 </Button>
               </li>
@@ -113,7 +133,9 @@ export function Members({ members, invitations, roles, categories, userId, timez
         </Section>
       )}
 
-      {dialog?.kind === "edit" && <MemberDialog member={dialog.member} roles={roles} categories={categories} onClose={close} />}
+      {dialog?.kind === "edit" && (
+        <MemberDialog member={dialog.member} roles={roles} categories={categories} onClose={close} />
+      )}
       {dialog?.kind === "reset" && (
         <ConfirmAction<typeof ResetRoute>
           open
@@ -148,7 +170,10 @@ export function Members({ members, invitations, roles, categories, userId, timez
       {link && (
         <ResponsiveDialog open onOpenChange={(open) => !open && setLink(null)} title="Посилання для нового пароля">
           <div className="grid gap-4">
-            <p className="text-sm text-pretty">Передайте його особисто: {link.name} відкриє посилання і введе новий пароль. Після цього всі відкриті сеанси завершаться.</p>
+            <p className="text-sm text-pretty">
+              Передайте його особисто: {link.name} відкриє посилання і введе новий пароль. Після цього всі відкриті
+              сеанси завершаться.
+            </p>
             <CopyLink url={link.url} label="Посилання для нового пароля" title="Новий пароль StockFlow" />
             <p className="text-xs text-muted-foreground">Діє одну годину і лише один раз.</p>
           </div>
@@ -158,11 +183,29 @@ export function Members({ members, invitations, roles, categories, userId, timez
   );
 }
 
-function MemberDialog({ member, roles, categories, onClose }: { member: MemberItem; roles: RoleOption[]; categories: CategoryOption[]; onClose: () => void }) {
-  const form = useSchemaForm(memberSchema, { roleId: member.role.id, status: member.status, categoryScope: member.categoryScope });
+function MemberDialog({
+  member,
+  roles,
+  categories,
+  onClose,
+}: {
+  member: MemberItem;
+  roles: RoleOption[];
+  categories: CategoryOption[];
+  onClose: () => void;
+}) {
+  const form = useSchemaForm(memberSchema, {
+    roleId: member.role.id,
+    status: member.status,
+    categoryScope: member.categoryScope,
+  });
   const [limited, setLimited] = useState(member.categoryScope.length > 0);
   const [roleId, status, scope = []] = useWatch({ control: form.control, name: ["roleId", "status", "categoryScope"] });
-  const action = useAction<typeof PUT>("PUT", `/api/users/${member.id}`, { success: "Доступ змінено", onSuccess: onClose, onProblem: (error) => applyFieldErrors(form, error) });
+  const action = useAction<typeof PUT>("PUT", `/api/users/${member.id}`, {
+    success: "Доступ змінено",
+    onSuccess: onClose,
+    onProblem: (error) => applyFieldErrors(form, error),
+  });
   const selected = new Set(scope);
   const toggle = (id: string, checked: boolean): void => {
     const next = new Set(selected);
@@ -183,7 +226,8 @@ function MemberDialog({ member, roles, categories, onClose }: { member: MemberIt
       action={action}
       submitLabel="Зберегти"
       onSubmit={(values) => {
-        if (limited && values.categoryScope.length === 0) form.setError("categoryScope", { message: "Оберіть хоча б одну категорію" });
+        if (limited && values.categoryScope.length === 0)
+          form.setError("categoryScope", { message: "Оберіть хоча б одну категорію" });
         else void action.run({ ...values, categoryScope: limited ? values.categoryScope : [] });
       }}
     >
@@ -215,7 +259,11 @@ function MemberDialog({ member, roles, categories, onClose }: { member: MemberIt
                 return (
                   <li key={category.id}>
                     <label className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-sm">
-                      <Checkbox checked={inherited || selected.has(category.id)} disabled={inherited} onCheckedChange={(checked) => toggle(category.id, checked === true)} />
+                      <Checkbox
+                        checked={inherited || selected.has(category.id)}
+                        disabled={inherited}
+                        onCheckedChange={(checked) => toggle(category.id, checked === true)}
+                      />
                       <span className="min-w-0 break-words">{category.name}</span>
                     </label>
                   </li>

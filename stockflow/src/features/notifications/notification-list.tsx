@@ -20,9 +20,18 @@ const SEVERITY = {
 
 export function MarkAllReadButton() {
   const { setUnread } = useUnread();
-  const read = useAction<typeof POST>("POST", "/api/notifications/read", { success: "Усі сповіщення прочитано", onSuccess: ({ unread }) => setUnread(unread) });
+  const read = useAction<typeof POST>("POST", "/api/notifications/read", {
+    success: "Усі сповіщення прочитано",
+    onSuccess: ({ unread }) => setUnread(unread),
+  });
   return (
-    <Button variant="outline" pending={read.pending} onClick={() => void read.run({ ids: "all" })} className="max-lg:size-11 max-lg:px-0" aria-label="Прочитати всі">
+    <Button
+      variant="outline"
+      pending={read.pending}
+      onClick={() => void read.run({ ids: "all" })}
+      className="max-lg:size-11 max-lg:px-0"
+      aria-label="Прочитати всі"
+    >
       <CheckCheck /> <span className="max-lg:hidden">Прочитати всі</span>
     </Button>
   );
@@ -30,7 +39,9 @@ export function MarkAllReadButton() {
 
 export function NotificationList({ items, timezone }: { items: NotificationItem[]; timezone: string }) {
   const { setUnread } = useUnread();
-  const read = useAction<typeof POST>("POST", "/api/notifications/read", { onSuccess: ({ unread }) => setUnread(unread) });
+  const read = useAction<typeof POST>("POST", "/api/notifications/read", {
+    onSuccess: ({ unread }) => setUnread(unread),
+  });
   // Перехід за посиланням не чекає відповіді: якщо запит не дійде, сповіщення просто лишиться непрочитаним.
   const seen = (item: NotificationItem): void => {
     if (item.is_read) return;
@@ -45,11 +56,19 @@ export function NotificationList({ items, timezone }: { items: NotificationItem[
         const { icon: Icon, className, label } = SEVERITY[item.severity];
         const content = (
           <>
-            <Icon role="img" aria-label={label} className={cn("mt-px size-5 shrink-0", item.resolved_at ? "text-muted-foreground" : className)} />
+            <Icon
+              role="img"
+              aria-label={label}
+              className={cn("mt-px size-5 shrink-0", item.resolved_at ? "text-muted-foreground" : className)}
+            />
             <span className="min-w-0 flex-1">
               <span className="flex items-start justify-between gap-3">
-                <span className={cn("min-w-0 break-words", item.is_read ? "font-medium" : "font-semibold")}>{item.title}</span>
-                {!item.is_read && <span role="img" aria-label="Непрочитане" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-info" />}
+                <span className={cn("min-w-0 break-words", item.is_read ? "font-medium" : "font-semibold")}>
+                  {item.title}
+                </span>
+                {!item.is_read && (
+                  <span role="img" aria-label="Непрочитане" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-info" />
+                )}
               </span>
               <span className="mt-0.5 block text-sm text-pretty break-words text-muted-foreground">{item.body}</span>
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -64,7 +83,10 @@ export function NotificationList({ items, timezone }: { items: NotificationItem[
           </>
         );
         const layout = "flex w-full gap-3 px-4 py-3.5 text-left";
-        const interactive = cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2");
+        const interactive = cn(
+          layout,
+          "transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 active:bg-accent",
+        );
         return (
           <li key={item.id} className="relative">
             {item.link ? (
@@ -75,7 +97,12 @@ export function NotificationList({ items, timezone }: { items: NotificationItem[
             ) : item.is_read ? (
               <div className={layout}>{content}</div>
             ) : (
-              <button type="button" disabled={read.pending} onClick={() => void read.run({ ids: [item.id] })} className={interactive}>
+              <button
+                type="button"
+                disabled={read.pending}
+                onClick={() => void read.run({ ids: [item.id] })}
+                className={interactive}
+              >
                 {content}
                 <span className="sr-only">Позначити прочитаним</span>
               </button>

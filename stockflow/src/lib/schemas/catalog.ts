@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { normalizeBarcode } from "@/lib/barcode";
-import { currency, decimal, id, money, optionalDecimal, optionalId, optionalText, page, text } from "@/lib/schemas/common";
+import {
+  currency,
+  decimal,
+  id,
+  money,
+  optionalDecimal,
+  optionalId,
+  optionalText,
+  page,
+  text,
+} from "@/lib/schemas/common";
 import { UNITS } from "@/lib/units";
 
 export const barcodeField = () => optionalText(64).transform((value) => (value ? normalizeBarcode(value) : null));
@@ -38,11 +48,21 @@ export const productSchema = z
     if (product.variants.length < 2) return;
     const seen = new Map<string, number>();
     product.variants.forEach((variant, index) => {
-      const signature = [variant.color, variant.size, variant.model, variant.configuration].map((v) => v?.toLowerCase() ?? "").join("|");
+      const signature = [variant.color, variant.size, variant.model, variant.configuration]
+        .map((v) => v?.toLowerCase() ?? "")
+        .join("|");
       if (signature === "|||") {
-        ctx.addIssue({ code: "custom", path: ["variants", index, "color"], message: "Вкажіть, чим відрізняється цей варіант" });
+        ctx.addIssue({
+          code: "custom",
+          path: ["variants", index, "color"],
+          message: "Вкажіть, чим відрізняється цей варіант",
+        });
       } else if (seen.has(signature)) {
-        ctx.addIssue({ code: "custom", path: ["variants", index, "color"], message: `Такий самий варіант уже є (№${seen.get(signature)! + 1})` });
+        ctx.addIssue({
+          code: "custom",
+          path: ["variants", index, "color"],
+          message: `Такий самий варіант уже є (№${seen.get(signature)! + 1})`,
+        });
       }
       seen.set(signature, index);
     });

@@ -10,7 +10,12 @@ import { TextField } from "@/components/form/fields";
 import { FormDialog } from "@/components/form/form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { type ActionOptions, useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { warehouseSchema } from "@/lib/schemas/stock";
@@ -24,9 +29,15 @@ interface Warehouse {
 
 function WarehouseDialog({ warehouse, onClose }: { warehouse?: Warehouse; onClose: () => void }) {
   const form = useSchemaForm(warehouseSchema, { name: warehouse?.name ?? "", address: warehouse?.address ?? "" });
-  const shared = { onSuccess: onClose, onProblem: (error) => applyFieldErrors(form, error) } satisfies Pick<ActionOptions<typeof POST>, "onProblem"> & { onSuccess: () => void };
+  const shared = { onSuccess: onClose, onProblem: (error) => applyFieldErrors(form, error) } satisfies Pick<
+    ActionOptions<typeof POST>,
+    "onProblem"
+  > & { onSuccess: () => void };
   const create = useAction<typeof POST>("POST", "/api/warehouses", { ...shared, success: "Склад додано" });
-  const update = useAction<typeof PUT>("PUT", `/api/warehouses/${warehouse?.id}`, { ...shared, success: "Склад змінено" });
+  const update = useAction<typeof PUT>("PUT", `/api/warehouses/${warehouse?.id}`, {
+    ...shared,
+    success: "Склад змінено",
+  });
   return (
     <FormDialog
       open
@@ -71,7 +82,12 @@ export function WarehouseList({ warehouses, archived }: { warehouses: Warehouse[
             {warehouse.isDefault && <Badge>Основний</Badge>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" pending={makeDefault.pending} aria-label={`Дії зі складом «${warehouse.name}»`}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  pending={makeDefault.pending}
+                  aria-label={`Дії зі складом «${warehouse.name}»`}
+                >
                   <Ellipsis />
                 </Button>
               </DropdownMenuTrigger>
@@ -81,7 +97,9 @@ export function WarehouseList({ warehouses, archived }: { warehouses: Warehouse[
                 </DropdownMenuItem>
                 {!warehouse.isDefault && (
                   <>
-                    <DropdownMenuItem onSelect={() => void makeDefault.run(undefined, `/api/warehouses/${warehouse.id}/default`)}>
+                    <DropdownMenuItem
+                      onSelect={() => void makeDefault.run(undefined, `/api/warehouses/${warehouse.id}/default`)}
+                    >
                       <Star /> Зробити основним
                     </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ kind: "delete", warehouse })}>
@@ -94,7 +112,9 @@ export function WarehouseList({ warehouses, archived }: { warehouses: Warehouse[
           </li>
         ))}
       </ul>
-      <p className="mt-3 px-1 text-xs text-pretty text-muted-foreground">Основний склад підставляється у продаж, надходження та початкові залишки нових товарів.</p>
+      <p className="mt-3 px-1 text-xs text-pretty text-muted-foreground">
+        Основний склад підставляється у продаж, надходження та початкові залишки нових товарів.
+      </p>
       {archived.length > 0 && (
         <p className="mt-2 flex gap-2 px-1 text-xs text-pretty text-muted-foreground">
           <Archive aria-hidden className="size-4 shrink-0" /> В архіві, бо мають історію: {archived.join(", ")}

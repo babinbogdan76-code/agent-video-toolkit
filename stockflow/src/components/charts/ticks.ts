@@ -11,6 +11,7 @@ export function niceTicks(min: number, max: number, { target = 4, integer = fals
   const candidate = steps.map((step) => step * power).find((step) => step >= rough * 0.999) ?? power * 10;
   const step = integer ? Math.max(1, Math.round(candidate)) : candidate;
   const ticks: number[] = [];
-  for (let index = Math.floor(low / step); index <= Math.max(1, Math.ceil(high / step - 1e-9)); index += 1) ticks.push(Number((index * step).toPrecision(12)) || 0);
+  for (let index = Math.floor(low / step); index <= Math.max(1, Math.ceil(high / step - 1e-9)); index += 1)
+    ticks.push(Number((index * step).toPrecision(12)) || 0);
   return ticks;
 }

@@ -6,7 +6,10 @@ const fieldKeys = IMPORT_FIELDS.map((field) => field.key) as [ImportField, ...Im
 export const importMappingSchema = z
   .partialRecord(z.enum(fieldKeys), z.number().int().min(0).max(100))
   .refine((mapping) => mapping.name !== undefined, "Вкажіть, у якому стовпці назва товару")
-  .refine((mapping) => new Set(Object.values(mapping)).size === Object.values(mapping).length, "Один стовпець не може відповідати двом полям");
+  .refine(
+    (mapping) => new Set(Object.values(mapping)).size === Object.values(mapping).length,
+    "Один стовпець не може відповідати двом полям",
+  );
 
 export const importRowFilters = ["all", "new", "existing", "errors"] as const;
 export type ImportRowFilter = (typeof importRowFilters)[number];
@@ -21,6 +24,11 @@ export const importCommitSchema = z.object({
   /** Рішення щодо товарів, які вже є. Без явного вибору наявні дані не змінюються. */
   existing: z.enum(["skip", "update"]),
   /** Підсумок, який бачив користувач. Якщо дані тим часом змінилися, потрібен новий перегляд. */
-  expected: z.object({ created: z.number().int(), variants: z.number().int(), updated: z.number().int(), errors: z.number().int() }),
+  expected: z.object({
+    created: z.number().int(),
+    variants: z.number().int(),
+    updated: z.number().int(),
+    errors: z.number().int(),
+  }),
 });
 export type ImportCommitInput = z.output<typeof importCommitSchema>;

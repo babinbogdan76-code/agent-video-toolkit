@@ -17,7 +17,14 @@ export interface BucketSettings {
 
 export type Bucket = (key: string, init?: RequestInit) => Promise<Response>;
 
-export function openBucket({ endpoint, bucket, region = "auto", accessKeyId, secretAccessKey, pathStyle = false }: BucketSettings): Bucket {
+export function openBucket({
+  endpoint,
+  bucket,
+  region = "auto",
+  accessKeyId,
+  secretAccessKey,
+  pathStyle = false,
+}: BucketSettings): Bucket {
   const client = new AwsClient({ accessKeyId, secretAccessKey, region, service: "s3", retries: 2 });
   const { origin, protocol, host } = new URL(endpoint);
   const base = pathStyle ? `${origin}/${bucket}` : `${protocol}//${bucket}.${host}`;

@@ -39,7 +39,11 @@ export function ScanCountButton({ counting, warehouseId }: { counting: Counting;
       setLast(state && { item, state });
       setStatus(
         state
-          ? { kind: "success", text: `${itemName(item)}: ${formatQuantity(state.counted, item.unit)}`, stamp: Date.now() }
+          ? {
+              kind: "success",
+              text: `${itemName(item)}: ${formatQuantity(state.counted, item.unit)}`,
+              stamp: Date.now(),
+            }
           : { kind: "danger", text: `Кількість не підтверджено: ${itemName(item)}.`, stamp: Date.now() },
       );
     } catch (error) {
@@ -50,7 +54,11 @@ export function ScanCountButton({ counting, warehouseId }: { counting: Counting;
   const correct = (quantity: string): void => {
     if (!last) return;
     setLast({ item: last.item, state: { ...last.state, counted: quantity } });
-    setStatus({ kind: "success", text: `${itemName(last.item)}: ${formatQuantity(quantity, last.item.unit)}`, stamp: status?.stamp ?? 0 });
+    setStatus({
+      kind: "success",
+      text: `${itemName(last.item)}: ${formatQuantity(quantity, last.item.unit)}`,
+      stamp: status?.stamp ?? 0,
+    });
     void counting.count(countable(last.item), quantity);
   };
 
@@ -66,8 +74,16 @@ export function ScanCountButton({ counting, warehouseId }: { counting: Counting;
       scannerContent={
         last && (
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">За обліком {formatQuantity(last.state.expected, last.item.unit)}</span>
-            <QuantityStepper value={last.state.counted ?? "0"} onChange={correct} live={false} label="Пораховано" fractional={UNIT_INFO[last.item.unit].fractional} />
+            <span className="text-sm text-muted-foreground">
+              За обліком {formatQuantity(last.state.expected, last.item.unit)}
+            </span>
+            <QuantityStepper
+              value={last.state.counted ?? "0"}
+              onChange={correct}
+              live={false}
+              label="Пораховано"
+              fractional={UNIT_INFO[last.item.unit].fractional}
+            />
           </div>
         )
       }

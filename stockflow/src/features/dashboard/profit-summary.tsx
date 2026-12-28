@@ -19,15 +19,31 @@ interface Line {
 
 const EXPLANATIONS: { label: string; text: string; finance?: boolean }[] = [
   { label: "Виручка", text: "Сума чеків після знижок мінус повернення, оформлені за цей період." },
-  { label: "Собівартість", text: "Скільки коштував проданий товар на момент продажу. Товар, повернений на склад, віднято.", finance: true },
+  {
+    label: "Собівартість",
+    text: "Скільки коштував проданий товар на момент продажу. Товар, повернений на склад, віднято.",
+    finance: true,
+  },
   { label: "Валовий прибуток", text: "Виручка мінус собівартість.", finance: true },
-  { label: "Витрати", text: "Операційні витрати разом зі списаннями та недостачами. Оплата товару постачальнику сюди не входить: її вже враховано в собівартості.", finance: true },
+  {
+    label: "Витрати",
+    text: "Операційні витрати разом зі списаннями та недостачами. Оплата товару постачальнику сюди не входить: її вже враховано в собівартості.",
+    finance: true,
+  },
   { label: "Чистий прибуток", text: "Валовий прибуток мінус витрати.", finance: true },
   { label: "Середній чек", text: "Сума чеків після знижок, поділена на їх кількість." },
 ];
 
 /** Головні числа бізнесу записані як обчислення: видно не лише результат, а й звідки він узявся. */
-export function ProfitSummary({ current, previous, comparison }: { current: Report; previous: Report | null; comparison: string }) {
+export function ProfitSummary({
+  current,
+  previous,
+  comparison,
+}: {
+  current: Report;
+  previous: Report | null;
+  comparison: string;
+}) {
   const { profit } = current;
   const before = previous?.profit;
   const lines: Line[] = [
@@ -42,12 +58,23 @@ export function ProfitSummary({ current, previous, comparison }: { current: Repo
       : []),
   ];
   const counts = [
-    { label: "Продажів", value: formatNumber(current.salesCount, { max: 0 }), delta: previous && <Delta current={current.salesCount} previous={previous.salesCount} /> },
     {
-      label: "Середній чек", value: current.averageCheck === null ? "–" : formatMoney(dec(current.averageCheck).toDecimalPlaces(0)),
-      delta: previous?.averageCheck && current.averageCheck && <Delta current={current.averageCheck} previous={previous.averageCheck} />,
+      label: "Продажів",
+      value: formatNumber(current.salesCount, { max: 0 }),
+      delta: previous && <Delta current={current.salesCount} previous={previous.salesCount} />,
     },
-    { label: "Повернень", value: formatNumber(current.returnsCount, { max: 0 }), delta: previous && <Delta current={current.returnsCount} previous={previous.returnsCount} good="down" /> },
+    {
+      label: "Середній чек",
+      value: current.averageCheck === null ? "–" : formatMoney(dec(current.averageCheck).toDecimalPlaces(0)),
+      delta: previous?.averageCheck && current.averageCheck && (
+        <Delta current={current.averageCheck} previous={previous.averageCheck} />
+      ),
+    },
+    {
+      label: "Повернень",
+      value: formatNumber(current.returnsCount, { max: 0 }),
+      delta: previous && <Delta current={current.returnsCount} previous={previous.returnsCount} good="down" />,
+    },
   ];
 
   return (
@@ -62,9 +89,18 @@ export function ProfitSummary({ current, previous, comparison }: { current: Repo
               profit && "xl:grid xl:content-start xl:gap-0 xl:px-5 xl:py-4",
             )}
           >
-            <dt className={cn("flex min-w-0 flex-1 items-center gap-2", line.main ? "font-semibold" : "text-muted-foreground", "xl:font-normal xl:text-muted-foreground")}>
+            <dt
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-2",
+                line.main ? "font-semibold" : "text-muted-foreground",
+                "xl:font-normal xl:text-muted-foreground",
+              )}
+            >
               {line.sign && (
-                <span aria-hidden className="w-3.5 shrink-0 text-center text-lg font-normal text-muted-foreground xl:absolute xl:top-1/2 xl:-left-3 xl:grid xl:size-6 xl:-translate-y-1/2 xl:place-items-center xl:rounded-full xl:border xl:bg-card xl:text-sm">
+                <span
+                  aria-hidden
+                  className="w-3.5 shrink-0 text-center text-lg font-normal text-muted-foreground xl:absolute xl:top-1/2 xl:-left-3 xl:grid xl:size-6 xl:-translate-y-1/2 xl:place-items-center xl:rounded-full xl:border xl:bg-card xl:text-sm"
+                >
                   {line.sign}
                 </span>
               )}
@@ -73,8 +109,10 @@ export function ProfitSummary({ current, previous, comparison }: { current: Repo
             <dd className="flex shrink-0 flex-col items-end xl:mt-0.5 xl:items-start">
               <span
                 className={cn(
-                  "tabular-nums whitespace-nowrap",
-                  line.main ? "font-display text-2xl xl:text-xl 2xl:text-2xl" : "text-base font-medium xl:font-display xl:text-xl",
+                  "whitespace-nowrap tabular-nums",
+                  line.main
+                    ? "text-2xl font-display xl:text-xl 2xl:text-2xl"
+                    : "text-base font-medium xl:text-xl xl:font-display",
                   dec(line.value).isNegative() && "text-destructive",
                 )}
               >

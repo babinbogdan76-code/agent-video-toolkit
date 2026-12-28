@@ -19,20 +19,39 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
   const { product, hasMovements, ...data } = await orNotFound(id, () =>
     withTenant(ctx.tenantId, async (tx) => ({
       product: await getProduct(tx, ctx, id),
-      hasMovements: Boolean(await tx.stockMovement.findFirst({ where: { variant: { productId: id } }, select: { id: true } })),
+      hasMovements: Boolean(
+        await tx.stockMovement.findFirst({ where: { variant: { productId: id } }, select: { id: true } }),
+      ),
       categories: await categoryOptions(tx, ctx),
       suppliers: can(ctx, "suppliers.view") ? await supplierOptions(tx) : [],
       rates: await loadRates(tx, ctx),
     })),
   );
   const values = {
-    name: product.name, description: product.description ?? "", categoryId: product.categoryId ?? "", supplierId: product.supplierId ?? "", unit: product.unit, notes: product.notes ?? "",
+    name: product.name,
+    description: product.description ?? "",
+    categoryId: product.categoryId ?? "",
+    supplierId: product.supplierId ?? "",
+    unit: product.unit,
+    notes: product.notes ?? "",
     variants: product.variants
       .filter((variant) => !variant.archivedAt)
       .map((variant) => ({
-        id: variant.id, sku: variant.sku, barcode: variant.barcode ?? "", color: variant.color ?? "", size: variant.size ?? "", model: variant.model ?? "", configuration: variant.configuration ?? "",
-        purchasePrice: inputNumber(variant.purchasePrice), purchaseCurrency: variant.purchaseCurrency, salePrice: inputNumber(variant.salePrice), saleCurrency: variant.saleCurrency,
-        minStock: inputNumber(variant.minStock), weightKg: inputNumber(variant.weightKg), storageLocation: variant.storageLocation ?? "", openingQuantity: "",
+        id: variant.id,
+        sku: variant.sku,
+        barcode: variant.barcode ?? "",
+        color: variant.color ?? "",
+        size: variant.size ?? "",
+        model: variant.model ?? "",
+        configuration: variant.configuration ?? "",
+        purchasePrice: inputNumber(variant.purchasePrice),
+        purchaseCurrency: variant.purchaseCurrency,
+        salePrice: inputNumber(variant.salePrice),
+        saleCurrency: variant.saleCurrency,
+        minStock: inputNumber(variant.minStock),
+        weightKg: inputNumber(variant.weightKg),
+        storageLocation: variant.storageLocation ?? "",
+        openingQuantity: "",
       })),
   };
   return (

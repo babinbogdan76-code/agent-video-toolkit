@@ -10,8 +10,15 @@ export function RadioGroup({ className, ...props }: React.ComponentProps<typeof 
 
 /** Варіант вибору як великий рядок із назвою та поясненням. */
 export function RadioCard({
-  className, title, description, children, ...props
-}: Omit<React.ComponentProps<typeof RadioGroupPrimitive.Item>, "title"> & { title: React.ReactNode; description?: React.ReactNode }) {
+  className,
+  title,
+  description,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof RadioGroupPrimitive.Item>, "title"> & {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+}) {
   return (
     <RadioGroupPrimitive.Item
       data-slot="radio-card"

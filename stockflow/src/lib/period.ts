@@ -64,7 +64,8 @@ export function resolvePeriod(
     // Незавершений період порівнюється з такою самою частиною попереднього, інакше перше число завжди було б «падінням».
     const elapsedEnd = end.getTime() > now.getTime() && start.getTime() <= now.getTime() ? now : end;
     const elapsed = elapsedEnd.getTime() - start.getTime();
-    const previousEnd = elapsedEnd === end ? shiftEnd(key, start, end, previousStart) : new Date(previousStart.getTime() + elapsed);
+    const previousEnd =
+      elapsedEnd === end ? shiftEnd(key, start, end, previousStart) : new Date(previousStart.getTime() + elapsed);
     return {
       key,
       label: label ?? PERIODS.find((p) => p.key === key)!.label,
@@ -83,7 +84,9 @@ export function resolvePeriod(
     return build("custom", first, end, addDays(first, -differenceInCalendarDays(end, first)));
   }
 
-  const key = PERIODS.some((p) => p.key === query.period && p.key !== "custom") ? (query.period as PeriodKey) : fallback;
+  const key = PERIODS.some((p) => p.key === query.period && p.key !== "custom")
+    ? (query.period as PeriodKey)
+    : fallback;
   switch (key) {
     case "today":
       return build(key, today, tomorrow, addDays(today, -1));
@@ -92,9 +95,19 @@ export function resolvePeriod(
     case "7d":
       return build(key, addDays(today, -6), tomorrow, addDays(today, -13));
     case "month":
-      return build(key, startOfMonth(current), startOfMonth(addMonths(current, 1)), startOfMonth(addMonths(current, -1)));
+      return build(
+        key,
+        startOfMonth(current),
+        startOfMonth(addMonths(current, 1)),
+        startOfMonth(addMonths(current, -1)),
+      );
     case "lastMonth":
-      return build(key, startOfMonth(addMonths(current, -1)), startOfMonth(current), startOfMonth(addMonths(current, -2)));
+      return build(
+        key,
+        startOfMonth(addMonths(current, -1)),
+        startOfMonth(current),
+        startOfMonth(addMonths(current, -2)),
+      );
     default:
       return build("30d", addDays(today, -29), tomorrow, addDays(today, -59));
   }
@@ -113,7 +126,8 @@ export function currentBucket(granularity: Period["granularity"], timezone: stri
 /** Усі проміжки періоду для осі графіка, щоб дні без продажів теж було видно. */
 export function buckets(period: Period, timezone: string): string[] {
   const out: string[] = [];
-  if (period.granularity === "hour") return Array.from({ length: 24 }, (_, hour) => `${period.from}T${String(hour).padStart(2, "0")}`);
+  if (period.granularity === "hour")
+    return Array.from({ length: 24 }, (_, hour) => `${period.from}T${String(hour).padStart(2, "0")}`);
   let cursor: Date = new TZDate(period.start.getTime(), timezone);
   if (period.granularity === "month") cursor = startOfMonth(cursor);
   while (cursor.getTime() < period.end.getTime() && out.length < 400) {

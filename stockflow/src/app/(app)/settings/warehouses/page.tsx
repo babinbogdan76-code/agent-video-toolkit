@@ -14,7 +14,9 @@ export default async function WarehousesPage() {
     <>
       <PageHeader title="Склади" back={{ href: "/settings", label: "Налаштування" }} actions={<AddWarehouseButton />} />
       <WarehouseList
-        warehouses={all.filter((item) => !item.archivedAt).map(({ id, name, address, isDefault }) => ({ id, name, address, isDefault }))}
+        warehouses={all
+          .filter((item) => !item.archivedAt)
+          .map(({ id, name, address, isDefault }) => ({ id, name, address, isDefault }))}
         archived={all.filter((item) => item.archivedAt).map((item) => item.name)}
       />
     </>

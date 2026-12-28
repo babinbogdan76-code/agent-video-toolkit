@@ -17,14 +17,24 @@ export default async function UsersPage() {
     categories: await categoryOptions(tx, ctx),
   }));
   // Роздати більше прав, ніж маєш сам, сервер не дозволить, тому такі ролі не пропонуємо.
-  const grantable = roles.filter((role) => role.key !== "OWNER" && (ctx.roleKey === "OWNER" || role.permissions.every((key) => ctx.permissions.has(key))));
+  const grantable = roles.filter(
+    (role) =>
+      role.key !== "OWNER" && (ctx.roleKey === "OWNER" || role.permissions.every((key) => ctx.permissions.has(key))),
+  );
   const allowed = new Set(grantable.map((role) => role.id));
   const options = grantable.map(({ id, name, description }) => ({ id, name, description }));
   return (
     <>
-      <PageHeader title="Користувачі" back={{ href: "/settings", label: "Налаштування" }} actions={options.length > 0 && <InviteButton roles={options} />} />
+      <PageHeader
+        title="Користувачі"
+        back={{ href: "/settings", label: "Налаштування" }}
+        actions={options.length > 0 && <InviteButton roles={options} />}
+      />
       <Members
-        members={list.members.map((member) => ({ ...member, manageable: member.user.id !== ctx.userId && allowed.has(member.role.id) }))}
+        members={list.members.map((member) => ({
+          ...member,
+          manageable: member.user.id !== ctx.userId && allowed.has(member.role.id),
+        }))}
         invitations={list.invitations}
         roles={options}
         categories={categories}

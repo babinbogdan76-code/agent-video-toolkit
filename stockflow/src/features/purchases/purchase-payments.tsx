@@ -39,7 +39,12 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
         !draft && (
           <span className="flex gap-1.5">
             {dec(balance.paid).greaterThan(0) && (
-              <Button variant="ghost" size="sm" onClick={() => setDialog("IN")} aria-label="Повернення від постачальника">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDialog("IN")}
+                aria-label="Повернення від постачальника"
+              >
                 <Undo2 />
               </Button>
             )}
@@ -60,7 +65,15 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
           </Fact>
         )}
         <Fact label={overpaid.greaterThan(0) ? "Переплата" : "Залишилося сплатити"} strong>
-          {overpaid.greaterThan(0) ? <span className="text-warning">{money(balance.overpaid)}</span> : outstanding.greaterThan(0) ? money(balance.outstanding) : draft || purchase.status === "CANCELLED" ? "–" : "Оплачено повністю"}
+          {overpaid.greaterThan(0) ? (
+            <span className="text-warning">{money(balance.overpaid)}</span>
+          ) : outstanding.greaterThan(0) ? (
+            money(balance.outstanding)
+          ) : draft || purchase.status === "CANCELLED" ? (
+            "–"
+          ) : (
+            "Оплачено повністю"
+          )}
         </Fact>
       </Facts>
       {draft && <p className="mt-3 text-xs text-muted-foreground">Оплату можна внести після замовлення.</p>}
@@ -75,15 +88,26 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
                     {payment.direction === "OUT" ? "Оплата" : "Повернення від постачальника"}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {[formatDate(payment.paidAt, timezone), PAYMENT_METHOD_LABELS[payment.method].toLowerCase(), payment.comment, voided && "анульовано"].filter(Boolean).join(", ")}
+                    {[
+                      formatDate(payment.paidAt, timezone),
+                      PAYMENT_METHOD_LABELS[payment.method].toLowerCase(),
+                      payment.comment,
+                      voided && "анульовано",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </span>
                 </span>
-                <span className={cn("shrink-0 text-right tabular-nums", voided && "text-muted-foreground line-through")}>
+                <span
+                  className={cn("shrink-0 text-right tabular-nums", voided && "text-muted-foreground line-through")}
+                >
                   <span className="block text-sm font-semibold">
                     {payment.direction === "IN" && "+"}
                     {formatMoney(payment.amount, payment.currency)}
                   </span>
-                  {payment.currency !== currency && <span className="block text-xs text-muted-foreground">{money(payment.settledAmount ?? "0")}</span>}
+                  {payment.currency !== currency && (
+                    <span className="block text-xs text-muted-foreground">{money(payment.settledAmount ?? "0")}</span>
+                  )}
                 </span>
                 {canPay && !voided && (
                   <ConfirmAction<typeof DELETE>
@@ -95,7 +119,12 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
                     destructive
                     success="Платіж анульовано"
                     trigger={
-                      <Button variant="ghost" size="icon-sm" aria-label="Анулювати платіж" className="-mr-2 text-muted-foreground">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Анулювати платіж"
+                        className="-mr-2 text-muted-foreground"
+                      >
                         <Ban />
                       </Button>
                     }

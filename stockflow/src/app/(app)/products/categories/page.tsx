@@ -12,14 +12,20 @@ export const metadata: Metadata = { title: "Категорії" };
 export default async function CategoriesPage() {
   const ctx = await requirePage("products.manage");
   const tree = await withTenant(ctx.tenantId, (tx) => categoryTree(tx, ctx));
-  const add = <AddCategoryButton parents={tree.filter((node) => !node.parentId).map(({ id, name }) => ({ id, name }))} />;
+  const add = (
+    <AddCategoryButton parents={tree.filter((node) => !node.parentId).map(({ id, name }) => ({ id, name }))} />
+  );
   return (
     <>
       <PageHeader title="Категорії" back={{ href: "/products", label: "Товари" }} actions={add} />
       {tree.length > 0 ? (
         <CategoryTree tree={tree} />
       ) : (
-        <EmptyState icon={FolderTree} title="Категорій ще немає" description="Вони допомагають швидше знаходити товари та бачити, які групи дають прибуток." />
+        <EmptyState
+          icon={FolderTree}
+          title="Категорій ще немає"
+          description="Вони допомагають швидше знаходити товари та бачити, які групи дають прибуток."
+        />
       )}
     </>
   );

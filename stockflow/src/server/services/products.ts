@@ -38,12 +38,18 @@ async function assertInScope(tx: Tx, ctx: RequestContext, productIds: string[]):
   if (rows[0]?.count !== new Set(productIds).size) throw notFound("Товар");
 }
 
-async function assertReferences(tx: Tx, ctx: RequestContext, input: { categoryId: string | null; supplierId: string | null }): Promise<void> {
+async function assertReferences(
+  tx: Tx,
+  ctx: RequestContext,
+  input: { categoryId: string | null; supplierId: string | null },
+): Promise<void> {
   if (input.categoryId && !(await tx.category.findFirst({ where: { id: input.categoryId }, select: { id: true } }))) {
     throw invalid("Обраної категорії вже немає.", { categoryId: "Оберіть іншу категорію" });
   }
   if (ctx.categoryScope && (!input.categoryId || !ctx.categoryScope.includes(input.categoryId))) {
-    throw invalid("Вам дозволено працювати лише з окремими категоріями.", { categoryId: "Оберіть дозволену категорію" });
+    throw invalid("Вам дозволено працювати лише з окремими категоріями.", {
+      categoryId: "Оберіть дозволену категорію",
+    });
   }
   if (input.supplierId && !(await tx.supplier.findFirst({ where: { id: input.supplierId }, select: { id: true } }))) {
     throw invalid("Обраного постачальника вже немає.", { supplierId: "Оберіть іншого постачальника" });
@@ -56,7 +62,11 @@ export async function assignSkus(tx: Tx, tenantId: string, variants: { sku: stri
   const generated: string[] = [];
   while (generated.length < missing) {
     const candidates = await nextNumbers(tx, tenantId, "PRODUCT", missing - generated.length);
-    const taken = new Set((await tx.productVariant.findMany({ where: { sku: { in: candidates } }, select: { sku: true } })).map((v) => v.sku));
+    const taken = new Set(
+      (await tx.productVariant.findMany({ where: { sku: { in: candidates } }, select: { sku: true } })).map(
+        (v) => v.sku,
+      ),
+    );
     generated.push(...candidates.filter((sku) => !taken.has(sku) && !variants.some((v) => v.sku === sku)));
   }
   return variants.map((variant) => variant.sku ?? generated.shift()!);
@@ -65,44 +75,83 @@ export async function assignSkus(tx: Tx, tenantId: string, variants: { sku: stri
 export async function createProduct(ctx: RequestContext, input: ProductInput, operationKey: string) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, (tx) =>
-    once(tx, ctx, { key: operationKey, operation: "product.create", request: input }, () => insertProduct(tx, ctx, input)),
+    once(tx, ctx, { key: operationKey, operation: "product.create", request: input }, () =>
+      insertProduct(tx, ctx, input),
+    ),
   );
 }
 
-export async function insertProduct(tx: Tx, ctx: RequestContext, input: ProductInput): Promise<{ id: string; variantIds: string[] }> {
+export async function insertProduct(
+  tx: Tx,
+  ctx: RequestContext,
+  input: ProductInput,
+): Promise<{ id: string; variantIds: string[] }> {
   await assertReferences(tx, ctx, input);
   const showCosts = ctx.permissions.has("costs.view");
   const { variants, ...fields } = input;
-  const product = await tx.product.create({ data: { ...fields, tenantId: ctx.tenantId, createdById: ctx.userId }, select: { id: true } });
+  const product = await tx.product.create({
+    data: { ...fields, tenantId: ctx.tenantId, createdById: ctx.userId },
+    select: { id: true },
+  });
   const skus = await assignSkus(tx, ctx.tenantId, variants);
   const created = await tx.productVariant.createManyAndReturn({
     data: variants.map((variant, index) => ({
-      ...variantData(variant, showCosts), tenantId: ctx.tenantId, productId: product.id, sku: skus[index]!, sortOrder: index,
+      ...variantData(variant, showCosts),
+      tenantId: ctx.tenantId,
+      productId: product.id,
+      sku: skus[index]!,
+      sortOrder: index,
     })),
     select: { id: true, sortOrder: true },
   });
   const variantIds = created.sort((a, b) => a.sortOrder - b.sortOrder).map((variant) => variant.id);
 
-  await receiveOpeningStock(tx, ctx, input, variants.map((variant, index) => ({ id: variantIds[index]!, variant })));
-  await audit(tx, ctx, { action: "product.create", entityType: "product", entityId: product.id, summary: `Додано товар «${input.name}»` });
+  await receiveOpeningStock(
+    tx,
+    ctx,
+    input,
+    variants.map((variant, index) => ({ id: variantIds[index]!, variant })),
+  );
+  await audit(tx, ctx, {
+    action: "product.create",
+    entityType: "product",
+    entityId: product.id,
+    summary: `Додано товар «${input.name}»`,
+  });
   return { id: product.id, variantIds };
 }
 
 /** Початковий залишок нових варіантів: звичайне надходження на основний склад за закупівельною ціною картки. */
-async function receiveOpeningStock(tx: Tx, ctx: RequestContext, product: ProductInput, entries: { id: string; variant: VariantInput }[]): Promise<void> {
+async function receiveOpeningStock(
+  tx: Tx,
+  ctx: RequestContext,
+  product: ProductInput,
+  entries: { id: string; variant: VariantInput }[],
+): Promise<void> {
   const stocked = entries.filter(({ variant }) => dec(variant.openingQuantity).greaterThan(0));
   if (stocked.length === 0) return;
   assertCan(ctx, "stock.adjust");
   const warehouse = await assertWarehouse(tx, null);
   const rates = await loadRates(tx, ctx);
   await applyStock(
-    tx, ctx, { referenceType: "MANUAL" },
+    tx,
+    ctx,
+    { referenceType: "MANUAL" },
     stocked.map(({ id, variant }) => {
       const quantity = dec(variant.openingQuantity);
       assertQuantityFitsUnit(quantity, product.unit, product.name);
       const price = ctx.permissions.has("costs.view") && variant.purchasePrice ? dec(variant.purchasePrice) : dec(0);
-      const cost = price.isZero() ? dec(0) : roundCost(price.times(rateOf(rates, variant.purchaseCurrency)).times(quantity));
-      return { warehouseId: warehouse.id, variantId: id, type: "RECEIPT" as const, quantity, cost, reason: "Початковий залишок" };
+      const cost = price.isZero()
+        ? dec(0)
+        : roundCost(price.times(rateOf(rates, variant.purchaseCurrency)).times(quantity));
+      return {
+        warehouseId: warehouse.id,
+        variantId: id,
+        type: "RECEIPT" as const,
+        quantity,
+        cost,
+        reason: "Початковий залишок",
+      };
     }),
   );
 }
@@ -118,9 +167,16 @@ export async function updateProduct(ctx: RequestContext, id: string, input: Prod
 
     const known = new Map(before.variants.map((variant) => [variant.id, variant]));
     if (variants.some((variant) => variant.id && !known.has(variant.id))) throw notFound("Варіант товару");
-    const removed = before.variants.filter((variant) => !variant.archivedAt && !variants.some((v) => v.id === variant.id));
-    if (fields.unit !== before.unit && (await tx.stockMovement.findFirst({ where: { variantId: { in: [...known.keys()] } }, select: { id: true } }))) {
-      throw invalid("Одиницю виміру не можна змінити: за товаром уже є рух на складі.", { unit: "За товаром уже є операції" });
+    const removed = before.variants.filter(
+      (variant) => !variant.archivedAt && !variants.some((v) => v.id === variant.id),
+    );
+    if (
+      fields.unit !== before.unit &&
+      (await tx.stockMovement.findFirst({ where: { variantId: { in: [...known.keys()] } }, select: { id: true } }))
+    ) {
+      throw invalid("Одиницю виміру не можна змінити: за товаром уже є рух на складі.", {
+        unit: "За товаром уже є операції",
+      });
     }
 
     // Спершу прибираємо видалені варіанти, щоб їхні артикули та штрихкоди могли отримати нові.
@@ -136,10 +192,20 @@ export async function updateProduct(ctx: RequestContext, id: string, input: Prod
         const previous = known.get(variant.id)!;
         const diff = diffFields(previous, data);
         if (!diff) continue;
-        await tx.productVariant.update({ where: { id: variant.id }, data: { ...data, archivedAt: null }, select: { id: true } });
+        await tx.productVariant.update({
+          where: { id: variant.id },
+          data: { ...data, archivedAt: null },
+          select: { id: true },
+        });
         changes[previous.sku] = diff;
       } else {
-        added.push({ variant, ...(await tx.productVariant.create({ data: { ...data, tenantId: ctx.tenantId, productId: id }, select: { id: true } })) });
+        added.push({
+          variant,
+          ...(await tx.productVariant.create({
+            data: { ...data, tenantId: ctx.tenantId, productId: id },
+            select: { id: true },
+          })),
+        });
         changes[skus[index]!] = "Новий варіант";
       }
     }
@@ -149,20 +215,34 @@ export async function updateProduct(ctx: RequestContext, id: string, input: Prod
     if (removed.length > 0) changes.removed = removed.map((variant) => variant.sku);
     if (Object.keys(changes).length > 0) {
       await tx.product.update({ where: { id }, data: { updatedAt: new Date() }, select: { id: true } });
-      await audit(tx, ctx, { action: "product.update", entityType: "product", entityId: id, summary: `Змінено товар «${input.name}»`, changes });
+      await audit(tx, ctx, {
+        action: "product.update",
+        entityType: "product",
+        entityId: id,
+        summary: `Змінено товар «${input.name}»`,
+        changes,
+      });
     }
     return { id };
   });
 }
 
 /** Варіант без історії видаляється, з історією архівується. Варіант із залишком прибрати не можна. */
-async function removeVariant(tx: Tx, variant: { id: string; sku: string; archivedAt: Date | null }, label: string): Promise<void> {
+async function removeVariant(
+  tx: Tx,
+  variant: { id: string; sku: string; archivedAt: Date | null },
+  label: string,
+): Promise<void> {
   const stock = await tx.stockBalance.aggregate({ where: { variantId: variant.id }, _sum: { quantity: true } });
   if (!dec(stock._sum.quantity).isZero()) {
     throw conflict(`Варіант «${label}» ще є на складі. Спочатку продайте або спишіть залишок.`);
   }
   if (await hasHistory(tx, [variant.id])) {
-    await tx.productVariant.update({ where: { id: variant.id }, data: { archivedAt: new Date() }, select: { id: true } });
+    await tx.productVariant.update({
+      where: { id: variant.id },
+      data: { archivedAt: new Date() },
+      select: { id: true },
+    });
   } else {
     await tx.productVariant.delete({ where: { id: variant.id }, select: { id: true } });
   }
@@ -184,31 +264,70 @@ export async function duplicateProduct(ctx: RequestContext, id: string, operatio
       await assertInScope(tx, ctx, [id]);
       const source = await tx.product.findFirstOrThrow({
         where: { id },
-        include: { variants: { where: { archivedAt: null }, orderBy: { sortOrder: "asc" } }, attachments: { orderBy: { sortOrder: "asc" } } },
+        include: {
+          variants: { where: { archivedAt: null }, orderBy: { sortOrder: "asc" } },
+          attachments: { orderBy: { sortOrder: "asc" } },
+        },
       });
       const { variants, attachments } = source;
       const created = await tx.product.create({
         data: {
-          tenantId: ctx.tenantId, name: `${source.name} (копія)`.slice(0, 200), description: source.description, categoryId: source.categoryId,
-          supplierId: source.supplierId, unit: source.unit, notes: source.notes, createdById: ctx.userId,
+          tenantId: ctx.tenantId,
+          name: `${source.name} (копія)`.slice(0, 200),
+          description: source.description,
+          categoryId: source.categoryId,
+          supplierId: source.supplierId,
+          unit: source.unit,
+          notes: source.notes,
+          createdById: ctx.userId,
         },
         select: { id: true },
       });
-      const skus = await assignSkus(tx, ctx.tenantId, variants.map(() => ({ sku: null })));
+      const skus = await assignSkus(
+        tx,
+        ctx.tenantId,
+        variants.map(() => ({ sku: null })),
+      );
       await tx.productVariant.createMany({
         data: variants.map((variant, index) => ({
-          tenantId: ctx.tenantId, productId: created.id, sku: skus[index]!, color: variant.color, size: variant.size, model: variant.model,
-          configuration: variant.configuration, purchasePrice: variant.purchasePrice, purchaseCurrency: variant.purchaseCurrency, salePrice: variant.salePrice,
-          saleCurrency: variant.saleCurrency, minStock: variant.minStock, weightKg: variant.weightKg, storageLocation: variant.storageLocation, sortOrder: index,
+          tenantId: ctx.tenantId,
+          productId: created.id,
+          sku: skus[index]!,
+          color: variant.color,
+          size: variant.size,
+          model: variant.model,
+          configuration: variant.configuration,
+          purchasePrice: variant.purchasePrice,
+          purchaseCurrency: variant.purchaseCurrency,
+          salePrice: variant.salePrice,
+          saleCurrency: variant.saleCurrency,
+          minStock: variant.minStock,
+          weightKg: variant.weightKg,
+          storageLocation: variant.storageLocation,
+          sortOrder: index,
         })),
       });
       // Фото спільні: файл у сховищі видаляється лише тоді, коли на нього не посилається жоден товар.
       await tx.attachment.createMany({
         data: attachments.map(({ storageKey, thumbKey, mimeType, sizeBytes, width, height, sortOrder }) => ({
-          tenantId: ctx.tenantId, productId: created.id, createdById: ctx.userId, storageKey, thumbKey, mimeType, sizeBytes, width, height, sortOrder,
+          tenantId: ctx.tenantId,
+          productId: created.id,
+          createdById: ctx.userId,
+          storageKey,
+          thumbKey,
+          mimeType,
+          sizeBytes,
+          width,
+          height,
+          sortOrder,
         })),
       });
-      await audit(tx, ctx, { action: "product.create", entityType: "product", entityId: created.id, summary: `Створено копію товару «${source.name}»` });
+      await audit(tx, ctx, {
+        action: "product.create",
+        entityType: "product",
+        entityId: created.id,
+        summary: `Створено копію товару «${source.name}»`,
+      });
       return { id: created.id };
     }),
   );
@@ -229,7 +348,9 @@ export async function bulkProducts(ctx: RequestContext, input: BulkInput) {
 
       switch (input.action) {
         case "archive": {
-          const inStock = await tx.$queryRaw<{ name: string; quantity: Prisma.Decimal; unit: Prisma.ProductModel["unit"] }[]>`
+          const inStock = await tx.$queryRaw<
+            { name: string; quantity: Prisma.Decimal; unit: Prisma.ProductModel["unit"] }[]
+          >`
             SELECT p.name, SUM(b.quantity) AS quantity, p.unit::text AS unit FROM products p
             JOIN product_variants v ON v.product_id = p.id JOIN stock_balances b ON b.variant_id = v.id
             WHERE p.id = ANY(${ids}::uuid[]) GROUP BY p.id HAVING bool_or(b.quantity <> 0) LIMIT 5`;
@@ -247,26 +368,49 @@ export async function bulkProducts(ctx: RequestContext, input: BulkInput) {
           summary = `Відновлено з архіву ${count}`;
           break;
         case "delete": {
-          const variants = await tx.productVariant.findMany({ where: { productId: { in: ids } }, select: { id: true, productId: true } });
+          const variants = await tx.productVariant.findMany({
+            where: { productId: { in: ids } },
+            select: { id: true, productId: true },
+          });
           const used: string[] = [];
           for (const product of products) {
-            if (await hasHistory(tx, variants.filter((v) => v.productId === product.id).map((v) => v.id))) used.push(product.name);
+            if (
+              await hasHistory(
+                tx,
+                variants.filter((v) => v.productId === product.id).map((v) => v.id),
+              )
+            )
+              used.push(product.name);
           }
           if (used.length > 0) {
             throw conflict(
-              `Видалити не можна, бо за товаром є операції: ${used.slice(0, 5).map((name) => `«${name}»`).join(", ")}. Перенесіть його в архів, історія збережеться.`,
+              `Видалити не можна, бо за товаром є операції: ${used
+                .slice(0, 5)
+                .map((name) => `«${name}»`)
+                .join(", ")}. Перенесіть його в архів, історія збережеться.`,
             );
           }
-          const files = await tx.attachment.findMany({ where: { productId: { in: ids } }, select: { storageKey: true, thumbKey: true } });
+          const files = await tx.attachment.findMany({
+            where: { productId: { in: ids } },
+            select: { storageKey: true, thumbKey: true },
+          });
           await tx.attachment.deleteMany({ where: { productId: { in: ids } } });
           await tx.productVariant.deleteMany({ where: { productId: { in: ids } } });
           await tx.product.deleteMany({ where: { id: { in: ids } } });
           const keys = files.flatMap((file) => [file.storageKey, file.thumbKey]);
           const shared = new Set(
-            (await tx.attachment.findMany({ where: { storageKey: { in: keys } }, select: { storageKey: true, thumbKey: true } })).flatMap((f) => [f.storageKey, f.thumbKey]),
+            (
+              await tx.attachment.findMany({
+                where: { storageKey: { in: keys } },
+                select: { storageKey: true, thumbKey: true },
+              })
+            ).flatMap((f) => [f.storageKey, f.thumbKey]),
           );
           orphans.push(...keys.filter((key) => !shared.has(key)));
-          summary = `Видалено ${count}: ${products.slice(0, 10).map((p) => p.name).join(", ")}`;
+          summary = `Видалено ${count}: ${products
+            .slice(0, 10)
+            .map((p) => p.name)
+            .join(", ")}`;
           break;
         }
         case "category":
@@ -288,12 +432,18 @@ export async function bulkProducts(ctx: RequestContext, input: BulkInput) {
           break;
         }
         case "minStock":
-          await tx.productVariant.updateMany({ where: { productId: { in: ids }, archivedAt: null }, data: { minStock: input.minStock } });
+          await tx.productVariant.updateMany({
+            where: { productId: { in: ids }, archivedAt: null },
+            data: { minStock: input.minStock },
+          });
           summary = `Змінено мінімальний залишок на ${input.minStock}, ${count}`;
           break;
       }
       await audit(tx, ctx, {
-        action: `product.${input.action}`, entityType: "product", entityId: ids.length === 1 ? ids[0] : null, summary,
+        action: `product.${input.action}`,
+        entityType: "product",
+        entityId: ids.length === 1 ? ids[0] : null,
+        summary,
         changes: { products: products.slice(0, 100).map((p) => p.name) },
       });
       return { count: ids.length };
@@ -318,7 +468,10 @@ export async function getProduct(tx: Tx, ctx: RequestContext, id: string) {
       supplier: { select: { id: true, name: true } },
       createdBy: { select: { name: true } },
       attachments: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, width: true, height: true } },
-      variants: { orderBy: [{ archivedAt: { sort: "desc", nulls: "first" } }, { sortOrder: "asc" }, { id: "asc" }], omit: { searchText: true } },
+      variants: {
+        orderBy: [{ archivedAt: { sort: "desc", nulls: "first" } }, { sortOrder: "asc" }, { id: "asc" }],
+        omit: { searchText: true },
+      },
     },
   });
   const balances = await tx.stockBalance.findMany({
@@ -339,7 +492,9 @@ export async function getProduct(tx: Tx, ctx: RequestContext, id: string) {
         quantity,
         stockCost: showCosts ? cost : null,
         unitCost: showCosts && !quantity.isZero() ? cost.div(quantity).toDecimalPlaces(4) : null,
-        warehouses: own.filter((balance) => !dec(balance.quantity).isZero()).map((balance) => ({ ...balance.warehouse, quantity: balance.quantity })),
+        warehouses: own
+          .filter((balance) => !dec(balance.quantity).isZero())
+          .map((balance) => ({ ...balance.warehouse, quantity: balance.quantity })),
       };
     }),
   });

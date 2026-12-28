@@ -2,7 +2,8 @@ import { type Page, expect } from "@playwright/test";
 import { isPhone } from "./fixtures";
 
 /** Поле пошуку товару: на телефоні воно в шапці, на комп'ютері в основній колонці. */
-export const productSearch = (page: Page) => page.getByRole("combobox", { name: /^Назва, артикул/ }).filter({ visible: true });
+export const productSearch = (page: Page) =>
+  page.getByRole("combobox", { name: /^Назва, артикул/ }).filter({ visible: true });
 
 export async function addToCart(page: Page, name: string): Promise<void> {
   await productSearch(page).fill(name);

@@ -18,7 +18,10 @@ async function deliver(file: File): Promise<void> {
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       // Файл готувався довше, ніж браузер пам'ятає дотик: меню відкриється після ще одного.
-      toast.success("Файл готовий", { duration: 60_000, action: { label: "Зберегти", onClick: () => void share().catch(() => undefined) } });
+      toast.success("Файл готовий", {
+        duration: 60_000,
+        action: { label: "Зберегти", onClick: () => void share().catch(() => undefined) },
+      });
     }
     return;
   }
@@ -32,7 +35,10 @@ async function deliver(file: File): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(address), 60_000);
 }
 
-export function DownloadButton({ url, ...props }: Omit<React.ComponentProps<typeof Button>, "onClick" | "pending"> & { url: string }) {
+export function DownloadButton({
+  url,
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, "onClick" | "pending"> & { url: string }) {
   const [pending, setPending] = useState(false);
   const download = async (): Promise<void> => {
     setPending(true);

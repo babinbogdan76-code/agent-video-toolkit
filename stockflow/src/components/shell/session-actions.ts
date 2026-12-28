@@ -27,6 +27,7 @@ export function useSessionActions() {
         await api<typeof LogoutRoute>("POST", "/api/auth/logout");
         clearDeviceData();
       }, "/login"),
-    activate: (id: string) => perform(() => api<typeof ActivateRoute>("POST", "/api/organizations/active", { body: { id } }), "/"),
+    activate: (id: string) =>
+      perform(() => api<typeof ActivateRoute>("POST", "/api/organizations/active", { body: { id } }), "/"),
   };
 }

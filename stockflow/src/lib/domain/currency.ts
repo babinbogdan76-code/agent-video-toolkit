@@ -9,7 +9,8 @@ export type RateTable = Partial<Record<Currency, Numeric | null>>;
 
 export function rateOf(rates: RateTable, currency: Currency): Dec {
   const rate = dec(rates[currency]);
-  if (rate.lessThanOrEqualTo(0)) throw new DomainError(`Не вказано курс ${currency}. Додайте його в налаштуваннях.`, "exchangeRate");
+  if (rate.lessThanOrEqualTo(0))
+    throw new DomainError(`Не вказано курс ${currency}. Додайте його в налаштуваннях.`, "exchangeRate");
   return rate;
 }
 

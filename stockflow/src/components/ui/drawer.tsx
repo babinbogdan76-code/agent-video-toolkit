@@ -9,13 +9,21 @@ export const Drawer = DrawerPrimitive.Root;
 export const DrawerTrigger = DrawerPrimitive.Trigger;
 export const DrawerClose = DrawerPrimitive.Close;
 
-export function DrawerContent({ className, children, onInteractOutside = keepOpenForToast, ...props }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+export function DrawerContent({
+  className,
+  children,
+  onInteractOutside = keepOpenForToast,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Content>) {
   return (
     <DrawerPrimitive.Portal>
       <DrawerPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay" />
       <DrawerPrimitive.Content
         data-slot="drawer-content"
-        className={cn("fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl bg-popover text-popover-foreground outline-none", className)}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl bg-popover text-popover-foreground outline-none",
+          className,
+        )}
         onInteractOutside={onInteractOutside}
         {...props}
       >
@@ -30,6 +38,13 @@ export const DrawerTitle = ({ className, ...props }: React.ComponentProps<typeof
   <DrawerPrimitive.Title data-slot="drawer-title" className={cn("text-lg font-semibold", className)} {...props} />
 );
 
-export const DrawerDescription = ({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Description>) => (
-  <DrawerPrimitive.Description data-slot="drawer-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
+export const DrawerDescription = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.Description>) => (
+  <DrawerPrimitive.Description
+    data-slot="drawer-description"
+    className={cn("text-sm text-muted-foreground", className)}
+    {...props}
+  />
 );

@@ -11,7 +11,11 @@ export const metadata: Metadata = { title: "Калькулятор імпорт�
 
 export default async function CalculatorPage() {
   const ctx = await requirePage("purchases.view");
-  const { saved, suppliers, rates } = await withTenant(ctx.tenantId, async (tx) => ({ saved: await listCalculations(tx), suppliers: await supplierOptions(tx), rates: await loadRates(tx, ctx) }));
+  const { saved, suppliers, rates } = await withTenant(ctx.tenantId, async (tx) => ({
+    saved: await listCalculations(tx),
+    suppliers: await supplierOptions(tx),
+    rates: await loadRates(tx, ctx),
+  }));
   return (
     <>
       <PageHeader title="Калькулятор імпорту" back={{ href: "/more", label: "Ще" }} />

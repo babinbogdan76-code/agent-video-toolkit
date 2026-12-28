@@ -25,8 +25,18 @@ export async function updateOrganization(ctx: RequestContext, input: z.output<ty
     const settings = { timezone: input.timezone, allowNegativeStock: input.allowNegativeStock };
     await tx.organization.update({ where: { id: ctx.tenantId }, data: { name: input.name }, select: { id: true } });
     await tx.settings.update({ where: { tenantId: ctx.tenantId }, data: settings, select: { tenantId: true } });
-    const changes = diffFields({ name: organization.name, ...organization.settings }, { name: input.name, ...settings });
-    if (changes) await audit(tx, ctx, { action: "settings.organization", entityType: "settings", entityId: ctx.tenantId, summary: "Змінено налаштування організації", changes });
+    const changes = diffFields(
+      { name: organization.name, ...organization.settings },
+      { name: input.name, ...settings },
+    );
+    if (changes)
+      await audit(tx, ctx, {
+        action: "settings.organization",
+        entityType: "settings",
+        entityId: ctx.tenantId,
+        summary: "Змінено налаштування організації",
+        changes,
+      });
     return { ok: true };
   });
 }
@@ -37,7 +47,14 @@ export async function updateNotificationSettings(ctx: RequestContext, input: Not
     const before = await tx.settings.findFirstOrThrow();
     await tx.settings.update({ where: { tenantId: ctx.tenantId }, data: input, select: { tenantId: true } });
     const changes = diffFields(before, input);
-    if (changes) await audit(tx, ctx, { action: "settings.notifications", entityType: "settings", entityId: ctx.tenantId, summary: "Змінено налаштування сповіщень", changes });
+    if (changes)
+      await audit(tx, ctx, {
+        action: "settings.notifications",
+        entityType: "settings",
+        entityId: ctx.tenantId,
+        summary: "Змінено налаштування сповіщень",
+        changes,
+      });
     return { ok: true };
   });
 }
@@ -57,11 +74,15 @@ export async function switchCostingMethod(ctx: RequestContext, method: CostingMe
   return withTenant(
     ctx.tenantId,
     async (tx) => {
-      const rows = await tx.$queryRaw<{ costing_method: CostingMethod }[]>`SELECT costing_method::text AS costing_method FROM settings WHERE tenant_id = ${ctx.tenantId}::uuid FOR UPDATE`;
+      const rows = await tx.$queryRaw<
+        { costing_method: CostingMethod }[]
+      >`SELECT costing_method::text AS costing_method FROM settings WHERE tenant_id = ${ctx.tenantId}::uuid FOR UPDATE`;
       const before = rows[0]!.costing_method;
       if (before === method) throw conflict("Цей метод уже використовується.");
       if ((await mismatches(tx, ctx)).length > 0) {
-        throw conflict("Залишки не збігаються з журналом. Спочатку відкрийте «Перевірка обліку» і усуньте розбіжності.");
+        throw conflict(
+          "Залишки не збігаються з журналом. Спочатку відкрийте «Перевірка обліку» і усуньте розбіжності.",
+        );
       }
       const affected =
         method === "FIFO"
@@ -70,11 +91,29 @@ export async function switchCostingMethod(ctx: RequestContext, method: CostingMe
               SELECT gen_random_uuid(), tenant_id, warehouse_id, variant_id, quantity, quantity, total_cost, ROUND(total_cost / quantity, 6)
               FROM stock_balances WHERE tenant_id = ${ctx.tenantId}::uuid AND quantity > 0 ORDER BY warehouse_id, variant_id`
           : await tx.$executeRaw`UPDATE cost_layers SET remaining = 0, remaining_cost = 0 WHERE tenant_id = ${ctx.tenantId}::uuid AND remaining > 0`;
-      await tx.settings.update({ where: { tenantId: ctx.tenantId }, data: { costingMethod: method, costingMethodChangedAt: new Date() }, select: { tenantId: true } });
+      await tx.settings.update({
+        where: { tenantId: ctx.tenantId },
+        data: { costingMethod: method, costingMethodChangedAt: new Date() },
+        select: { tenantId: true },
+      });
       const summary = `Метод собівартості змінено: «${COSTING_LABELS[before]}» на «${COSTING_LABELS[method]}»`;
-      await audit(tx, ctx, { action: "settings.costing", entityType: "settings", entityId: ctx.tenantId, summary, changes: { method: { before, after: method }, positions: affected } });
+      await audit(tx, ctx, {
+        action: "settings.costing",
+        entityType: "settings",
+        entityId: ctx.tenantId,
+        summary,
+        changes: { method: { before, after: method }, positions: affected },
+      });
       await notify(tx, ctx, [
-        { type: "SYSTEM", severity: "WARNING", title: "Змінено метод собівартості", body: `${summary}. Попередні продажі не перераховано.`, link: "/settings/costing", permission: "settings.manage", key: `costing:${Date.now()}` },
+        {
+          type: "SYSTEM",
+          severity: "WARNING",
+          title: "Змінено метод собівартості",
+          body: `${summary}. Попередні продажі не перераховано.`,
+          link: "/settings/costing",
+          permission: "settings.manage",
+          key: `costing:${Date.now()}`,
+        },
       ]);
       return { ok: true };
     },
@@ -83,7 +122,16 @@ export async function switchCostingMethod(ctx: RequestContext, method: CostingMe
 }
 
 const mismatches = (tx: Tx, ctx: RequestContext) =>
-  tx.$queryRaw<{ warehouse_id: string; variant_id: string; balance_quantity: Prisma.Decimal; journal_quantity: Prisma.Decimal; balance_cost: Prisma.Decimal; journal_cost: Prisma.Decimal }[]>`
+  tx.$queryRaw<
+    {
+      warehouse_id: string;
+      variant_id: string;
+      balance_quantity: Prisma.Decimal;
+      journal_quantity: Prisma.Decimal;
+      balance_cost: Prisma.Decimal;
+      journal_cost: Prisma.Decimal;
+    }[]
+  >`
     SELECT * FROM sf_stock_mismatches(${ctx.tenantId}::uuid)`;
 
 /**
@@ -98,11 +146,29 @@ export async function checkIntegrity(ctx: RequestContext) {
       const stock = await mismatches(tx, ctx);
       const variants = await tx.productVariant.findMany({
         where: { id: { in: stock.map((row) => row.variant_id) } },
-        select: { id: true, sku: true, color: true, size: true, model: true, configuration: true, product: { select: { name: true } } },
+        select: {
+          id: true,
+          sku: true,
+          color: true,
+          size: true,
+          model: true,
+          configuration: true,
+          product: { select: { name: true } },
+        },
       });
       const warehouses = await tx.warehouse.findMany({ select: { id: true, name: true } });
       const tenant = Prisma.sql`${ctx.tenantId}::uuid`;
-      const checks = await tx.$queryRaw<{ movements: number; balances: number; sales: number; layers: number; sale_totals: number; sale_payments: number; returns: number }[]>`
+      const checks = await tx.$queryRaw<
+        {
+          movements: number;
+          balances: number;
+          sales: number;
+          layers: number;
+          sale_totals: number;
+          sale_payments: number;
+          returns: number;
+        }[]
+      >`
         SELECT
           (SELECT COUNT(*) FROM stock_movements WHERE tenant_id = ${tenant})::int AS movements,
           (SELECT COUNT(*) FROM stock_balances WHERE tenant_id = ${tenant})::int AS balances,
@@ -124,7 +190,11 @@ export async function checkIntegrity(ctx: RequestContext) {
         stock: stock.map((item) => {
           const variant = variants.find((v) => v.id === item.variant_id);
           return {
-            ...item, name: variant ? [variant.product.name, variantLabel(variant)].filter(Boolean).join(", ") : "Невідомий товар", sku: variant?.sku ?? "",
+            ...item,
+            name: variant
+              ? [variant.product.name, variantLabel(variant)].filter(Boolean).join(", ")
+              : "Невідомий товар",
+            sku: variant?.sku ?? "",
             warehouse: warehouses.find((w) => w.id === item.warehouse_id)?.name ?? "",
           };
         }),
@@ -151,14 +221,28 @@ export async function rebuildBalances(ctx: RequestContext) {
       for (const row of broken) {
         await tx.stockBalance.upsert({
           where: { warehouseId_variantId: { warehouseId: row.warehouse_id, variantId: row.variant_id } },
-          create: { tenantId: ctx.tenantId, warehouseId: row.warehouse_id, variantId: row.variant_id, quantity: row.journal_quantity, totalCost: row.journal_cost },
+          create: {
+            tenantId: ctx.tenantId,
+            warehouseId: row.warehouse_id,
+            variantId: row.variant_id,
+            quantity: row.journal_quantity,
+            totalCost: row.journal_cost,
+          },
           update: { quantity: row.journal_quantity, totalCost: row.journal_cost },
         });
       }
       await evaluateStockAlerts(tx, ctx, [...new Set(broken.map((row) => row.variant_id))]);
       await audit(tx, ctx, {
-        action: "stock.rebuild", entityType: "settings", entityId: ctx.tenantId, summary: `Залишки відновлено з журналу рухів, позицій: ${broken.length}`,
-        changes: broken.slice(0, 200).map((row) => ({ variantId: row.variant_id, warehouseId: row.warehouse_id, before: String(row.balance_quantity), after: String(row.journal_quantity) })),
+        action: "stock.rebuild",
+        entityType: "settings",
+        entityId: ctx.tenantId,
+        summary: `Залишки відновлено з журналу рухів, позицій: ${broken.length}`,
+        changes: broken.slice(0, 200).map((row) => ({
+          variantId: row.variant_id,
+          warehouseId: row.warehouse_id,
+          before: String(row.balance_quantity),
+          after: String(row.journal_quantity),
+        })),
       });
       return { fixed: broken.length };
     },
@@ -171,8 +255,16 @@ type WarehouseInput = z.output<typeof warehouseSchema>;
 export async function createWarehouse(ctx: RequestContext, input: WarehouseInput) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
-    const warehouse = await tx.warehouse.create({ data: { ...input, tenantId: ctx.tenantId }, select: { id: true, name: true } });
-    await audit(tx, ctx, { action: "warehouse.create", entityType: "warehouse", entityId: warehouse.id, summary: `Додано склад «${input.name}»` });
+    const warehouse = await tx.warehouse.create({
+      data: { ...input, tenantId: ctx.tenantId },
+      select: { id: true, name: true },
+    });
+    await audit(tx, ctx, {
+      action: "warehouse.create",
+      entityType: "warehouse",
+      entityId: warehouse.id,
+      summary: `Додано склад «${input.name}»`,
+    });
     return warehouse;
   });
 }
@@ -184,7 +276,14 @@ export async function updateWarehouse(ctx: RequestContext, id: string, input: Wa
     if (!before) throw notFound("Склад");
     await tx.warehouse.update({ where: { id }, data: input, select: { id: true } });
     const changes = diffFields(before, input);
-    if (changes) await audit(tx, ctx, { action: "warehouse.update", entityType: "warehouse", entityId: id, summary: `Змінено склад «${input.name}»`, changes });
+    if (changes)
+      await audit(tx, ctx, {
+        action: "warehouse.update",
+        entityType: "warehouse",
+        entityId: id,
+        summary: `Змінено склад «${input.name}»`,
+        changes,
+      });
     return { id };
   });
 }
@@ -193,12 +292,20 @@ export async function updateWarehouse(ctx: RequestContext, id: string, input: Wa
 export async function makeDefaultWarehouse(ctx: RequestContext, id: string) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
-    const warehouse = await tx.warehouse.findFirst({ where: { id, archivedAt: null }, select: { name: true, isDefault: true } });
+    const warehouse = await tx.warehouse.findFirst({
+      where: { id, archivedAt: null },
+      select: { name: true, isDefault: true },
+    });
     if (!warehouse) throw notFound("Склад");
     if (warehouse.isDefault) return { id };
     await tx.warehouse.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
     await tx.warehouse.update({ where: { id }, data: { isDefault: true }, select: { id: true } });
-    await audit(tx, ctx, { action: "warehouse.default", entityType: "warehouse", entityId: id, summary: `Основним складом став «${warehouse.name}»` });
+    await audit(tx, ctx, {
+      action: "warehouse.default",
+      entityType: "warehouse",
+      entityId: id,
+      summary: `Основним складом став «${warehouse.name}»`,
+    });
     return { id };
   });
 }
@@ -210,13 +317,22 @@ export async function removeWarehouse(ctx: RequestContext, id: string) {
     const warehouse = await tx.warehouse.findFirst({ where: { id }, select: { name: true, isDefault: true } });
     if (!warehouse) throw notFound("Склад");
     if (warehouse.isDefault) throw conflict("Основний склад видалити не можна. Спочатку зробіть основним інший.");
-    if (await tx.stockBalance.findFirst({ where: { warehouseId: id, quantity: { not: 0 } }, select: { variantId: true } })) {
+    if (
+      await tx.stockBalance.findFirst({ where: { warehouseId: id, quantity: { not: 0 } }, select: { variantId: true } })
+    ) {
       throw conflict("На складі ще є товар. Перемістіть його на інший склад або спишіть.");
     }
-    if (await tx.inventoryCount.findFirst({ where: { warehouseId: id, status: "IN_PROGRESS" }, select: { id: true } })) {
+    if (
+      await tx.inventoryCount.findFirst({ where: { warehouseId: id, status: "IN_PROGRESS" }, select: { id: true } })
+    ) {
       throw conflict("На складі триває інвентаризація. Спочатку завершіть або скасуйте її.");
     }
-    if (await tx.purchase.findFirst({ where: { warehouseId: id, status: { in: ["DRAFT", "ORDERED", "PARTIALLY_RECEIVED"] } }, select: { id: true } })) {
+    if (
+      await tx.purchase.findFirst({
+        where: { warehouseId: id, status: { in: ["DRAFT", "ORDERED", "PARTIALLY_RECEIVED"] } },
+        select: { id: true },
+      })
+    ) {
       throw conflict("На цей склад очікується закупівля. Спочатку отримайте або скасуйте її.");
     }
     const used =
@@ -225,7 +341,12 @@ export async function removeWarehouse(ctx: RequestContext, id: string) {
       (await tx.inventoryCount.findFirst({ where: { warehouseId: id }, select: { id: true } }));
     if (used) await tx.warehouse.update({ where: { id }, data: { archivedAt: new Date() }, select: { id: true } });
     else await tx.warehouse.delete({ where: { id }, select: { id: true } });
-    await audit(tx, ctx, { action: used ? "warehouse.archive" : "warehouse.delete", entityType: "warehouse", entityId: id, summary: `${used ? "Архівовано" : "Видалено"} склад «${warehouse.name}»` });
+    await audit(tx, ctx, {
+      action: used ? "warehouse.archive" : "warehouse.delete",
+      entityType: "warehouse",
+      entityId: id,
+      summary: `${used ? "Архівовано" : "Видалено"} склад «${warehouse.name}»`,
+    });
     return { archived: Boolean(used) };
   });
 }

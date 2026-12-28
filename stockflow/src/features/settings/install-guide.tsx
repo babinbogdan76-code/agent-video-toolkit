@@ -16,21 +16,31 @@ const never = (): (() => void) => () => undefined;
 
 function detectPlatform(): Platform {
   // iPad видає себе за Mac, але має сенсорний екран.
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return "ios";
+  if (
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
+    return "ios";
   return /Android/.test(navigator.userAgent) ? "android" : "desktop";
 }
 const isInstalled = (): boolean =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  window.matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 const Step = ({ number, children }: { number: number; children: React.ReactNode }) => (
   <li className="flex gap-3">
-    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold tabular-nums">
+    <span
+      aria-hidden
+      className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold tabular-nums"
+    >
       {number}
     </span>
     <span className="min-w-0 pt-0.5 text-sm text-pretty">{children}</span>
   </li>
 );
-const Icon = ({ as: Glyph }: { as: typeof Share }) => <Glyph aria-hidden className="mx-0.5 inline size-[1.15em] align-[-0.2em]" />;
+const Icon = ({ as: Glyph }: { as: typeof Share }) => (
+  <Glyph aria-hidden className="mx-0.5 inline size-[1.15em] align-[-0.2em]" />
+);
 
 const GUIDES: Record<Platform, { title: string; steps: React.ReactNode[]; note?: string }> = {
   ios: {
@@ -49,11 +59,19 @@ const GUIDES: Record<Platform, { title: string; steps: React.ReactNode[]; note?:
   },
   android: {
     title: "Android",
-    steps: [<>Відкрийте цей сайт у Chrome.</>, <>Торкніться меню з трьома крапками праворуч угорі.</>, <>Виберіть «Встановити застосунок» або «Додати на головний екран».</>],
+    steps: [
+      <>Відкрийте цей сайт у Chrome.</>,
+      <>Торкніться меню з трьома крапками праворуч угорі.</>,
+      <>Виберіть «Встановити застосунок» або «Додати на головний екран».</>,
+    ],
   },
   desktop: {
     title: "Комп'ютер",
-    steps: [<>Відкрийте цей сайт у Chrome або Edge.</>, <>Натисніть значок встановлення праворуч в адресному рядку.</>, <>Підтвердьте встановлення.</>],
+    steps: [
+      <>Відкрийте цей сайт у Chrome або Edge.</>,
+      <>Натисніть значок встановлення праворуч в адресному рядку.</>,
+      <>Підтвердьте встановлення.</>,
+    ],
   },
 };
 
@@ -74,7 +92,11 @@ export function InstallGuide() {
   const order: Platform[] = [platform, ...(["ios", "android", "desktop"] as const).filter((item) => item !== platform)];
   return (
     <div className="grid gap-5 lg:max-w-2xl">
-      {installed && <Notice kind="success" title="StockFlow уже на цьому пристрої">Ви відкрили його як застосунок. Кроки нижче стануть у пригоді для інших пристроїв.</Notice>}
+      {installed && (
+        <Notice kind="success" title="StockFlow уже на цьому пристрої">
+          Ви відкрили його як застосунок. Кроки нижче стануть у пригоді для інших пристроїв.
+        </Notice>
+      )}
       {prompt && !installed && (
         <Notice
           title="Цей браузер може встановити StockFlow одразу"
@@ -99,9 +121,14 @@ export function InstallGuide() {
       ))}
       <Section title="Що це дає">
         <ul className="grid gap-2 text-sm">
-          {["Відкривається одним дотиком, на весь екран, без адресного рядка.", "Не займає пам'ять телефона і завжди має останню версію.", "Для роботи потрібен інтернет: без нього продажі та складські операції не проводяться, щоб облік лишався точним."].map((text) => (
+          {[
+            "Відкривається одним дотиком, на весь екран, без адресного рядка.",
+            "Не займає пам'ять телефона і завжди має останню версію.",
+            "Для роботи потрібен інтернет: без нього продажі та складські операції не проводяться, щоб облік лишався точним.",
+          ].map((text) => (
             <li key={text} className="flex gap-2.5">
-              <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" /> <span className="text-pretty">{text}</span>
+              <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />{" "}
+              <span className="text-pretty">{text}</span>
             </li>
           ))}
         </ul>

@@ -10,7 +10,11 @@ import { cn } from "@/lib/utils";
 export const MAX_PHOTOS = 12;
 
 /** Надсилає фото по черзі: на мобільному інтернеті це надійніше, ніж усі одразу. */
-export async function uploadPhotos(productId: string, files: readonly File[], onProgress?: (done: number) => void): Promise<{ failed: string[] }> {
+export async function uploadPhotos(
+  productId: string,
+  files: readonly File[],
+  onProgress?: (done: number) => void,
+): Promise<{ failed: string[] }> {
   const failed: string[] = [];
   for (const [index, file] of files.entries()) {
     try {
@@ -24,7 +28,15 @@ export async function uploadPhotos(productId: string, files: readonly File[], on
 }
 
 /** Фото для товару, якого ще немає: файли чекають на пристрої, доки товар не збережено. */
-export function PhotoPicker({ files, onChange, disabled }: { files: readonly File[]; onChange: (files: File[]) => void; disabled?: boolean }) {
+export function PhotoPicker({
+  files,
+  onChange,
+  disabled,
+}: {
+  files: readonly File[];
+  onChange: (files: File[]) => void;
+  disabled?: boolean;
+}) {
   return (
     <ul className="flex flex-wrap gap-2.5">
       {files.map((file, index) => (
@@ -54,12 +66,27 @@ function Preview({ file }: { file: File }) {
   const [broken, setBroken] = useState(false);
   const url = useMemo(() => URL.createObjectURL(file), [file]);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  if (broken) return <span className="grid size-20 place-items-center rounded-xl bg-muted p-1 text-center text-2xs break-all text-muted-foreground">{file.name}</span>;
+  if (broken)
+    return (
+      <span className="grid size-20 place-items-center rounded-xl bg-muted p-1 text-center text-2xs break-all text-muted-foreground">
+        {file.name}
+      </span>
+    );
   // eslint-disable-next-line @next/next/no-img-element -- локальний файл із пристрою
   return <img src={url} alt="" onError={() => setBroken(true)} className="size-20 rounded-xl bg-muted object-cover" />;
 }
 
-export function AddPhotoTile({ onFiles, disabled, className, label = "Додати фото" }: { onFiles: (files: File[]) => void; disabled?: boolean; className?: string; label?: string }) {
+export function AddPhotoTile({
+  onFiles,
+  disabled,
+  className,
+  label = "Додати фото",
+}: {
+  onFiles: (files: File[]) => void;
+  disabled?: boolean;
+  className?: string;
+  label?: string;
+}) {
   const id = useId();
   return (
     <>

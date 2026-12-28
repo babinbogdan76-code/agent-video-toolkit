@@ -7,7 +7,13 @@ import type { POST as ArchiveRoute } from "@/app/api/suppliers/[id]/archive/rout
 import type { DELETE } from "@/app/api/suppliers/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SupplierDialog, type SupplierValues } from "@/features/suppliers/supplier-dialog";
 
 export function AddSupplierButton() {
@@ -18,7 +24,12 @@ export function AddSupplierButton() {
       <Button onClick={() => setOpen(true)} className="max-lg:size-11 max-lg:px-0" aria-label="Додати постачальника">
         <Plus /> <span className="max-lg:hidden">Додати постачальника</span>
       </Button>
-      {open && <SupplierDialog onClose={() => setOpen(false)} onSaved={(supplier) => router.push(`/suppliers/${supplier.id}`)} />}
+      {open && (
+        <SupplierDialog
+          onClose={() => setOpen(false)}
+          onSaved={(supplier) => router.push(`/suppliers/${supplier.id}`)}
+        />
+      )}
     </>
   );
 }
@@ -59,7 +70,11 @@ export function SupplierActions({ supplier, archived }: { supplier: SupplierValu
           url={`/api/suppliers/${supplier.id}/archive`}
           body={{ archived: !archived }}
           title={archived ? "Повернути постачальника з архіву?" : "Перенести постачальника в архів?"}
-          description={archived ? "Його знову можна буде вибрати в закупівлі." : "Його не можна буде вибрати в новій закупівлі. Історія та борги залишаться."}
+          description={
+            archived
+              ? "Його знову можна буде вибрати в закупівлі."
+              : "Його не можна буде вибрати в новій закупівлі. Історія та борги залишаться."
+          }
           confirmLabel={archived ? "Повернути" : "Перенести"}
           success={archived ? "Постачальника повернуто" : "Постачальник в архіві"}
         />

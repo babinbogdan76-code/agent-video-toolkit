@@ -15,7 +15,17 @@ import { PageHeader, Section } from "@/components/layout/page";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { type CartLine, type CartState, addToCart, cartPayload, priceCart, quantityInCart, saleStorage, toCartItem, useCart } from "@/features/sales/cart";
+import {
+  type CartLine,
+  type CartState,
+  addToCart,
+  cartPayload,
+  priceCart,
+  quantityInCart,
+  saleStorage,
+  toCartItem,
+  useCart,
+} from "@/features/sales/cart";
 import { type StockCheck, lineProblem } from "@/features/sales/cart-lines";
 import { Checkout } from "@/features/sales/checkout";
 import { EMPTY_PAYMENT, settlePayment } from "@/features/sales/payment";
@@ -55,8 +65,14 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
   const [problem, setProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
-  const warehouse = warehouses.find(({ id }) => id === state.warehouseId) ?? warehouses.find(({ isDefault }) => isDefault) ?? warehouses[0];
-  const ids = useMemo(() => [...new Set([...popular, ...state.lines.map((line) => line.item)].map(({ id }) => id))], [popular, state.lines]);
+  const warehouse =
+    warehouses.find(({ id }) => id === state.warehouseId) ??
+    warehouses.find(({ isDefault }) => isDefault) ??
+    warehouses[0];
+  const ids = useMemo(
+    () => [...new Set([...popular, ...state.lines.map((line) => line.item)].map(({ id }) => id))],
+    [popular, state.lines],
+  );
   const { items: fresh, loading } = useCatalogItems(ids, warehouse?.id ?? null, version, popular);
   const stock: StockCheck = { items: fresh, loading, allowNegative };
   // Ціна в чеку завжди поточна, навіть якщо кошик зібрали вчора.
@@ -89,7 +105,8 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
     },
   });
   const locked = sale.pending || sale.unconfirmed;
-  const blocked = lines.length === 0 || !totals.cart || Boolean(settled.problem) || lines.some((line) => lineProblem(line, stock));
+  const blocked =
+    lines.length === 0 || !totals.cart || Boolean(settled.problem) || lines.some((line) => lineProblem(line, stock));
 
   const edit = (change: (state: CartState) => CartState): CartState => {
     setProblem(null);
@@ -102,13 +119,18 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
     let by = dec(1);
     if (!allowNegative && left.lessThan(by)) {
       if (!fractional || left.lessThanOrEqualTo(0)) {
-        const text = dec(item.quantity).greaterThan(0) ? `Більше немає: ${itemName(item)}, на складі ${formatQuantity(item.quantity, item.unit)}` : `Немає на складі: ${itemName(item)}`;
+        const text = dec(item.quantity).greaterThan(0)
+          ? `Більше немає: ${itemName(item)}, на складі ${formatQuantity(item.quantity, item.unit)}`
+          : `Немає на складі: ${itemName(item)}`;
         return { kind: "danger", text };
       }
       by = left;
     }
     const next = edit((cart) => ({ ...cart, lines: addToCart(cart.lines, item, by) }));
-    return { kind: "success", text: `${itemName(item)}: ${formatQuantity(quantityInCart(next.lines, item.id), item.unit)} у чеку` };
+    return {
+      kind: "success",
+      text: `${itemName(item)}: ${formatQuantity(quantityInCart(next.lines, item.id), item.unit)} у чеку`,
+    };
   };
   const tap = (item: CatalogItem): void => {
     const result = add(item);
@@ -121,13 +143,21 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
   };
   const remove = (id: string): void => {
     const line = lines.find(({ item }) => item.id === id);
-    if (line) withUndo(`Прибрано: ${itemName(line.item)}`, (cart) => ({ ...cart, lines: cart.lines.filter(({ item }) => item.id !== id) }));
+    if (line)
+      withUndo(`Прибрано: ${itemName(line.item)}`, (cart) => ({
+        ...cart,
+        lines: cart.lines.filter(({ item }) => item.id !== id),
+      }));
   };
   const submit = (): void => {
     if (blocked || locked || !online || !totals.cart) return;
     setProblem(null);
     void sale.run({
-      warehouseId: warehouse?.id, ...cartPayload(lines, state.discount), payments: settled.payments, cashReceived: settled.cashReceived, comment: state.comment,
+      warehouseId: warehouse?.id,
+      ...cartPayload(lines, state.discount),
+      payments: settled.payments,
+      cashReceived: settled.cashReceived,
+      comment: state.comment,
       expectedTotal: totals.cart.total.toFixed(),
     });
   };
@@ -144,7 +174,12 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
       settled={settled}
       problem={problem}
       action={sale}
-      onLine={(id, patch) => edit((cart) => ({ ...cart, lines: cart.lines.map((line) => (line.item.id === id ? { ...line, ...patch } : line)) }))}
+      onLine={(id, patch) =>
+        edit((cart) => ({
+          ...cart,
+          lines: cart.lines.map((line) => (line.item.id === id ? { ...line, ...patch } : line)),
+        }))
+      }
       onRemove={remove}
       onDiscount={(discount) => edit((cart) => ({ ...cart, discount }))}
       onComment={(comment) => update((cart) => ({ ...cart, comment }))}
@@ -152,7 +187,14 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
     />
   );
   const confirm = (
-    <Button variant="sale" size="lg" className="min-w-0 flex-1" pending={sale.pending} disabled={blocked || sale.unconfirmed || !online} onClick={submit}>
+    <Button
+      variant="sale"
+      size="lg"
+      className="min-w-0 flex-1"
+      pending={sale.pending}
+      disabled={blocked || sale.unconfirmed || !online}
+      onClick={submit}
+    >
       Провести продаж
     </Button>
   );
@@ -200,7 +242,11 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
             warehouseId={warehouse?.id}
             suggest={false}
             placeholder="Назва, артикул, код"
-            scannerContent={(close) => lines.length > 0 && <ScannerTotal count={lines.length} total={total} onCheckout={() => (close(), setCheckout(true))} />}
+            scannerContent={(close) =>
+              lines.length > 0 && (
+                <ScannerTotal count={lines.length} total={total} onCheckout={() => (close(), setCheckout(true))} />
+              )
+            }
           />
         </div>
       </PageHeader>
@@ -209,7 +255,14 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
         <div inert={locked} className="min-w-0">
-          <ProductPicker onSelect={add} warehouseId={warehouse?.id} suggest={false} focusOnDesktop className="mb-5 max-lg:hidden" placeholder="Назва, артикул або штрихкод" />
+          <ProductPicker
+            onSelect={add}
+            warehouseId={warehouse?.id}
+            suggest={false}
+            focusOnDesktop
+            className="mb-5 max-lg:hidden"
+            placeholder="Назва, артикул або штрихкод"
+          />
           {popular.length > 0 ? (
             <section>
               <h2 className="mb-2 px-1 text-base font-semibold">Часто купують</h2>
@@ -224,7 +277,10 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
                         onClick={() => tap(item)}
                         className="flex w-full items-center px-4 py-2.5 text-left transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 active:bg-accent lg:h-full lg:rounded-xl lg:border lg:bg-card lg:px-3"
                       >
-                        <CatalogItemContent item={item} badge={inCart.isZero() ? null : <span aria-label="Уже в чеку">{formatNumber(inCart)}</span>} />
+                        <CatalogItemContent
+                          item={item}
+                          badge={inCart.isZero() ? null : <span aria-label="Уже в чеку">{formatNumber(inCart)}</span>}
+                        />
                       </button>
                     </li>
                   );
@@ -233,7 +289,11 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
             </section>
           ) : (
             <Section>
-              <EmptyState icon={PackagePlus} title="У каталозі ще немає товарів" description="Додайте товар і його залишок, після цього він з'явиться в касі.">
+              <EmptyState
+                icon={PackagePlus}
+                title="У каталозі ще немає товарів"
+                description="Додайте товар і його залишок, після цього він з'явиться в касі."
+              >
                 {can("products.manage") && (
                   <Button asChild>
                     <Link href="/products/new">Додати товар</Link>
@@ -244,11 +304,19 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
           )}
         </div>
 
-        <aside aria-label="Чек" className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col overflow-hidden rounded-2xl border bg-card max-lg:hidden">
+        <aside
+          aria-label="Чек"
+          className="sticky top-5 flex max-h-[calc(100dvh-2.5rem)] flex-col overflow-hidden rounded-2xl border bg-card max-lg:hidden"
+        >
           <div className="flex min-h-14 items-center justify-between gap-3 border-b pr-2 pl-5">
             <h2 className="text-base font-semibold">Чек</h2>
             {lines.length > 0 && !locked && (
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => withUndo("Чек очищено", (cart) => ({ ...cart, lines: [], discount: null, comment: "" }))}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => withUndo("Чек очищено", (cart) => ({ ...cart, lines: [], discount: null, comment: "" }))}
+              >
                 Очистити
               </Button>
             )}
@@ -259,7 +327,11 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
               <div className="flex border-t p-4">{confirm}</div>
             </>
           ) : (
-            <EmptyState icon={ShoppingBasket} title="Чек порожній" description="Знайдіть товар, відскануйте штрихкод або виберіть зі списку." />
+            <EmptyState
+              icon={ShoppingBasket}
+              title="Чек порожній"
+              description="Знайдіть товар, відскануйте штрихкод або виберіть зі списку."
+            />
           )}
         </aside>
       </div>
@@ -270,7 +342,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
           <div className="fixed inset-x-0 bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-30 flex animate-in items-center gap-3 border-t bg-card px-4 py-3 duration-200 slide-in-from-bottom-4 lg:hidden keyboard:hidden">
             <p className="min-w-0 flex-1 tabular-nums">
               <span className="block text-xs text-muted-foreground">{formatCount(lines.length, POSITIONS_FORMS)}</span>
-              <span className="block truncate font-display text-xl leading-tight">{total}</span>
+              <span className="block truncate text-xl leading-tight font-display">{total}</span>
             </p>
             <Button variant="sale" size="lg" onClick={() => setCheckout(true)}>
               До оплати
@@ -287,7 +359,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
           <div className="flex items-center gap-4">
             <p className="shrink-0 tabular-nums">
               <span className="block text-xs text-muted-foreground">До сплати</span>
-              <span className="block font-display text-xl leading-tight">{total}</span>
+              <span className="block text-xl leading-tight font-display">{total}</span>
             </p>
             {confirm}
           </div>
@@ -304,7 +376,7 @@ const ScannerTotal = ({ count, total, onCheckout }: { count: number; total: stri
   <div className="flex items-center justify-between gap-3">
     <p className="min-w-0 tabular-nums">
       <span className="block text-xs text-muted-foreground">{formatCount(count, POSITIONS_FORMS)}</span>
-      <span className="block truncate font-display text-xl leading-tight">{total}</span>
+      <span className="block truncate text-xl leading-tight font-display">{total}</span>
     </p>
     <Button variant="sale" onClick={onCheckout}>
       До оплати

@@ -24,7 +24,11 @@ export default async function RegisterPage() {
     );
   }
   return (
-    <AuthScreen title="Створіть облік" description="Ви станете власником: матимете повний доступ і зможете запросити працівників." footer={footer}>
+    <AuthScreen
+      title="Створіть облік"
+      description="Ви станете власником: матимете повний доступ і зможете запросити працівників."
+      footer={footer}
+    >
       <RegisterForm />
     </AuthScreen>
   );

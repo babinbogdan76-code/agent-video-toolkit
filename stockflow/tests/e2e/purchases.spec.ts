@@ -5,13 +5,36 @@ import { type Product, type Shop, query } from "./support/shop";
 const today = new Date().toISOString().slice(0, 10);
 
 async function supplier(shop: Shop, currency = "UAH"): Promise<string> {
-  return (await shop.call("POST", "/api/suppliers", { name: "Гончарня", contactName: "", phone: "", email: "", address: "", currency, notes: "" })).id;
+  return (
+    await shop.call("POST", "/api/suppliers", {
+      name: "Гончарня",
+      contactName: "",
+      phone: "",
+      email: "",
+      address: "",
+      currency,
+      notes: "",
+    })
+  ).id;
 }
-async function purchase(shop: Shop, product: Product, options: { quantity?: string; unitPrice?: string; shipping?: string; place?: boolean } = {}): Promise<string> {
+async function purchase(
+  shop: Shop,
+  product: Product,
+  options: { quantity?: string; unitPrice?: string; shipping?: string; place?: boolean } = {},
+): Promise<string> {
   const { quantity = "10", unitPrice = "60", shipping, place = true } = options;
   const { id } = await shop.call("POST", "/api/purchases", {
-    supplierId: await supplier(shop), warehouseId: shop.warehouseId, orderDate: today, expectedDate: "", currency: "UAH", exchangeRate: "1", allocationMethod: "BY_VALUE", comment: "",
-    items: [{ variantId: product.variantId, quantity, unitPrice }], costs: shipping ? [{ type: "SHIPPING", amount: shipping, currency: "UAH", exchangeRate: "1", comment: "" }] : [], place,
+    supplierId: await supplier(shop),
+    warehouseId: shop.warehouseId,
+    orderDate: today,
+    expectedDate: "",
+    currency: "UAH",
+    exchangeRate: "1",
+    allocationMethod: "BY_VALUE",
+    comment: "",
+    items: [{ variantId: product.variantId, quantity, unitPrice }],
+    costs: shipping ? [{ type: "SHIPPING", amount: shipping, currency: "UAH", exchangeRate: "1", comment: "" }] : [],
+    place,
   });
   return id;
 }
@@ -22,7 +45,10 @@ const menu = async (page: Page, item: string): Promise<void> => {
 const confirm = (page: Page) => page.getByRole("alertdialog").or(page.getByRole("dialog"));
 
 test("закупівля в юанях: курс, вага доставки й комісія дають собівартість у гривні", async ({ page, shop }) => {
-  const [light, heavy] = [await shop.product({ name: "Чохол", quantity: "0", weightKg: "0,1" }), await shop.product({ name: "Чайник", quantity: "0", weightKg: "0,9" })];
+  const [light, heavy] = [
+    await shop.product({ name: "Чохол", quantity: "0", weightKg: "0,1" }),
+    await shop.product({ name: "Чайник", quantity: "0", weightKg: "0,9" }),
+  ];
   await supplier(shop, "CNY");
   await open(page, "/purchases/new");
   await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
@@ -32,7 +58,10 @@ test("закупівля в юанях: курс, вага доставки й �
     await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill(name);
     await page.getByRole("option", { name: new RegExp(name) }).click();
     await page.getByRole("textbox", { name: "Кількість" }).nth(index).fill("10");
-    await page.getByLabel("Ціна одиниці").nth(index).fill(index === 0 ? "10" : "50");
+    await page
+      .getByLabel("Ціна одиниці")
+      .nth(index)
+      .fill(index === 0 ? "10" : "50");
   }
   await page.getByRole("button", { name: "Додати", exact: true }).click();
   await page.getByLabel("Сума", { exact: true }).fill("2000");
@@ -43,7 +72,14 @@ test("закупівля в юанях: курс, вага доставки й �
   await page.getByRole("link", { name: "Отримати" }).click();
   await page.getByRole("button", { name: "Отримати на склад" }).click();
   await expect(page.getByText("Увесь товар на складі")).toBeVisible();
-  const cost = async (product: Product): Promise<number> => Number((await query<{ total: string }>("SELECT total_cost AS total FROM stock_balances WHERE variant_id = $1", [product.variantId]))[0]!.total);
+  const cost = async (product: Product): Promise<number> =>
+    Number(
+      (
+        await query<{ total: string }>("SELECT total_cost AS total FROM stock_balances WHERE variant_id = $1", [
+          product.variantId,
+        ])
+      )[0]!.total,
+    );
   // Товар: 10 × 10 × 5,8 = 580 і 10 × 50 × 5,8 = 2900. Доставка 2000 ₴ ділиться 1 кг до 9 кг.
   expect(await cost(light)).toBe(780);
   expect(await cost(heavy)).toBe(4700);
@@ -91,9 +127,21 @@ test("скасована закупівля і видалена чернетка
 test("калькулятор імпорту: повна собівартість одиниці, збереження і повторне відкриття", async ({ page, shop }) => {
   await open(page, "/calculator");
   const fill = async (values: Record<string, string>): Promise<void> => {
-    for (const [name, value] of Object.entries(values)) await page.getByRole("textbox", { name, exact: false }).first().fill(value);
+    for (const [name, value] of Object.entries(values))
+      await page.getByRole("textbox", { name, exact: false }).first().fill(value);
   };
-  await fill({ "Ціна одиниці": "35", "Кількість": "100", "Вага одиниці": "0,25", "Доставка за кілограм": "8", "Пакування одиниці": "1", "Комісія посередника": "5", "Фіксована комісія": "0", "Ціна продажу": "550", "1 юань": "5,8", "1 долар": "41,5" });
+  await fill({
+    "Ціна одиниці": "35",
+    Кількість: "100",
+    "Вага одиниці": "0,25",
+    "Доставка за кілограм": "8",
+    "Пакування одиниці": "1",
+    "Комісія посередника": "5",
+    "Фіксована комісія": "0",
+    "Ціна продажу": "550",
+    "1 юань": "5,8",
+    "1 долар": "41,5",
+  });
   await page.getByLabel("Валюта: пакування одиниці").selectOption("CNY");
   // 35 ¥ × 5,8 = 203; 0,25 кг × 8 $ × 41,5 = 83; пакування 1 ¥ = 5,8; комісія 5% від 203 = 10,15. Разом 301,95.
   await expect(page.getByText("301,95 ₴").first()).toBeVisible();

@@ -4,7 +4,8 @@ import { useEffect } from "react";
 
 const TEXT_INPUTS = new Set(["text", "search", "email", "password", "tel", "url", "number", ""]);
 const opensKeyboard = (element: Element | null): boolean =>
-  element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !element.readOnly && TEXT_INPUTS.has(element.type));
+  element instanceof HTMLTextAreaElement ||
+  (element instanceof HTMLInputElement && !element.readOnly && TEXT_INPUTS.has(element.type));
 
 /**
  * Safari на iPhone не зменшує сторінку, коли відкриває клавіатуру, тому панель дій опинилася б під нею.
@@ -25,7 +26,8 @@ export function KeyboardInset() {
       if (pressed) return;
       frame = requestAnimationFrame(() => {
         const open = touch.matches && opensKeyboard(document.activeElement);
-        const inset = open && viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
+        const inset =
+          open && viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
         if (open) root.dataset.keyboard = "open";
         else delete root.dataset.keyboard;
         root.style.setProperty("--keyboard", `${inset}px`);

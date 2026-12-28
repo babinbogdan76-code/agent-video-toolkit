@@ -39,7 +39,13 @@ export function DiscountEditor({ value, onChange, label, autoFocus, className }:
         maxLength={12}
         onChange={(event) => onChange({ ...value, value: limitScale(event.target.value) })}
       />
-      <Button variant="ghost" size="icon" aria-label="Прибрати знижку" onClick={() => onChange(null)} className="-mr-3 text-muted-foreground lg:-mr-2">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Прибрати знижку"
+        onClick={() => onChange(null)}
+        className="-mr-3 text-muted-foreground lg:-mr-2"
+      >
         <X />
       </Button>
     </div>

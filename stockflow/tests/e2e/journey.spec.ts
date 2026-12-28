@@ -4,7 +4,8 @@ import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale"
 import { query } from "./support/shop";
 
 /** Рядок «назва і значення» на сторінці. */
-const fact = (page: Page, label: string) => page.locator("dl > div, li, tr").filter({ hasText: label }).filter({ visible: true }).first();
+const fact = (page: Page, label: string) =>
+  page.locator("dl > div, li, tr").filter({ hasText: label }).filter({ visible: true }).first();
 
 /**
  * Весь шлях товару: від порожнього обліку до прибутку. Числа пораховано вручну, тому тест ловить
@@ -31,7 +32,9 @@ test("закупівля, отримання частинами, продаж, �
     await dialog.getByRole("button", { name: "Додати", exact: true }).click();
     await expect(page.getByText("Глечик").filter({ visible: true }).first()).toBeVisible();
   });
-  const [variant] = await query<{ id: string }>("SELECT id FROM product_variants WHERE tenant_id = $1", [shop.tenantId]);
+  const [variant] = await query<{ id: string }>("SELECT id FROM product_variants WHERE tenant_id = $1", [
+    shop.tenantId,
+  ]);
   const stock = async (): Promise<number> => shop.stock({ id: "", variantId: variant!.id, name: "", price: "" });
 
   await test.step("закупівля: 10 шт. по 60 ₴ і доставка 100 ₴", async () => {
@@ -63,7 +66,10 @@ test("закупівля, отримання частинами, продаж, �
   });
 
   await test.step("оплата постачальнику частиною: решта лишається боргом", async () => {
-    await page.getByRole("button", { name: /Оплат|Внести/ }).first().click();
+    await page
+      .getByRole("button", { name: /Оплат|Внести/ })
+      .first()
+      .click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Сума").fill("500");
     await dialog.getByRole("button", { name: "Зберегти оплату" }).click();
@@ -95,8 +101,20 @@ test("закупівля, отримання частинами, продаж, �
   });
 
   await test.step("звіт: виручка 270, собівартість 140, прибуток 130, після оренди 80", async () => {
-    const [rent] = await query<{ id: string }>("SELECT id FROM expense_categories WHERE tenant_id = $1 AND key = 'RENT'", [shop.tenantId]);
-    await shop.call("POST", "/api/expenses", { categoryId: rent!.id, supplierId: "", description: "Оренда", amount: "50", currency: "UAH", exchangeRate: "1", expenseDate: new Date().toISOString().slice(0, 10), payment: { method: "CASH", paidAt: new Date().toISOString().slice(0, 10) } });
+    const [rent] = await query<{ id: string }>(
+      "SELECT id FROM expense_categories WHERE tenant_id = $1 AND key = 'RENT'",
+      [shop.tenantId],
+    );
+    await shop.call("POST", "/api/expenses", {
+      categoryId: rent!.id,
+      supplierId: "",
+      description: "Оренда",
+      amount: "50",
+      currency: "UAH",
+      exchangeRate: "1",
+      expenseDate: new Date().toISOString().slice(0, 10),
+      payment: { method: "CASH", paidAt: new Date().toISOString().slice(0, 10) },
+    });
     await open(page, "/");
     await expect(fact(page, "Виручка")).toContainText("270 ₴");
     await expect(fact(page, "Валовий прибуток")).toContainText("130 ₴");
@@ -115,8 +133,10 @@ test("закупівля, отримання частинами, продаж, �
     await page.getByRole("button", { name: "Перевірити облік" }).click();
     await expect(page.getByText("Розбіжностей немає")).toBeVisible();
     await open(page, "/settings/audit");
-    for (const text of [/Проведено чек/, /Повернення/, /закупівл/i]) await expect(page.locator("main").getByText(text).filter({ visible: true }).first()).toBeVisible();
+    for (const text of [/Проведено чек/, /Повернення/, /закупівл/i])
+      await expect(page.locator("main").getByText(text).filter({ visible: true }).first()).toBeVisible();
     await open(page, "/stock/movements");
-    for (const text of ["Надходження", "Продаж", "Повернення"]) await expect(page.locator("main").getByText(text).filter({ visible: true }).first()).toBeVisible();
+    for (const text of ["Надходження", "Продаж", "Повернення"])
+      await expect(page.locator("main").getByText(text).filter({ visible: true }).first()).toBeVisible();
   });
 });

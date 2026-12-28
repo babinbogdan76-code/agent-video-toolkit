@@ -16,7 +16,8 @@ export function ApplyInventory({ countId, canApply, empty }: { countId: string; 
     persist: `${DEVICE_PREFIX}inventory:${countId}`,
     refresh: false,
     timeoutMs: 120_000,
-    success: ({ different }) => (different > 0 ? "Інвентаризацію завершено, залишки оновлено" : "Інвентаризацію завершено, розбіжностей немає"),
+    success: ({ different }) =>
+      different > 0 ? "Інвентаризацію завершено, залишки оновлено" : "Інвентаризацію завершено, розбіжностей немає",
     onSuccess: () => {
       router.replace(`/inventory/${countId}`);
       router.refresh();

@@ -8,7 +8,11 @@ const HEADER = "Назва;Артикул;Штрихкод;Категорія;К
 
 async function upload(page: Page, rows: string[], header = HEADER): Promise<void> {
   await open(page, "/data/import");
-  await page.getByLabel("Файл із товарами").setInputFiles({ name: "товари.csv", mimeType: "text/csv", buffer: Buffer.from(`\ufeff${[header, ...rows].join("\r\n")}\r\n`) });
+  await page.getByLabel("Файл із товарами").setInputFiles({
+    name: "товари.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`\ufeff${[header, ...rows].join("\r\n")}\r\n`),
+  });
   await expect(page.getByText("Поля з файлу")).toBeVisible();
 }
 const check = async (page: Page): Promise<void> => {
@@ -29,9 +33,15 @@ test("імпорт: попередній перегляд, помилки й д�
   const counts = page.locator("section").filter({ hasText: "Що зміниться" });
   await expect(counts.getByText("буде додано")).toBeVisible();
   await expect(counts.getByText(/з помилками/)).toBeVisible();
-  expect(await query("SELECT 1 FROM products WHERE tenant_id = $1", [shop.tenantId]), "перегляд нічого не записує").toHaveLength(1);
+  expect(
+    await query("SELECT 1 FROM products WHERE tenant_id = $1", [shop.tenantId]),
+    "перегляд нічого не записує",
+  ).toHaveLength(1);
 
-  await page.getByRole("button", { name: /^Завантажити/ }).last().dblclick();
+  await page
+    .getByRole("button", { name: /^Завантажити/ })
+    .last()
+    .dblclick();
   await expect(page.getByText("Товари завантажено")).toBeVisible();
   const variants = await query<{ name: string; sku: string; sale_price: string; quantity: string | null }>(
     `SELECT p.name, v.sku, v.sale_price, b.quantity FROM product_variants v JOIN products p ON p.id = v.product_id
@@ -52,16 +62,33 @@ test("імпорт із оновленням змінює ціни лише пі
   await check(page);
   await page.getByRole("radio", { name: /Оновити даними/ }).click();
   await expect(page.getByText("399 ₴").or(page.getByText("399")).filter({ visible: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: /^(Завантажити|Оновити)/ }).last().click();
+  await page
+    .getByRole("button", { name: /^(Завантажити|Оновити)/ })
+    .last()
+    .click();
   await expect(page.getByText("Товари завантажено")).toBeVisible();
-  const [row] = await query<{ sale_price: string }>("SELECT sale_price FROM product_variants WHERE tenant_id = $1", [shop.tenantId]);
+  const [row] = await query<{ sale_price: string }>("SELECT sale_price FROM product_variants WHERE tenant_id = $1", [
+    shop.tenantId,
+  ]);
   expect(Number(row!.sale_price)).toBe(399);
 });
 
 test("не таблиця і таблиця без назв отримують пояснення", async ({ page, shop }) => {
   await open(page, "/data/import");
-  await page.getByLabel("Файл із товарами").setInputFiles({ name: "звіт.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("це не Excel") });
-  await expect(page.locator("main").getByRole("alert").or(page.getByRole("status")).or(page.locator("[data-sonner-toast]")).filter({ hasText: /файл/i }).first()).toBeVisible();
+  await page.getByLabel("Файл із товарами").setInputFiles({
+    name: "звіт.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: Buffer.from("це не Excel"),
+  });
+  await expect(
+    page
+      .locator("main")
+      .getByRole("alert")
+      .or(page.getByRole("status"))
+      .or(page.locator("[data-sonner-toast]"))
+      .filter({ hasText: /файл/i })
+      .first(),
+  ).toBeVisible();
   await upload(page, ["5;10"], "Щось;Інше");
   await expect(page.getByText(/Вкажіть, у якому стовпці назва товару/)).toBeVisible();
   expect(await query("SELECT 1 FROM products WHERE tenant_id = $1", [shop.tenantId])).toHaveLength(0);
@@ -72,7 +99,10 @@ test("експорт відкривається в Excel, числа лишаю�
   await shop.sell(product, "2", "2501");
   await open(page, "/data");
   const download = async (name: string): Promise<{ file: string; data: Buffer }> => {
-    const [event] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Завантажити: ${name}` }).click()]);
+    const [event] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: `Завантажити: ${name}` }).click(),
+    ]);
     return { file: event.suggestedFilename(), data: readFileSync(await event.path()) };
   };
   await page.getByRole("radio", { name: /CSV/ }).click();
@@ -89,7 +119,15 @@ test("експорт відкривається в Excel, числа лишаю�
     expect(file, name).toMatch(/\.xlsx$/);
     const rows = await readSheet(data);
     expect(rows[0]!.length, name).toBeGreaterThan(3);
-    if (name === "Залишки") expect(rows[1]!.some((cell) => cell === 1), "залишок 1 числом").toBe(true);
-    if (name === "Продажі") expect(rows[1]!.some((cell) => cell === 2501), "сума числом").toBe(true);
+    if (name === "Залишки")
+      expect(
+        rows[1]!.some((cell) => cell === 1),
+        "залишок 1 числом",
+      ).toBe(true);
+    if (name === "Продажі")
+      expect(
+        rows[1]!.some((cell) => cell === 2501),
+        "сума числом",
+      ).toBe(true);
   }
 });

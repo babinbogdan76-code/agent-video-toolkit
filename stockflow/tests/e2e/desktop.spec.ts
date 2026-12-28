@@ -18,11 +18,19 @@ test("каса з клавіатури та ручного сканера: ко�
 });
 
 test("бічне меню, таблиці з сортуванням і посилання на картку", async ({ page, shop }) => {
-  for (const [name, price] of [["Ваза", "900"], ["Чашка", "150"], ["Миска", "400"]] as const) await shop.product({ name, price });
+  for (const [name, price] of [
+    ["Ваза", "900"],
+    ["Чашка", "150"],
+    ["Миска", "400"],
+  ] as const)
+    await shop.product({ name, price });
   await open(page, "/");
   await page.getByRole("navigation").getByRole("link", { name: "Товари" }).first().click();
   await expect(page).toHaveURL(/\/products/);
-  const names = () => page.locator("tbody tr td:nth-child(2)").evaluateAll((cells) => cells.map((cell) => cell.textContent?.match(/Ваза|Чашка|Миска/)?.[0]));
+  const names = () =>
+    page
+      .locator("tbody tr td:nth-child(2)")
+      .evaluateAll((cells) => cells.map((cell) => cell.textContent?.match(/Ваза|Чашка|Миска/)?.[0]));
   await expect.poll(names).toEqual(["Ваза", "Миска", "Чашка"]);
   await open(page, "/products?sort=price");
   await expect.poll(names).toEqual(["Чашка", "Миска", "Ваза"]);

@@ -36,7 +36,12 @@ export const purchaseBalances = (tenantId: string): Prisma.Sql => Prisma.sql`
   ) paid ON true
   WHERE p.tenant_id = ${tenantId}::uuid`;
 
-export async function listPurchases(tx: Tx, ctx: RequestContext, query: PurchaseListQuery, pageSize = PURCHASES_PAGE_SIZE) {
+export async function listPurchases(
+  tx: Tx,
+  ctx: RequestContext,
+  query: PurchaseListQuery,
+  pageSize = PURCHASES_PAGE_SIZE,
+) {
   const status =
     query.status === "ACTIVE"
       ? Prisma.sql`p.status IN ('ORDERED', 'PARTIALLY_RECEIVED')`
@@ -50,8 +55,22 @@ export async function listPurchases(tx: Tx, ctx: RequestContext, query: Purchase
     : Prisma.sql`true`;
   const rows = await tx.$queryRaw<
     {
-      id: string; number: string; status: PurchaseStatus; order_date: Date; expected_date: Date | null; currency: Currency; total: Prisma.Decimal; total_base: Prisma.Decimal;
-      supplier_id: string; supplier_name: string; items: number; ordered: Prisma.Decimal; received: Prisma.Decimal; paid: Prisma.Decimal; outstanding: Prisma.Decimal; total_rows: number;
+      id: string;
+      number: string;
+      status: PurchaseStatus;
+      order_date: Date;
+      expected_date: Date | null;
+      currency: Currency;
+      total: Prisma.Decimal;
+      total_base: Prisma.Decimal;
+      supplier_id: string;
+      supplier_name: string;
+      items: number;
+      ordered: Prisma.Decimal;
+      received: Prisma.Decimal;
+      paid: Prisma.Decimal;
+      outstanding: Prisma.Decimal;
+      total_rows: number;
     }[]
   >`
     WITH b AS (${purchaseBalances(ctx.tenantId)})
@@ -70,7 +89,15 @@ export async function listPurchases(tx: Tx, ctx: RequestContext, query: Purchase
 export type PurchaseListItem = Awaited<ReturnType<typeof listPurchases>>["items"][number];
 
 export async function purchaseBalance(tx: Tx, ctx: RequestContext, purchaseId: string) {
-  const rows = await tx.$queryRaw<{ paid: Prisma.Decimal; received: Prisma.Decimal; debt: Prisma.Decimal; outstanding: Prisma.Decimal; overpaid: Prisma.Decimal }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      paid: Prisma.Decimal;
+      received: Prisma.Decimal;
+      debt: Prisma.Decimal;
+      outstanding: Prisma.Decimal;
+      overpaid: Prisma.Decimal;
+    }[]
+  >`
     SELECT b.paid, b.received, b.debt, b.outstanding, b.overpaid FROM (${purchaseBalances(ctx.tenantId)}) b WHERE b.id = ${purchaseId}::uuid`;
   return json(rows[0]!);
 }

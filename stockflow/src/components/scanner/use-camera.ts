@@ -79,7 +79,10 @@ export function useCamera(onCode: (code: string) => void): Camera {
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        });
         if (stopped) {
           for (const item of stream.getTracks()) item.stop();
           return;
@@ -91,7 +94,8 @@ export function useCamera(onCode: (code: string) => void): Camera {
         await element.play();
         await loadDecoder();
         if (stopped) return;
-        const capabilities = track.current?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+        const capabilities = track.current?.getCapabilities?.() as
+          (MediaTrackCapabilities & { torch?: boolean }) | undefined;
         if (capabilities?.torch) setTorch(false);
         setState("ready");
         void scan();

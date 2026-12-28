@@ -27,7 +27,9 @@ export function lineProblem(line: CartLine, stock: StockCheck): string | null {
   const fresh = stock.items.get(line.item.id);
   if (!fresh) return stock.loading || stock.items.size === 0 ? null : "Цього товару вже немає в каталозі";
   if (stock.allowNegative || quantity.lessThanOrEqualTo(fresh.quantity)) return null;
-  return dec(fresh.quantity).greaterThan(0) ? `На складі лише ${formatQuantity(fresh.quantity, line.item.unit)}` : "Немає на цьому складі";
+  return dec(fresh.quantity).greaterThan(0)
+    ? `На складі лише ${formatQuantity(fresh.quantity, line.item.unit)}`
+    : "Немає на цьому складі";
 }
 
 interface CartLinesProps {
@@ -55,11 +57,15 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium break-words">{item.product_name}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                  {[variantLabel(item), price && `${formatMoney(price)} за ${UNIT_INFO[item.unit].short}`].filter(Boolean).join(", ")}
+                  {[variantLabel(item), price && `${formatMoney(price)} за ${UNIT_INFO[item.unit].short}`]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
               </div>
               <p className="shrink-0 text-right tabular-nums">
-                <span className="block font-semibold">{priced ? formatMoney(priced.gross.minus(priced.itemDiscount)) : "–"}</span>
+                <span className="block font-semibold">
+                  {priced ? formatMoney(priced.gross.minus(priced.itemDiscount)) : "–"}
+                </span>
                 {priced?.itemDiscount.greaterThan(0) && (
                   <s className="block text-xs text-muted-foreground">
                     <span className="sr-only">Без знижки </span>
@@ -90,12 +96,24 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
                   <Percent /> Знижка
                 </Button>
               )}
-              <Button variant="ghost" size="icon" aria-label={`Прибрати ${name}`} onClick={() => onRemove(item.id)} className="-mr-3 ml-auto text-muted-foreground lg:-mr-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Прибрати ${name}`}
+                onClick={() => onRemove(item.id)}
+                className="-mr-3 ml-auto text-muted-foreground lg:-mr-2"
+              >
                 <X />
               </Button>
             </div>
             {line.discount && canDiscount && (
-              <DiscountEditor value={line.discount} onChange={(discount) => onChange(item.id, { discount })} label={`Знижка на ${name}`} autoFocus={editing === item.id} className="mt-2" />
+              <DiscountEditor
+                value={line.discount}
+                onChange={(discount) => onChange(item.id, { discount })}
+                label={`Знижка на ${name}`}
+                autoFocus={editing === item.id}
+                className="mt-2"
+              />
             )}
             {problem && (
               <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">

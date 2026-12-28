@@ -23,24 +23,41 @@ export const INVENTORY_PAGE_SIZE = 50;
  * (виняткове блокування).
  */
 async function lockCount(tx: Tx, id: string, forUpdate = true) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM inventory_counts WHERE id = ${id}::uuid ${forUpdate ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`;
+  const rows = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM inventory_counts WHERE id = ${id}::uuid ${forUpdate ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`;
   if (rows.length === 0) throw notFound("Інвентаризацію");
   const count = await tx.inventoryCount.findUniqueOrThrow({ where: { id } });
   if (count.status !== "IN_PROGRESS") throw conflict("Цю інвентаризацію вже завершено, змінити її не можна.");
   return count;
 }
 
-export async function startInventory(ctx: RequestContext, input: z.output<typeof inventoryStartSchema>, operationKey: string) {
+export async function startInventory(
+  ctx: RequestContext,
+  input: z.output<typeof inventoryStartSchema>,
+  operationKey: string,
+) {
   assertCan(ctx, "inventory.count");
   return withTenant(
     ctx.tenantId,
     (tx) =>
       once(tx, ctx, { key: operationKey, operation: "inventory.start", request: input }, async () => {
         const warehouse = await assertWarehouse(tx, input.warehouseId);
-        if (input.categoryId && !(await tx.category.findFirst({ where: { id: input.categoryId }, select: { id: true } }))) throw notFound("Категорію");
+        if (
+          input.categoryId &&
+          !(await tx.category.findFirst({ where: { id: input.categoryId }, select: { id: true } }))
+        )
+          throw notFound("Категорію");
         const number = await nextNumber(tx, ctx.tenantId, "INVENTORY");
         const count = await tx.inventoryCount.create({
-          data: { tenantId: ctx.tenantId, number, warehouseId: warehouse.id, categoryId: input.categoryId, comment: input.comment, startedById: ctx.userId },
+          data: {
+            tenantId: ctx.tenantId,
+            number,
+            warehouseId: warehouse.id,
+            categoryId: input.categoryId,
+            comment: input.comment,
+            startedById: ctx.userId,
+          },
           select: { id: true },
         });
         const added = await tx.$executeRaw`
@@ -51,7 +68,12 @@ export async function startInventory(ctx: RequestContext, input: z.output<typeof
           WHERE v.tenant_id = ${ctx.tenantId}::uuid AND v.archived_at IS NULL AND p.archived_at IS NULL
             AND ${input.categoryId ? Prisma.sql`p.category_id IN (SELECT id FROM categories WHERE id = ${input.categoryId}::uuid OR parent_id = ${input.categoryId}::uuid)` : Prisma.sql`true`}`;
         if (added === 0) throw invalid("Немає товарів для підрахунку. Додайте товари або оберіть іншу категорію.");
-        await audit(tx, ctx, { action: "inventory.start", entityType: "inventory", entityId: count.id, summary: `Розпочато інвентаризацію ${number}, склад «${warehouse.name}»: ${formatCount(added, POSITIONS_FORMS)}` });
+        await audit(tx, ctx, {
+          action: "inventory.start",
+          entityType: "inventory",
+          entityId: count.id,
+          summary: `Розпочато інвентаризацію ${number}, склад «${warehouse.name}»: ${formatCount(added, POSITIONS_FORMS)}`,
+        });
         return { id: count.id, number };
       }),
     { timeout: 60_000 },
@@ -67,14 +89,20 @@ export async function countItem(ctx: RequestContext, id: string, input: z.output
   return withTenant(ctx.tenantId, async (tx) => {
     const count = await lockCount(tx, id, false);
     const variant = await tx.productVariant.findFirst({
-      where: { id: input.variantId, archivedAt: null }, select: { product: { select: { name: true, unit: true } } },
+      where: { id: input.variantId, archivedAt: null },
+      select: { product: { select: { name: true, unit: true } } },
     });
     if (!variant) throw notFound("Товар");
     if (input.quantity !== null) assertQuantityFitsUnit(input.quantity, variant.product.unit, variant.product.name);
 
-    const balance = await tx.stockBalance.findUnique({ where: { warehouseId_variantId: { warehouseId: count.warehouseId, variantId: input.variantId } } });
+    const balance = await tx.stockBalance.findUnique({
+      where: { warehouseId_variantId: { warehouseId: count.warehouseId, variantId: input.variantId } },
+    });
     const expected = dec(balance?.quantity).toFixed();
-    const unitCost = balance && !dec(balance.quantity).isZero() ? dec(balance.totalCost).div(dec(balance.quantity)).toDecimalPlaces(6).toFixed() : "0";
+    const unitCost =
+      balance && !dec(balance.quantity).isZero()
+        ? dec(balance.totalCost).div(dec(balance.quantity)).toDecimalPlaces(6).toFixed()
+        : "0";
     const rows = await tx.$queryRaw<{ expected_quantity: Prisma.Decimal; counted_quantity: Prisma.Decimal | null }[]>`
       INSERT INTO inventory_items AS i (id, tenant_id, count_id, variant_id, expected_quantity, counted_quantity, unit_cost, counted_by, counted_at)
       VALUES (gen_random_uuid(), ${ctx.tenantId}::uuid, ${id}::uuid, ${input.variantId}::uuid, ${expected}::numeric, ${input.quantity}::numeric, ${unitCost}::numeric,
@@ -104,34 +132,61 @@ export async function applyInventory(ctx: RequestContext, id: string, operationK
     (tx) =>
       once(tx, ctx, { key: operationKey, operation: "inventory.apply", request: { id } }, async () => {
         const count = await lockCount(tx, id);
-        const items = await tx.inventoryItem.findMany({ where: { countId: id, countedQuantity: { not: null } }, orderBy: { variantId: "asc" } });
+        const items = await tx.inventoryItem.findMany({
+          where: { countId: id, countedQuantity: { not: null } },
+          orderBy: { variantId: "asc" },
+        });
         if (items.length === 0) throw invalid("Ще не пораховано жодного товару.");
         const different = items.filter((item) => !dec(item.countedQuantity).equals(dec(item.expectedQuantity)));
         const applied = await applyStock(
-          tx, ctx, { referenceType: "INVENTORY_COUNT", referenceId: id, operationId: operationKey },
+          tx,
+          ctx,
+          { referenceType: "INVENTORY_COUNT", referenceId: id, operationId: operationKey },
           different.map((item) => ({
-            warehouseId: count.warehouseId, variantId: item.variantId, type: "INVENTORY", quantity: dec(item.countedQuantity).minus(dec(item.expectedQuantity)), reason: `Інвентаризація ${count.number}`,
+            warehouseId: count.warehouseId,
+            variantId: item.variantId,
+            type: "INVENTORY",
+            quantity: dec(item.countedQuantity).minus(dec(item.expectedQuantity)),
+            reason: `Інвентаризація ${count.number}`,
           })),
         );
         for (const [index, line] of applied.entries()) {
           const value = line.quantity.isNegative() ? line.cost.negated() : line.cost;
-          await tx.inventoryItem.update({ where: { id: different[index]!.id }, data: { differenceCost: value.toFixed() }, select: { id: true } });
+          await tx.inventoryItem.update({
+            where: { id: different[index]!.id },
+            data: { differenceCost: value.toFixed() },
+            select: { id: true },
+          });
         }
         const surplus = roundCost(sum(applied.filter((line) => line.quantity.greaterThan(0)).map((line) => line.cost)));
         const shortage = roundCost(sum(applied.filter((line) => line.quantity.lessThan(0)).map((line) => line.cost)));
         await tx.inventoryCount.update({
           where: { id },
-          data: { status: "COMPLETED", completedAt: new Date(), completedById: ctx.userId, itemsCounted: items.length, surplusValue: surplus.toFixed(), shortageValue: shortage.toFixed() },
+          data: {
+            status: "COMPLETED",
+            completedAt: new Date(),
+            completedById: ctx.userId,
+            itemsCounted: items.length,
+            surplusValue: surplus.toFixed(),
+            shortageValue: shortage.toFixed(),
+          },
           select: { id: true },
         });
         await audit(tx, ctx, {
-          action: "inventory.apply", entityType: "inventory", entityId: id,
+          action: "inventory.apply",
+          entityType: "inventory",
+          entityId: id,
           summary: `Завершено інвентаризацію ${count.number}: пораховано ${formatCount(items.length, POSITIONS_FORMS)}, розбіжностей ${different.length}, нестача ${formatMoney(shortage)}, надлишок ${formatMoney(surplus)}`,
         });
         await notify(tx, ctx, [
           {
-            type: "INVENTORY_COMPLETED", severity: shortage.greaterThan(0) ? "WARNING" : "INFO", title: "Інвентаризацію завершено",
-            body: `${count.number}: пораховано ${formatCount(items.length, POSITIONS_FORMS)}, розбіжностей ${different.length}.`, link: `/inventory/${id}`, permission: "stock.view", key: `inventory:${id}`,
+            type: "INVENTORY_COMPLETED",
+            severity: shortage.greaterThan(0) ? "WARNING" : "INFO",
+            title: "Інвентаризацію завершено",
+            body: `${count.number}: пораховано ${formatCount(items.length, POSITIONS_FORMS)}, розбіжностей ${different.length}.`,
+            link: `/inventory/${id}`,
+            permission: "stock.view",
+            key: `inventory:${id}`,
           },
         ]);
         return { id, counted: items.length, different: different.length };
@@ -144,9 +199,19 @@ export async function cancelInventory(ctx: RequestContext, id: string) {
   assertCan(ctx, "inventory.count");
   return withTenant(ctx.tenantId, async (tx) => {
     const count = await lockCount(tx, id);
-    if (count.startedById !== ctx.userId && !can(ctx, "inventory.approve")) throw conflict("Скасувати інвентаризацію може той, хто її розпочав, або керівник.");
-    await tx.inventoryCount.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date() }, select: { id: true } });
-    await audit(tx, ctx, { action: "inventory.cancel", entityType: "inventory", entityId: id, summary: `Скасовано інвентаризацію ${count.number}` });
+    if (count.startedById !== ctx.userId && !can(ctx, "inventory.approve"))
+      throw conflict("Скасувати інвентаризацію може той, хто її розпочав, або керівник.");
+    await tx.inventoryCount.update({
+      where: { id },
+      data: { status: "CANCELLED", cancelledAt: new Date() },
+      select: { id: true },
+    });
+    await audit(tx, ctx, {
+      action: "inventory.cancel",
+      entityType: "inventory",
+      entityId: id,
+      summary: `Скасовано інвентаризацію ${count.number}`,
+    });
     return { ok: true };
   });
 }
@@ -154,7 +219,21 @@ export async function cancelInventory(ctx: RequestContext, id: string) {
 export async function listInventories(tx: Tx, ctx: RequestContext, page: number) {
   const size = 30;
   const rows = await tx.$queryRaw<
-    { id: string; number: string; status: InventoryStatus; warehouse_name: string; category_name: string | null; started_at: Date; completed_at: Date | null; user_name: string | null; items: number; counted: number; surplus_value: Prisma.Decimal; shortage_value: Prisma.Decimal; total_rows: number }[]
+    {
+      id: string;
+      number: string;
+      status: InventoryStatus;
+      warehouse_name: string;
+      category_name: string | null;
+      started_at: Date;
+      completed_at: Date | null;
+      user_name: string | null;
+      items: number;
+      counted: number;
+      surplus_value: Prisma.Decimal;
+      shortage_value: Prisma.Decimal;
+      total_rows: number;
+    }[]
   >`
     SELECT c.id, c.number, c.status::text AS status, w.name AS warehouse_name, cat.name AS category_name, c.started_at, c.completed_at, u.name AS user_name,
       i.items, i.counted, c.surplus_value, c.shortage_value, c.total_rows
@@ -163,19 +242,37 @@ export async function listInventories(tx: Tx, ctx: RequestContext, page: number)
     LEFT JOIN LATERAL (SELECT COUNT(*)::int AS items, COUNT(x.counted_quantity)::int AS counted FROM inventory_items x WHERE x.tenant_id = c.tenant_id AND x.count_id = c.id) i ON true
     ORDER BY c.started_at DESC`;
   const showCosts = can(ctx, "costs.view");
-  return { total: rows[0]?.total_rows ?? 0, pageSize: size, items: json(rows).map((row) => ({ ...row, surplus_value: showCosts ? row.surplus_value : null, shortage_value: showCosts ? row.shortage_value : null })) };
+  return {
+    total: rows[0]?.total_rows ?? 0,
+    pageSize: size,
+    items: json(rows).map((row) => ({
+      ...row,
+      surplus_value: showCosts ? row.surplus_value : null,
+      shortage_value: showCosts ? row.shortage_value : null,
+    })),
+  };
 }
 export type InventoryListItem = Awaited<ReturnType<typeof listInventories>>["items"][number];
 
 export async function getInventory(tx: Tx, ctx: RequestContext, id: string) {
   const count = await tx.inventoryCount.findFirst({
     where: { id },
-    include: { warehouse: { select: { id: true, name: true } }, category: { select: { name: true } }, startedBy: { select: { name: true } }, completedBy: { select: { name: true } } },
+    include: {
+      warehouse: { select: { id: true, name: true } },
+      category: { select: { name: true } },
+      startedBy: { select: { name: true } },
+      completedBy: { select: { name: true } },
+    },
   });
   if (!count) throw notFound("Інвентаризацію");
   const summary = await inventorySummary(tx, ctx, id);
   const showCosts = can(ctx, "costs.view");
-  return json({ ...count, surplusValue: showCosts ? count.surplusValue : null, shortageValue: showCosts ? count.shortageValue : null, summary });
+  return json({
+    ...count,
+    surplusValue: showCosts ? count.surplusValue : null,
+    shortageValue: showCosts ? count.shortageValue : null,
+    summary,
+  });
 }
 export type InventoryDetails = Awaited<ReturnType<typeof getInventory>>;
 
@@ -186,13 +283,26 @@ export async function assertInventory(tx: Tx, id: string): Promise<void> {
 
 export async function inventorySummary(tx: Tx, ctx: RequestContext, id: string) {
   const rows = await tx.$queryRaw<
-    { items: number; counted: number; different: number; surplus_quantity: Prisma.Decimal; shortage_quantity: Prisma.Decimal; surplus_value: Prisma.Decimal; shortage_value: Prisma.Decimal }[]
+    {
+      items: number;
+      counted: number;
+      different: number;
+      surplus_quantity: Prisma.Decimal;
+      shortage_quantity: Prisma.Decimal;
+      surplus_value: Prisma.Decimal;
+      shortage_value: Prisma.Decimal;
+    }[]
   >(summarySql(ctx.tenantId, id));
   const summary = json(rows[0]!);
   return can(ctx, "costs.view") ? summary : { ...summary, surplus_value: null, shortage_value: null };
 }
 
-export async function listInventoryItems(tx: Tx, ctx: RequestContext, id: string, query: z.output<typeof inventoryItemsSchema>) {
+export async function listInventoryItems(
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  query: z.output<typeof inventoryItemsSchema>,
+) {
   const filter = {
     all: Prisma.sql`true`,
     pending: Prisma.sql`i.counted_quantity IS NULL`,
@@ -200,7 +310,23 @@ export async function listInventoryItems(tx: Tx, ctx: RequestContext, id: string
     different: Prisma.sql`i.counted_quantity <> i.expected_quantity`,
   }[query.filter];
   const rows = await tx.$queryRaw<
-    { variant_id: string; product_name: string; unit: Unit; sku: string; barcode: string | null; color: string | null; size: string | null; model: string | null; configuration: string | null; storage_location: string | null; expected_quantity: Prisma.Decimal; counted_quantity: Prisma.Decimal | null; difference_cost: Prisma.Decimal | null; thumb_id: string | null; total_rows: number }[]
+    {
+      variant_id: string;
+      product_name: string;
+      unit: Unit;
+      sku: string;
+      barcode: string | null;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
+      storage_location: string | null;
+      expected_quantity: Prisma.Decimal;
+      counted_quantity: Prisma.Decimal | null;
+      difference_cost: Prisma.Decimal | null;
+      thumb_id: string | null;
+      total_rows: number;
+    }[]
   >`
     SELECT i.variant_id, p.name AS product_name, p.unit::text AS unit, v.sku, v.barcode, v.color, v.size, v.model, v.configuration, v.storage_location,
       i.expected_quantity, i.counted_quantity, COALESCE(i.difference_cost, ROUND((i.counted_quantity - i.expected_quantity) * i.unit_cost, 4)) AS difference_cost,
@@ -210,6 +336,9 @@ export async function listInventoryItems(tx: Tx, ctx: RequestContext, id: string
     ORDER BY v.storage_location COLLATE "uk-x-icu" NULLS LAST, p.name COLLATE "uk-x-icu", v.sort_order, v.id
     LIMIT ${INVENTORY_PAGE_SIZE} OFFSET ${(query.page - 1) * INVENTORY_PAGE_SIZE}`;
   const showCosts = can(ctx, "costs.view");
-  return { total: rows[0]?.total_rows ?? 0, items: json(rows).map((row) => ({ ...row, difference_cost: showCosts ? row.difference_cost : null })) };
+  return {
+    total: rows[0]?.total_rows ?? 0,
+    items: json(rows).map((row) => ({ ...row, difference_cost: showCosts ? row.difference_cost : null })),
+  };
 }
 export type InventoryItemRow = Awaited<ReturnType<typeof listInventoryItems>>["items"][number];

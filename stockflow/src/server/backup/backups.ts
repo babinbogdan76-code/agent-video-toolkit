@@ -23,7 +23,8 @@ const RETRY_AFTER_MS = 60 * 60_000;
 const MANUAL_SLOTS = 10;
 const HISTORY = 20;
 
-const firstTenant = () => db().organization.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
+const firstTenant = () =>
+  db().organization.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
 
 /** Копія містить дані всіх організацій установки, тому нею керує лише власник найпершої з них. */
 export async function canManageBackups(ctx: RequestContext): Promise<boolean> {
@@ -37,7 +38,11 @@ async function assertCanManage(ctx: RequestContext): Promise<void> {
 export async function listBackups(ctx: RequestContext) {
   await assertCanManage(ctx);
   const [rows, last] = await Promise.all([
-    db().backup.findMany({ orderBy: { startedAt: "desc" }, take: HISTORY, include: { requester: { select: { name: true } } } }),
+    db().backup.findMany({
+      orderBy: { startedAt: "desc" },
+      take: HISTORY,
+      include: { requester: { select: { name: true } } },
+    }),
     db().backup.findFirst({ where: { status: "READY" }, orderBy: { startedAt: "desc" }, select: { startedAt: true } }),
   ]);
   const items = rows.map((row) => ({
@@ -75,11 +80,19 @@ export async function requestBackup(ctx: RequestContext): Promise<string> {
   const made = await db().backup.count({ where: { requestedBy: { not: null } } });
   const id = await claim(`backups/manual/${slot((made % MANUAL_SLOTS) + 1)}`, ctx.userId);
   if (!id) throw conflict("Копія вже створюється. Зачекайте, доки вона завершиться.");
-  await withTenant(ctx.tenantId, (tx) => audit(tx, ctx, { action: "backup.create", entityType: "backup", entityId: id, summary: "Запущено створення резервної копії" }));
+  await withTenant(ctx.tenantId, (tx) =>
+    audit(tx, ctx, {
+      action: "backup.create",
+      entityType: "backup",
+      entityId: id,
+      summary: "Запущено створення резервної копії",
+    }),
+  );
   return id;
 }
 
-const putJson = (key: string, value: object): Promise<void> => putObject(`${key}.json`, Buffer.from(JSON.stringify(value)), "application/json", "no-store");
+const putJson = (key: string, value: object): Promise<void> =>
+  putObject(`${key}.json`, Buffer.from(JSON.stringify(value)), "application/json", "no-store");
 const slot = (value: number): string => String(value).padStart(2, "0");
 const monthStart = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
@@ -90,7 +103,10 @@ const monthStart = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), 
 export async function dailyBackup(now: Date = new Date()): Promise<void> {
   if (!isStorageConfigured()) return;
   const day = now.toISOString().slice(0, 10);
-  const last = await db().backup.findFirst({ where: { requestedBy: null, startedAt: { gte: new Date(day) } }, orderBy: { startedAt: "desc" } });
+  const last = await db().backup.findFirst({
+    where: { requestedBy: null, startedAt: { gte: new Date(day) } },
+    orderBy: { startedAt: "desc" },
+  });
   if (last && (last.status !== "FAILED" || last.startedAt.getTime() > now.getTime() - RETRY_AFTER_MS)) return;
   const id = await claim(`backups/daily/${day.slice(8)}`, null);
   if (id) await createBackup(id);
@@ -105,7 +121,13 @@ export async function createBackup(id: string): Promise<void> {
     const manifest = await createDump(env().MIGRATION_DATABASE_URL ?? env().DATABASE_URL, file);
     const keys = [storageKey];
     // Перша вдала щоденна копія місяця зберігається ще й на рік.
-    if (!requestedBy && !(await db().backup.findFirst({ where: { requestedBy: null, status: "READY", startedAt: { gte: monthStart(startedAt) } }, select: { id: true } }))) {
+    if (
+      !requestedBy &&
+      !(await db().backup.findFirst({
+        where: { requestedBy: null, status: "READY", startedAt: { gte: monthStart(startedAt) } },
+        select: { id: true },
+      }))
+    ) {
       keys.push(`backups/monthly/${slot(startedAt.getUTCMonth() + 1)}`);
     }
     for (const key of keys) {
@@ -113,11 +135,17 @@ export async function createBackup(id: string): Promise<void> {
       await putJson(key, manifest);
     }
     await putJson("backups/latest", { key: storageKey, createdAt: manifest.createdAt });
-    await db().backup.update({ where: { id }, data: { status: "READY", sizeBytes: manifest.size, finishedAt: new Date() } });
+    await db().backup.update({
+      where: { id },
+      data: { status: "READY", sizeBytes: manifest.size, finishedAt: new Date() },
+    });
     logger.info("Резервну копію створено", { bytes: manifest.size, postgres: manifest.postgres });
   } catch (error) {
     logger.error("Резервну копію не створено", error);
-    const reason = error instanceof BackupError || error instanceof AppError ? error.message : "Технічні подробиці записано в журнал сервера.";
+    const reason =
+      error instanceof BackupError || error instanceof AppError
+        ? error.message
+        : "Технічні подробиці записано в журнал сервера.";
     await db().backup.update({ where: { id }, data: { status: "FAILED", error: reason, finishedAt: new Date() } });
     await reportFailure(reason, startedAt);
   } finally {
@@ -131,8 +159,13 @@ async function reportFailure(reason: string, startedAt: Date): Promise<void> {
   await withTenant(tenant.id, (tx) =>
     notify(tx, { tenantId: tenant.id }, [
       {
-        type: "SYSTEM", severity: "CRITICAL", title: "Резервну копію не створено", body: `${formatDate(startedAt)}. ${reason}`,
-        link: "/settings/backups", permission: "settings.manage", key: `backup:${startedAt.toISOString().slice(0, 10)}`,
+        type: "SYSTEM",
+        severity: "CRITICAL",
+        title: "Резервну копію не створено",
+        body: `${formatDate(startedAt)}. ${reason}`,
+        link: "/settings/backups",
+        permission: "settings.manage",
+        key: `backup:${startedAt.toISOString().slice(0, 10)}`,
       },
     ]),
   );

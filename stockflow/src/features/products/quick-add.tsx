@@ -45,7 +45,9 @@ export function QuickAddDialog({ onClose, photosEnabled, barcode = "", name = ""
     onProblem: (error) => applyFieldErrors(form, error),
     onSuccess: (created) => {
       const title = form.getValues("name").trim();
-      toast.success(`Додано: ${title}`, { action: { label: "Відкрити", onClick: () => router.push(`/products/${created.id}`) } });
+      toast.success(`Додано: ${title}`, {
+        action: { label: "Відкрити", onClick: () => router.push(`/products/${created.id}`) },
+      });
       if (photos.length > 0) {
         void uploadPhotos(created.id, photos).then(({ failed }) => {
           if (failed.length > 0) toast.error("Фото не завантажено", { description: failed.join("\n") });
@@ -90,9 +92,26 @@ export function QuickAddDialog({ onClose, photosEnabled, barcode = "", name = ""
     >
       <TextField form={form} name="name" label="Назва" autoFocus autoComplete="off" />
       <PriceField form={form} name="variants.0.salePrice" currencyName="variants.0.saleCurrency" label="Ціна продажу" />
-      {can("costs.view") && <PriceField form={form} name="variants.0.purchasePrice" currencyName="variants.0.purchaseCurrency" label="Закупівельна ціна" optional />}
+      {can("costs.view") && (
+        <PriceField
+          form={form}
+          name="variants.0.purchasePrice"
+          currencyName="variants.0.purchaseCurrency"
+          label="Закупівельна ціна"
+          optional
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {can("stock.adjust") && <NumberField form={form} name="variants.0.openingQuantity" label="Зараз у наявності" optional suffix="шт." placeholder="0" />}
+        {can("stock.adjust") && (
+          <NumberField
+            form={form}
+            name="variants.0.openingQuantity"
+            label="Зараз у наявності"
+            optional
+            suffix="шт."
+            placeholder="0"
+          />
+        )}
         <BarcodeField form={form} name="variants.0.barcode" />
       </div>
       {photosEnabled && (

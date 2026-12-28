@@ -20,9 +20,15 @@ const FILTERS = [
   { key: "active", label: "Проблеми з товаром" },
 ] as const;
 const EMPTY = {
-  all: { title: "Сповіщень ще не було", description: "Тут з'являться товари, що закінчуються, отримані закупівлі та завершені інвентаризації." },
+  all: {
+    title: "Сповіщень ще не було",
+    description: "Тут з'являться товари, що закінчуються, отримані закупівлі та завершені інвентаризації.",
+  },
   unread: { title: "Усе прочитано", description: "Нове сповіщення буде видно на дзвінку та в меню «Ще»." },
-  active: { title: "Проблем із товаром немає", description: "Немає товарів, що закінчилися, закінчуються або довго не продаються." },
+  active: {
+    title: "Проблем із товаром немає",
+    description: "Немає товарів, що закінчилися, закінчуються або довго не продаються.",
+  },
 } as const;
 
 const querySchema = z.object({ page, filter: z.enum(["all", "unread", "active"]).catch("all") });
@@ -31,7 +37,11 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const ctx = await requirePage();
   const query = querySchema.parse(await searchParams);
   const list = await listNotifications(ctx, query.page, query.filter);
-  const address = (params: { filter?: string; page?: number }) => withParams("/notifications", { filter: params.filter === "all" ? undefined : params.filter, page: params.page && params.page > 1 ? params.page : undefined });
+  const address = (params: { filter?: string; page?: number }) =>
+    withParams("/notifications", {
+      filter: params.filter === "all" ? undefined : params.filter,
+      page: params.page && params.page > 1 ? params.page : undefined,
+    });
 
   return (
     <>
@@ -52,11 +62,21 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
       >
         <LinkPills
           label="Які сповіщення показати"
-          items={FILTERS.map(({ key, label }) => ({ key, label, href: address({ filter: key }), active: query.filter === key, count: key === "unread" ? list.unread : undefined }))}
+          items={FILTERS.map(({ key, label }) => ({
+            key,
+            label,
+            href: address({ filter: key }),
+            active: query.filter === key,
+            count: key === "unread" ? list.unread : undefined,
+          }))}
         />
       </PageHeader>
       <div className="lg:max-w-4xl">
-        {list.items.length > 0 ? <NotificationList items={list.items} timezone={ctx.settings.timezone} /> : <EmptyState icon={BellOff} {...EMPTY[query.filter]} />}
+        {list.items.length > 0 ? (
+          <NotificationList items={list.items} timezone={ctx.settings.timezone} />
+        ) : (
+          <EmptyState icon={BellOff} {...EMPTY[query.filter]} />
+        )}
         {(query.page > 1 || list.hasMore) && (
           <nav aria-label="Сторінки" className="mt-4 flex justify-between gap-3">
             {query.page > 1 ? (

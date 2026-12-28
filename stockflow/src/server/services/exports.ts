@@ -34,15 +34,35 @@ interface Args {
 }
 type Num = Prisma.Decimal;
 
-const table = <T>(rows: T[], columns: (Column<T> | false)[]): Table<unknown> => ({ rows, columns: columns.filter((c): c is Column<T> => c !== false) }) as Table<unknown>;
-const label = (key: (typeof IMPORT_FIELDS)[number]["key"]): string => IMPORT_FIELDS.find((field) => field.key === key)!.label;
+const table = <T>(rows: T[], columns: (Column<T> | false)[]): Table<unknown> =>
+  ({ rows, columns: columns.filter((c): c is Column<T> => c !== false) }) as Table<unknown>;
+const label = (key: (typeof IMPORT_FIELDS)[number]["key"]): string =>
+  IMPORT_FIELDS.find((field) => field.key === key)!.label;
 
 const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> = {
   async products({ tx, ctx }) {
     type Row = {
-      name: string; sku: string; barcode: string | null; category: string | null; subcategory: string | null; supplier: string | null; unit: Unit; color: string | null; size: string | null; model: string | null;
-      configuration: string | null; purchase_price: Num | null; purchase_currency: string; sale_price: Num; sale_currency: string; quantity: Num; min_stock: Num; weight_kg: Num | null; storage_location: string | null;
-      description: string | null; notes: string | null;
+      name: string;
+      sku: string;
+      barcode: string | null;
+      category: string | null;
+      subcategory: string | null;
+      supplier: string | null;
+      unit: Unit;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
+      purchase_price: Num | null;
+      purchase_currency: string;
+      sale_price: Num;
+      sale_currency: string;
+      quantity: Num;
+      min_stock: Num;
+      weight_kg: Num | null;
+      storage_location: string | null;
+      description: string | null;
+      notes: string | null;
     };
     const rows = await tx.$queryRaw<Row[]>`
       SELECT p.name, v.sku, v.barcode, COALESCE(parent.name, c.name) AS category, CASE WHEN parent.id IS NULL THEN NULL ELSE c.name END AS subcategory, s.name AS supplier, p.unit::text AS unit,
@@ -67,7 +87,10 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
       { header: label("model"), value: (r) => r.model },
       { header: label("configuration"), value: (r) => r.configuration },
       costs && { header: label("purchasePrice"), type: "number", value: (r) => r.purchase_price },
-      costs && { header: label("purchaseCurrency"), value: (r) => (r.purchase_price === null ? null : r.purchase_currency) },
+      costs && {
+        header: label("purchaseCurrency"),
+        value: (r) => (r.purchase_price === null ? null : r.purchase_currency),
+      },
       { header: label("salePrice"), type: "money", value: (r) => r.sale_price },
       { header: label("saleCurrency"), value: (r) => r.sale_currency },
       { header: label("quantity"), type: "number", value: (r) => r.quantity },
@@ -80,7 +103,20 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
   },
 
   async stock({ tx, ctx, query }) {
-    type Row = { warehouse: string; name: string; variant: string; sku: string; barcode: string | null; category: string | null; unit: Unit; quantity: Num; cost: Num; min_stock: Num; sale_price: Num; sale_currency: string };
+    type Row = {
+      warehouse: string;
+      name: string;
+      variant: string;
+      sku: string;
+      barcode: string | null;
+      category: string | null;
+      unit: Unit;
+      quantity: Num;
+      cost: Num;
+      min_stock: Num;
+      sale_price: Num;
+      sale_currency: string;
+    };
     const rows = await tx.$queryRaw<Row[]>`
       SELECT w.name AS warehouse, p.name, concat_ws(', ', v.color, v.size, v.model, v.configuration) AS variant, v.sku, v.barcode, c.name AS category, p.unit::text AS unit, b.quantity, b.total_cost AS cost,
         v.min_stock, v.sale_price, v.sale_currency::text AS sale_currency
@@ -107,7 +143,22 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
   },
 
   async movements({ tx, ctx, period, query }) {
-    type Row = { occurred_at: Date; type: keyof typeof MOVEMENT_LABELS; warehouse: string; name: string; variant: string; sku: string; unit: Unit; quantity: Num; quantity_before: Num; quantity_after: Num; total_cost: Num; reason: string | null; user_name: string | null; id: string };
+    type Row = {
+      occurred_at: Date;
+      type: keyof typeof MOVEMENT_LABELS;
+      warehouse: string;
+      name: string;
+      variant: string;
+      sku: string;
+      unit: Unit;
+      quantity: Num;
+      quantity_before: Num;
+      quantity_after: Num;
+      total_cost: Num;
+      reason: string | null;
+      user_name: string | null;
+      id: string;
+    };
     const rows = await tx.$queryRaw<Row[]>`
       SELECT m.occurred_at, m.type::text AS type, w.name AS warehouse, p.name, concat_ws(', ', v.color, v.size, v.model, v.configuration) AS variant, v.sku, p.unit::text AS unit, m.quantity, m.quantity_before, m.quantity_after,
         m.total_cost, m.reason, u.name AS user_name, m.id
@@ -135,8 +186,28 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
 
   async sales({ tx, ctx, period }) {
     type Row = {
-      number: string; sold_at: Date; status: keyof typeof SALE_STATUS_LABELS; user_name: string; warehouse: string; product_name: string; variant_name: string; sku: string; unit: Unit; quantity: Num; unit_price: Num;
-      discount: Num; total: Num; cost_total: Num; returned_quantity: Num; returned_total: Num; returned_cost: Num; cash: Num; cashless: Num; exchange: Num; comment: string | null; first: boolean;
+      number: string;
+      sold_at: Date;
+      status: keyof typeof SALE_STATUS_LABELS;
+      user_name: string;
+      warehouse: string;
+      product_name: string;
+      variant_name: string;
+      sku: string;
+      unit: Unit;
+      quantity: Num;
+      unit_price: Num;
+      discount: Num;
+      total: Num;
+      cost_total: Num;
+      returned_quantity: Num;
+      returned_total: Num;
+      returned_cost: Num;
+      cash: Num;
+      cashless: Num;
+      exchange: Num;
+      comment: string | null;
+      first: boolean;
     };
     const rows = await tx.$queryRaw<Row[]>`
       SELECT s.number, s.sold_at, s.status::text AS status, u.name AS user_name, w.name AS warehouse, i.product_name, i.variant_name, i.sku, i.unit::text AS unit, i.quantity, i.unit_price,
@@ -168,8 +239,12 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
       { header: "Повернено, кількість", type: "number", value: (r) => r.returned_quantity },
       { header: "Повернено, UAH", type: "money", value: (r) => r.returned_total },
       costs && {
-        header: "Прибуток, UAH", type: "money",
-        value: (r) => dec(r.total).minus(dec(r.returned_total)).minus(dec(r.cost_total).minus(dec(r.returned_cost))),
+        header: "Прибуток, UAH",
+        type: "money",
+        value: (r) =>
+          dec(r.total)
+            .minus(dec(r.returned_total))
+            .minus(dec(r.cost_total).minus(dec(r.returned_cost))),
       },
       // Оплата належить чеку, а не товару: повторена в кожному рядку, вона зіпсувала б суму стовпця.
       { header: "Готівка за чек, UAH", type: "money", value: (r) => (r.first ? r.cash : null) },
@@ -181,8 +256,27 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
 
   async purchases({ tx, ctx, period }) {
     type Row = {
-      number: string; order_date: Date; status: keyof typeof PURCHASE_STATUS_LABELS; supplier: string; warehouse: string; currency: string; exchange_rate: Num; name: string; variant: string; sku: string; quantity: Num;
-      received_quantity: Num; unit_price: Num; line_total: Num; landed: Num; received_base: Num; first: boolean; extra_total: Num; total_base: Num; paid: Num; outstanding: Num;
+      number: string;
+      order_date: Date;
+      status: keyof typeof PURCHASE_STATUS_LABELS;
+      supplier: string;
+      warehouse: string;
+      currency: string;
+      exchange_rate: Num;
+      name: string;
+      variant: string;
+      sku: string;
+      quantity: Num;
+      received_quantity: Num;
+      unit_price: Num;
+      line_total: Num;
+      landed: Num;
+      received_base: Num;
+      first: boolean;
+      extra_total: Num;
+      total_base: Num;
+      paid: Num;
+      outstanding: Num;
     };
     const rows = await tx.$queryRaw<Row[]>`
       WITH balances AS (${purchaseBalances(ctx.tenantId)})
@@ -210,15 +304,35 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
       { header: "Курс", type: "number", value: (r) => r.exchange_rate },
       { header: "Собівартість одиниці, UAH", type: "money", value: (r) => r.landed },
       { header: "Оприбутковано, UAH", type: "money", value: (r) => r.received_base },
-      { header: "Додаткові витрати, у валюті закупівлі", type: "money", value: (r) => (r.first ? r.extra_total : null) },
+      {
+        header: "Додаткові витрати, у валюті закупівлі",
+        type: "money",
+        value: (r) => (r.first ? r.extra_total : null),
+      },
       { header: "Вартість закупівлі, UAH", type: "money", value: (r) => (r.first ? r.total_base : null) },
       { header: "Оплачено, у валюті закупівлі", type: "money", value: (r) => (r.first ? r.paid : null) },
-      { header: "Залишилося сплатити, у валюті закупівлі", type: "money", value: (r) => (r.first ? r.outstanding : null) },
+      {
+        header: "Залишилося сплатити, у валюті закупівлі",
+        type: "money",
+        value: (r) => (r.first ? r.outstanding : null),
+      },
     ]);
   },
 
   async expenses({ tx, ctx, period }) {
-    type Row = { expense_date: Date; category: string; is_operating: boolean; description: string | null; supplier: string | null; amount: Num; currency: string; exchange_rate: Num; amount_base: Num; paid_at: Date | null; user_name: string };
+    type Row = {
+      expense_date: Date;
+      category: string;
+      is_operating: boolean;
+      description: string | null;
+      supplier: string | null;
+      amount: Num;
+      currency: string;
+      exchange_rate: Num;
+      amount_base: Num;
+      paid_at: Date | null;
+      user_name: string;
+    };
     const rows = await tx.$queryRaw<Row[]>`
       SELECT e.expense_date, c.name AS category, c.is_operating, e.description, s.name AS supplier, e.amount, e.currency::text AS currency, e.exchange_rate, e.amount_base, pay.paid_at, u.name AS user_name
       FROM expenses e JOIN expense_categories c ON c.id = e.category_id LEFT JOIN suppliers s ON s.id = e.supplier_id JOIN users u ON u.id = e.created_by
@@ -244,8 +358,23 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
     const series = await profitSeries(tx, ctx, period);
     const total = await profitReport(tx, ctx, period);
     const rows = [
-      ...series.map((point) => ({ ...point, name: point.bucket.length === 7 ? formatMonth(point.bucket) : point.bucket.length === 13 ? `${point.bucket.slice(11)}:00` : `${formatDayShort(point.bucket)} ${point.bucket.slice(0, 4)}` })),
-      { name: "Разом", bucket: "", revenue: total.revenue, grossProfit: total.grossProfit, netProfit: total.netProfit, sales: total.salesCount },
+      ...series.map((point) => ({
+        ...point,
+        name:
+          point.bucket.length === 7
+            ? formatMonth(point.bucket)
+            : point.bucket.length === 13
+              ? `${point.bucket.slice(11)}:00`
+              : `${formatDayShort(point.bucket)} ${point.bucket.slice(0, 4)}`,
+      })),
+      {
+        name: "Разом",
+        bucket: "",
+        revenue: total.revenue,
+        grossProfit: total.grossProfit,
+        netProfit: total.netProfit,
+        sales: total.salesCount,
+      },
     ];
     return table(rows, [
       { header: "Період", width: 20, value: (r) => r.name },
@@ -253,9 +382,19 @@ const DATASETS: Record<ExportDataset, (args: Args) => Promise<Table<unknown>>> =
       { header: "Виручка, UAH", type: "money", width: 18, value: (r) => r.revenue },
       { header: "Собівартість, UAH", type: "money", width: 18, value: (r) => dec(r.revenue).minus(dec(r.grossProfit)) },
       { header: "Валовий прибуток, UAH", type: "money", width: 22, value: (r) => r.grossProfit },
-      { header: "Витрати та втрати, UAH", type: "money", width: 22, value: (r) => dec(r.grossProfit).minus(dec(r.netProfit)) },
+      {
+        header: "Витрати та втрати, UAH",
+        type: "money",
+        width: 22,
+        value: (r) => dec(r.grossProfit).minus(dec(r.netProfit)),
+      },
       { header: "Чистий операційний прибуток, UAH", type: "money", width: 30, value: (r) => r.netProfit },
-      { header: "Маржинальність, %", type: "number", width: 18, value: (r) => margin(r.revenue, dec(r.revenue).minus(dec(r.grossProfit))) },
+      {
+        header: "Маржинальність, %",
+        type: "number",
+        width: 18,
+        value: (r) => margin(r.revenue, dec(r.revenue).minus(dec(r.grossProfit))),
+      },
     ]);
   },
 
@@ -296,25 +435,44 @@ export async function exportDataset(ctx: RequestContext, key: ExportDataset, que
     ctx.tenantId,
     async (tx) => {
       const result = await DATASETS[key]({ tx, ctx, period, query });
-      if (result.rows.length > MAX_ROWS) throw invalid(`У вибірці понад ${MAX_ROWS.toLocaleString("uk-UA")} рядків. Оберіть коротший період.`);
-      await audit(tx, ctx, { action: "data.export", entityType: "export", summary: `Експорт «${dataset.name}» (${query.format.toUpperCase()}), рядків: ${result.rows.length}` });
+      if (result.rows.length > MAX_ROWS)
+        throw invalid(`У вибірці понад ${MAX_ROWS.toLocaleString("uk-UA")} рядків. Оберіть коротший період.`);
+      await audit(tx, ctx, {
+        action: "data.export",
+        entityType: "export",
+        summary: `Експорт «${dataset.name}» (${query.format.toUpperCase()}), рядків: ${result.rows.length}`,
+      });
       return result;
     },
     { timeout: 60_000 },
   );
-  const name = dataset.period ? `${dataset.name} ${period.from === period.to ? period.from : `${period.from} ${period.to}`}` : `${dataset.name} ${new Date().toISOString().slice(0, 10)}`;
-  const file = query.format === "csv" ? toCsv(columns, rows, timezone) : await toXlsx(columns, rows, timezone, dataset.name);
+  const name = dataset.period
+    ? `${dataset.name} ${period.from === period.to ? period.from : `${period.from} ${period.to}`}`
+    : `${dataset.name} ${new Date().toISOString().slice(0, 10)}`;
+  const file =
+    query.format === "csv" ? toCsv(columns, rows, timezone) : await toXlsx(columns, rows, timezone, dataset.name);
   return fileResponse(file, name, query.format);
 }
 
 /** Порожній файл із правильними заголовками та поясненнями до кожного стовпця. */
 export async function importTemplate(ctx: RequestContext): Promise<Response> {
   assertCan(ctx, "data.import");
-  const fields = IMPORT_FIELDS.filter((field) => can(ctx, "costs.view") || (field.key !== "purchasePrice" && field.key !== "purchaseCurrency"));
+  const fields = IMPORT_FIELDS.filter(
+    (field) => can(ctx, "costs.view") || (field.key !== "purchasePrice" && field.key !== "purchaseCurrency"),
+  );
   const bold = (value: string) => ({ value, fontWeight: "bold" as const });
   const file = await writeExcelFile([
-    { sheet: "Товари", data: [fields.map((field) => bold(field.label))], columns: fields.map((field) => ({ width: Math.max(14, field.label.length + 4) })), stickyRowsCount: 1 },
-    { sheet: "Пояснення", data: [[bold("Стовпець"), bold("Що вказати")], ...fields.map((field) => [field.label, field.hint])], columns: [{ width: 24 }, { width: 90 }] },
+    {
+      sheet: "Товари",
+      data: [fields.map((field) => bold(field.label))],
+      columns: fields.map((field) => ({ width: Math.max(14, field.label.length + 4) })),
+      stickyRowsCount: 1,
+    },
+    {
+      sheet: "Пояснення",
+      data: [[bold("Стовпець"), bold("Що вказати")], ...fields.map((field) => [field.label, field.hint])],
+      columns: [{ width: 24 }, { width: 90 }],
+    },
   ]).toBuffer();
   return fileResponse(file, "Шаблон імпорту товарів", "xlsx");
 }

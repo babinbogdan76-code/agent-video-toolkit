@@ -21,35 +21,44 @@ guest("реєстрація створює облік і відкриває пе
   await expect(page).toHaveURL("/");
   await expect(page.getByText("Перші кроки")).toBeVisible();
 
-  const [user] = await query<{ password: string }>("SELECT a.password FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1", [email]);
+  const [user] = await query<{ password: string }>(
+    "SELECT a.password FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
+    [email],
+  );
   expect(user!.password, "пароль зберігається лише як хеш").not.toContain(PASSWORD);
 });
 
-guest("вхід: чужий пароль відхиляється, правильний повертає на потрібну сторінку, вихід закриває доступ", async ({ page, context }) => {
-  const shop = await Shop.create();
-  await page.goto("/stock?filter=low");
-  await expect(page).toHaveURL(/\/login\?next=/);
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Email").fill(shop.email);
-  await page.getByLabel("Пароль", { exact: true }).fill("не-той-пароль-зовсім");
-  await page.getByRole("button", { name: "Увійти" }).click();
-  await expect(page.getByText("Неправильна адреса пошти або пароль.")).toBeVisible();
+guest(
+  "вхід: чужий пароль відхиляється, правильний повертає на потрібну сторінку, вихід закриває доступ",
+  async ({ page, context }) => {
+    const shop = await Shop.create();
+    await page.goto("/stock?filter=low");
+    await expect(page).toHaveURL(/\/login\?next=/);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Email").fill(shop.email);
+    await page.getByLabel("Пароль", { exact: true }).fill("не-той-пароль-зовсім");
+    await page.getByRole("button", { name: "Увійти" }).click();
+    await expect(page.getByText("Неправильна адреса пошти або пароль.")).toBeVisible();
 
-  await page.getByLabel("Пароль", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Увійти" }).click();
-  await expect(page).toHaveURL(/\/stock\?filter=low/);
+    await page.getByLabel("Пароль", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Увійти" }).click();
+    await expect(page).toHaveURL(/\/stock\?filter=low/);
 
-  const cookie = (await context.cookies()).find(({ name }) => name.endsWith("session_token"));
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+    const cookie = (await context.cookies()).find(({ name }) => name.endsWith("session_token"));
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
 
-  await page.evaluate(() => localStorage.setItem("stockflow:cart:test", "{}"));
-  await open(page, "/more");
-  await page.getByRole("button", { name: "Вийти" }).click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stockflow:"))), "чернетки на пристрої стерто").toEqual([]);
-  await page.goto("/products");
-  await expect(page).toHaveURL(/\/login/);
-});
+    await page.evaluate(() => localStorage.setItem("stockflow:cart:test", "{}"));
+    await open(page, "/more");
+    await page.getByRole("button", { name: "Вийти" }).click();
+    await expect(page).toHaveURL(/\/login/);
+    expect(
+      await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stockflow:"))),
+      "чернетки на пристрої стерто",
+    ).toEqual([]);
+    await page.goto("/products");
+    await expect(page).toHaveURL(/\/login/);
+  },
+);
 
 guest("після входу не можна потрапити на чужий сайт через параметр next", async ({ page }) => {
   const shop = await Shop.create();
@@ -66,12 +75,18 @@ guest("підбір пароля блокується, але не розкри�
   const messages = new Set<string>();
   let blocked = 0;
   for (let attempt = 0; attempt < 10; attempt++) {
-    const response = await attacker.send("POST", "/api/auth/login", { email: shop.email, password: `спроба-номер-${attempt}` });
+    const response = await attacker.send("POST", "/api/auth/login", {
+      email: shop.email,
+      password: `спроба-номер-${attempt}`,
+    });
     if (response.status() === 429) blocked++;
     else messages.add(((await response.json()) as { error: { message: string } }).error.message);
   }
   expect(blocked).toBeGreaterThan(0);
-  const unknown = await attacker.send("POST", "/api/auth/login", { email: "nobody@example.test", password: "спроба-невідомого" });
+  const unknown = await attacker.send("POST", "/api/auth/login", {
+    email: "nobody@example.test",
+    password: "спроба-невідомого",
+  });
   messages.add(((await unknown.json()) as { error: { message: string } }).error.message);
   expect([...messages]).toEqual(["Неправильна адреса пошти або пароль."]);
 });
@@ -94,8 +109,14 @@ test("зміна пароля завершує інші сеанси", async ({ 
 });
 
 test("власник без пошти відновлює доступ командою на сервері", async ({ shop, browser }) => {
-  const [owner] = await query<{ email: string }>("SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.tenant_id = $1", [shop.tenantId]);
-  const output = execFileSync(process.execPath, ["scripts/reset-link.ts", owner!.email], { encoding: "utf8", env: { ...process.env, DATABASE_URL, APP_URL: BASE_URL } });
+  const [owner] = await query<{ email: string }>(
+    "SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.tenant_id = $1",
+    [shop.tenantId],
+  );
+  const output = execFileSync(process.execPath, ["scripts/reset-link.ts", owner!.email], {
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL, APP_URL: BASE_URL },
+  });
   const link = /http\S+/.exec(output)![0];
   const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: { "x-real-ip": "10.9.9.8" } });
   const page = await context.newPage();
@@ -122,6 +143,8 @@ test("власник відновлює пароль працівнику пос
 
   const second = await Client.open();
   const token = new URL(url).searchParams.get("token");
-  expect((await second.send("POST", "/api/auth/reset-password", { token, password: "ще-один-пароль-55" })).ok()).toBe(false);
+  expect((await second.send("POST", "/api/auth/reset-password", { token, password: "ще-один-пароль-55" })).ok()).toBe(
+    false,
+  );
   await context.close();
 });

@@ -25,7 +25,11 @@ export async function processImage(input: Uint8Array): Promise<ProcessedImage> {
     }
     const rotated = image.rotate();
     const [full, thumb] = await Promise.all([
-      rotated.clone().resize(1280, 1280, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true }),
+      rotated
+        .clone()
+        .resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer({ resolveWithObject: true }),
       rotated.clone().resize(320, 320, { fit: "cover" }).webp({ quality: 78 }).toBuffer(),
     ]);
     return { full: full.data, thumb, width: full.info.width, height: full.info.height };

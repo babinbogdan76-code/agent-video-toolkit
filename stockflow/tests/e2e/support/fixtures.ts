@@ -54,7 +54,8 @@ export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0
 export async function cachedUrls(context: BrowserContext): Promise<string[]> {
   return context.pages()[0]!.evaluate(async () => {
     const urls: string[] = [];
-    for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) urls.push(new URL(request.url).pathname);
+    for (const name of await caches.keys())
+      for (const request of await (await caches.open(name)).keys()) urls.push(new URL(request.url).pathname);
     return urls;
   });
 }

@@ -13,7 +13,10 @@ export interface OperationKey {
   request: unknown;
 }
 
-const hash = (value: unknown): string => createHash("sha256").update(JSON.stringify(toJson(value) ?? null)).digest("hex");
+const hash = (value: unknown): string =>
+  createHash("sha256")
+    .update(JSON.stringify(toJson(value) ?? null))
+    .digest("hex");
 
 /**
  * Виконує операцію рівно один раз на ключ.
@@ -29,8 +32,15 @@ export async function once<T>(tx: Tx, ctx: RequestContext, op: OperationKey, wor
     ON CONFLICT (tenant_id, key) DO NOTHING`;
 
   if (inserted === 0) {
-    const existing = await tx.idempotencyKey.findUnique({ where: { tenantId_key: { tenantId: ctx.tenantId, key: op.key } } });
-    if (!existing || existing.operation !== op.operation || existing.requestHash !== requestHash || existing.userId !== ctx.userId) {
+    const existing = await tx.idempotencyKey.findUnique({
+      where: { tenantId_key: { tenantId: ctx.tenantId, key: op.key } },
+    });
+    if (
+      !existing ||
+      existing.operation !== op.operation ||
+      existing.requestHash !== requestHash ||
+      existing.userId !== ctx.userId
+    ) {
       throw new AppError("CONFLICT", "Цю операцію вже виконано з іншими даними. Оновіть сторінку.");
     }
     return existing.response as Json<T>;

@@ -22,13 +22,36 @@ export default async function MovementsPage({ searchParams }: PageProps<"/stock/
   const { list, warehouses, product } = await withTenant(ctx.tenantId, async (tx) => ({
     list: await listMovements(tx, ctx, query),
     warehouses: await listWarehouses(tx, true),
-    product: query.product ? await tx.product.findFirst({ where: { id: query.product }, select: { id: true, name: true } }) : null,
+    product: query.product
+      ? await tx.product.findFirst({ where: { id: query.product }, select: { id: true, name: true } })
+      : null,
   }));
-  const params = { q: query.q, type: query.type, warehouse: query.warehouse, product: query.product, variant: query.variant, reference: query.reference };
+  const params = {
+    q: query.q,
+    type: query.type,
+    warehouse: query.warehouse,
+    product: query.product,
+    variant: query.variant,
+    reference: query.reference,
+  };
   const filtered = Object.values(params).some(Boolean);
   const fields: FilterField[] = [
-    { name: "type", label: "Операція", all: "Усі операції", options: movementTypes.map((type) => ({ value: type, label: MOVEMENT_LABELS[type] })) },
-    ...(warehouses.length > 1 ? [{ name: "warehouse", label: "Склад", all: "Усі склади", options: warehouses.map(({ id, name }) => ({ value: id, label: name })) }] : []),
+    {
+      name: "type",
+      label: "Операція",
+      all: "Усі операції",
+      options: movementTypes.map((type) => ({ value: type, label: MOVEMENT_LABELS[type] })),
+    },
+    ...(warehouses.length > 1
+      ? [
+          {
+            name: "warehouse",
+            label: "Склад",
+            all: "Усі склади",
+            options: warehouses.map(({ id, name }) => ({ value: id, label: name })),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -42,10 +65,18 @@ export default async function MovementsPage({ searchParams }: PageProps<"/stock/
           <Filters fields={fields} />
         </div>
       </PageHeader>
-      <p className="mb-3 px-1 text-xs text-muted-foreground">Записи журналу не можна змінити чи видалити. Помилку виправляє нова операція.</p>
+      <p className="mb-3 px-1 text-xs text-muted-foreground">
+        Записи журналу не можна змінити чи видалити. Помилку виправляє нова операція.
+      </p>
       {list.items.length > 0 ? (
         <>
-          <Movements items={list.items} timezone={ctx.settings.timezone} showProduct={!product} showCosts={can(ctx, "costs.view")} showWarehouse={warehouses.length > 1} />
+          <Movements
+            items={list.items}
+            timezone={ctx.settings.timezone}
+            showProduct={!product}
+            showCosts={can(ctx, "costs.view")}
+            showWarehouse={warehouses.length > 1}
+          />
           <nav aria-label="Сторінки" className="mt-4 flex justify-between gap-3">
             {query.before ? (
               <Button asChild variant="secondary">
@@ -62,9 +93,17 @@ export default async function MovementsPage({ searchParams }: PageProps<"/stock/
           </nav>
         </>
       ) : filtered ? (
-        <EmptyState icon={SearchX} title="Записів не знайдено" description="Змініть пошук або приберіть частину фільтрів." />
+        <EmptyState
+          icon={SearchX}
+          title="Записів не знайдено"
+          description="Змініть пошук або приберіть частину фільтрів."
+        />
       ) : (
-        <EmptyState icon={History} title="Рухів ще не було" description="Тут з'являтиметься кожне надходження, продаж, повернення та списання." />
+        <EmptyState
+          icon={History}
+          title="Рухів ще не було"
+          description="Тут з'являтиметься кожне надходження, продаж, повернення та списання."
+        />
       )}
     </>
   );

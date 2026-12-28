@@ -75,13 +75,20 @@ export async function fetchFile(url: string): Promise<File> {
   let response: Response;
   let content: Blob;
   try {
-    response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: withTimeout(undefined, 120_000) });
+    response = await fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: withTimeout(undefined, 120_000),
+    });
     content = await response.blob();
   } catch {
     throw new NoResponseError();
   }
   if (!response.ok) {
-    const problem = await content.text().then((text) => (JSON.parse(text) as { error?: ApiProblem }).error).catch(() => undefined);
+    const problem = await content
+      .text()
+      .then((text) => (JSON.parse(text) as { error?: ApiProblem }).error)
+      .catch(() => undefined);
     throw problem ? new ApiError(response.status, problem) : new NoResponseError();
   }
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("content-disposition") ?? "")?.[1];
@@ -109,6 +116,8 @@ async function send(url: string, init: RequestInit): Promise<unknown> {
 }
 
 export const messageOf = (error: unknown): string =>
-  error instanceof ApiError || error instanceof NoResponseError ? error.message : "Сталася несподівана помилка. Оновіть сторінку і спробуйте ще раз.";
+  error instanceof ApiError || error instanceof NoResponseError
+    ? error.message
+    : "Сталася несподівана помилка. Оновіть сторінку і спробуйте ще раз.";
 
 export const isSessionExpired = (error: unknown): boolean => error instanceof ApiError && error.status === 401;

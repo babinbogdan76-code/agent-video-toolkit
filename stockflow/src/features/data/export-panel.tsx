@@ -27,12 +27,24 @@ export function ExportPanel({ datasets }: { datasets: DatasetItem[] }) {
   const current = datasets.filter((dataset) => !dataset.period);
   const dated = datasets.filter((dataset) => dataset.period);
   const complete = period !== "custom" || Boolean(range.from && range.to);
-  const params = { period, from: period === "custom" ? range.from : undefined, to: period === "custom" ? range.to : undefined };
+  const params = {
+    period,
+    from: period === "custom" ? range.from : undefined,
+    to: period === "custom" ? range.to : undefined,
+  };
 
   return (
     <Section
       title="Експорт"
-      actions={<Segmented label="Формат файлу" value={format} onValueChange={(value: Format) => setFormat(value)} options={FORMATS} className="w-40 *:h-8" />}
+      actions={
+        <Segmented
+          label="Формат файлу"
+          value={format}
+          onValueChange={(value: Format) => setFormat(value)}
+          options={FORMATS}
+          className="w-40 *:h-8"
+        />
+      }
       flush
     >
       <DatasetRows datasets={current} params={{ format }} />
@@ -63,7 +75,15 @@ export function ExportPanel({ datasets }: { datasets: DatasetItem[] }) {
   );
 }
 
-function DatasetRows({ datasets, params, disabled }: { datasets: DatasetItem[]; params: Record<string, string | undefined>; disabled?: boolean }) {
+function DatasetRows({
+  datasets,
+  params,
+  disabled,
+}: {
+  datasets: DatasetItem[];
+  params: Record<string, string | undefined>;
+  disabled?: boolean;
+}) {
   return (
     <ul className="divide-y">
       {datasets.map((dataset) => (
@@ -72,7 +92,13 @@ function DatasetRows({ datasets, params, disabled }: { datasets: DatasetItem[]; 
             <span className="block font-medium">{dataset.name}</span>
             <span className="block text-xs text-pretty text-muted-foreground">{dataset.description}</span>
           </span>
-          <DownloadButton size="icon" variant="secondary" disabled={disabled} url={withParams(`/api/export/${dataset.key}`, params)} aria-label={`Завантажити: ${dataset.name}`}>
+          <DownloadButton
+            size="icon"
+            variant="secondary"
+            disabled={disabled}
+            url={withParams(`/api/export/${dataset.key}`, params)}
+            aria-label={`Завантажити: ${dataset.name}`}
+          >
             <Download />
           </DownloadButton>
         </li>

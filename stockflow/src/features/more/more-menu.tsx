@@ -24,7 +24,10 @@ export function MoreMenu() {
           <Row
             href="/settings/profile"
             leading={
-              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-semibold">
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-semibold"
+              >
                 {session.userName.slice(0, 1).toUpperCase()}
               </span>
             }
@@ -55,7 +58,14 @@ export function MoreMenu() {
           <Section key={group.title} title={group.title} flush>
             <ul className="divide-y">
               {items.map(({ href, label, icon: Icon, description }) => (
-                <Row key={href} href={href} leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />} title={label} subtitle={description} chevron />
+                <Row
+                  key={href}
+                  href={href}
+                  leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />}
+                  title={label}
+                  subtitle={description}
+                  chevron
+                />
               ))}
             </ul>
           </Section>
@@ -93,7 +103,10 @@ export function MoreMenu() {
         <Button variant="outline" pending={actions.pending} onClick={() => void actions.signOut()}>
           <LogOut /> Вийти
         </Button>
-        <Link href="/settings/install" className="rounded px-1 py-2 text-sm font-medium underline-offset-4 hover:underline">
+        <Link
+          href="/settings/install"
+          className="rounded px-1 py-2 text-sm font-medium underline-offset-4 hover:underline"
+        >
           Додати на екран телефона
         </Link>
       </div>

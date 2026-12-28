@@ -20,8 +20,19 @@ export async function profitReport(tx: Tx, ctx: Pick<RequestContext, "tenantId">
   const tenant = Prisma.sql`${ctx.tenantId}::uuid`;
   const rows = await tx.$queryRaw<
     {
-      sales_count: number; items: Prisma.Decimal; subtotal: Prisma.Decimal; discounts: Prisma.Decimal; sales_total: Prisma.Decimal; sales_cost: Prisma.Decimal;
-      returns_count: number; refunds_total: Prisma.Decimal; returned_cost: Prisma.Decimal; damaged_cost: Prisma.Decimal; operating_expenses: Prisma.Decimal; stock_losses: Prisma.Decimal; adjustments: Prisma.Decimal;
+      sales_count: number;
+      items: Prisma.Decimal;
+      subtotal: Prisma.Decimal;
+      discounts: Prisma.Decimal;
+      sales_total: Prisma.Decimal;
+      sales_cost: Prisma.Decimal;
+      returns_count: number;
+      refunds_total: Prisma.Decimal;
+      returned_cost: Prisma.Decimal;
+      damaged_cost: Prisma.Decimal;
+      operating_expenses: Prisma.Decimal;
+      stock_losses: Prisma.Decimal;
+      adjustments: Prisma.Decimal;
     }[]
   >`
     WITH s AS (
@@ -45,8 +56,12 @@ export async function profitReport(tx: Tx, ctx: Pick<RequestContext, "tenantId">
     SELECT * FROM s, r, d, e, l`;
   const row = rows[0]!;
   const result = profit({
-    salesTotal: row.sales_total, refundsTotal: row.refunds_total, salesCost: row.sales_cost, returnedCost: row.returned_cost,
-    operatingExpenses: row.operating_expenses, stockLosses: row.stock_losses,
+    salesTotal: row.sales_total,
+    refundsTotal: row.refunds_total,
+    salesCost: row.sales_cost,
+    returnedCost: row.returned_cost,
+    operatingExpenses: row.operating_expenses,
+    stockLosses: row.stock_losses,
   });
   return json({
     salesCount: row.sales_count,
@@ -80,7 +95,9 @@ export async function profitSeries(tx: Tx, ctx: Pick<RequestContext, "tenantId" 
   const tenant = Prisma.sql`${ctx.tenantId}::uuid`;
   const { timezone } = ctx.settings;
   const format = BUCKET_FORMAT[period.granularity];
-  const rows = await tx.$queryRaw<{ bucket: string; revenue: Prisma.Decimal; cost: Prisma.Decimal; sales: number; expenses: Prisma.Decimal }[]>`
+  const rows = await tx.$queryRaw<
+    { bucket: string; revenue: Prisma.Decimal; cost: Prisma.Decimal; sales: number; expenses: Prisma.Decimal }[]
+  >`
     WITH events AS (
       SELECT to_char(sold_at AT TIME ZONE ${timezone}, ${format}) AS bucket, total AS revenue, cost_total AS cost, 1 AS sales, 0::numeric AS expenses
       FROM sales WHERE tenant_id = ${tenant} AND sold_at >= ${period.start} AND sold_at < ${period.end}
@@ -133,9 +150,25 @@ const PRODUCT_ORDER: Record<ProductSort, Prisma.Sql> = {
 };
 
 /** Прибутковість товарів. Повернуті за період одиниці віднімаються, тому товар може мати і від'ємний результат. */
-export async function productProfit(tx: Tx, ctx: Pick<RequestContext, "tenantId">, range: Range, options: { sort: ProductSort; limit: number; offset?: number; q?: string }) {
+export async function productProfit(
+  tx: Tx,
+  ctx: Pick<RequestContext, "tenantId">,
+  range: Range,
+  options: { sort: ProductSort; limit: number; offset?: number; q?: string },
+) {
   const rows = await tx.$queryRaw<
-    { id: string; name: string; unit: Unit; category_name: string | null; quantity: Prisma.Decimal; revenue: Prisma.Decimal; cost: Prisma.Decimal; profit: Prisma.Decimal; thumb_id: string | null; total_rows: number }[]
+    {
+      id: string;
+      name: string;
+      unit: Unit;
+      category_name: string | null;
+      quantity: Prisma.Decimal;
+      revenue: Prisma.Decimal;
+      cost: Prisma.Decimal;
+      profit: Prisma.Decimal;
+      thumb_id: string | null;
+      total_rows: number;
+    }[]
   >`
     WITH lines AS (${netLines(ctx.tenantId, range)}), totals AS (
       SELECT v.product_id AS id, SUM(l.quantity) AS quantity, SUM(l.revenue) AS revenue, SUM(l.cost) AS cost, SUM(l.revenue) - SUM(l.cost) AS profit
@@ -150,7 +183,11 @@ export async function productProfit(tx: Tx, ctx: Pick<RequestContext, "tenantId"
   return {
     total: rows[0]?.total_rows ?? 0,
     items: json(rows).map(({ total_rows: _total, ...row }) => ({
-      ...row, cost: roundMoney(row.cost).toFixed(), profit: roundMoney(row.profit).toFixed(), margin: margin(row.revenue, row.cost)?.toFixed() ?? null, markup: markup(row.revenue, row.cost)?.toFixed() ?? null,
+      ...row,
+      cost: roundMoney(row.cost).toFixed(),
+      profit: roundMoney(row.profit).toFixed(),
+      margin: margin(row.revenue, row.cost)?.toFixed() ?? null,
+      markup: markup(row.revenue, row.cost)?.toFixed() ?? null,
     })),
   };
 }
@@ -158,7 +195,15 @@ export type ProductProfitItem = Awaited<ReturnType<typeof productProfit>>["items
 
 /** Прибутковість категорій верхнього рівня: підкатегорії входять до батьківської. */
 export async function categoryProfit(tx: Tx, ctx: Pick<RequestContext, "tenantId">, range: Range) {
-  const rows = await tx.$queryRaw<{ id: string | null; name: string | null; quantity: Prisma.Decimal; revenue: Prisma.Decimal; cost: Prisma.Decimal }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      id: string | null;
+      name: string | null;
+      quantity: Prisma.Decimal;
+      revenue: Prisma.Decimal;
+      cost: Prisma.Decimal;
+    }[]
+  >`
     WITH lines AS (${netLines(ctx.tenantId, range)})
     SELECT top.id, top.name, SUM(l.quantity) AS quantity, SUM(l.revenue) AS revenue, SUM(l.cost) AS cost
     FROM lines l JOIN product_variants v ON v.id = l.variant_id JOIN products p ON p.id = v.product_id
@@ -167,8 +212,12 @@ export async function categoryProfit(tx: Tx, ctx: Pick<RequestContext, "tenantId
   return json(rows).map((row) => {
     const profitValue = dec(row.revenue).minus(dec(row.cost));
     return {
-      ...row, name: row.name ?? "Без категорії", cost: roundMoney(row.cost).toFixed(), profit: roundMoney(profitValue).toFixed(),
-      margin: margin(row.revenue, row.cost)?.toFixed() ?? null, markup: markup(row.revenue, row.cost)?.toFixed() ?? null,
+      ...row,
+      name: row.name ?? "Без категорії",
+      cost: roundMoney(row.cost).toFixed(),
+      profit: roundMoney(profitValue).toFixed(),
+      margin: margin(row.revenue, row.cost)?.toFixed() ?? null,
+      markup: markup(row.revenue, row.cost)?.toFixed() ?? null,
     };
   });
 }
@@ -176,7 +225,9 @@ export type CategoryProfitItem = Awaited<ReturnType<typeof categoryProfit>>[numb
 
 /** Операційні витрати за категоріями за датою, до якої вони належать. */
 export async function expensesByCategory(tx: Tx, ctx: Pick<RequestContext, "tenantId">, range: Range) {
-  const rows = await tx.$queryRaw<{ id: string; name: string; is_operating: boolean; amount: Prisma.Decimal; count: number }[]>`
+  const rows = await tx.$queryRaw<
+    { id: string; name: string; is_operating: boolean; amount: Prisma.Decimal; count: number }[]
+  >`
     SELECT c.id, c.name, c.is_operating, SUM(e.amount_base) AS amount, COUNT(*)::int AS count
     FROM expenses e JOIN expense_categories c ON c.id = e.category_id
     WHERE e.tenant_id = ${ctx.tenantId}::uuid AND e.deleted_at IS NULL AND e.expense_date BETWEEN ${range.from}::date AND ${range.to}::date
@@ -189,7 +240,19 @@ export async function expensesByCategory(tx: Tx, ctx: Pick<RequestContext, "tena
  * закупівля сьогодні стане собівартістю лише тоді, коли товар продадуть.
  */
 export async function cashFlow(tx: Tx, ctx: Pick<RequestContext, "tenantId">, range: Range) {
-  const rows = await tx.$queryRaw<{ incoming: Prisma.Decimal; outgoing: Prisma.Decimal; sales: Prisma.Decimal; refunds: Prisma.Decimal; purchases: Prisma.Decimal; purchase_refunds: Prisma.Decimal; expenses: Prisma.Decimal; cash: Prisma.Decimal; cashless: Prisma.Decimal }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      incoming: Prisma.Decimal;
+      outgoing: Prisma.Decimal;
+      sales: Prisma.Decimal;
+      refunds: Prisma.Decimal;
+      purchases: Prisma.Decimal;
+      purchase_refunds: Prisma.Decimal;
+      expenses: Prisma.Decimal;
+      cash: Prisma.Decimal;
+      cashless: Prisma.Decimal;
+    }[]
+  >`
     SELECT
       COALESCE(SUM(amount_base) FILTER (WHERE direction = 'IN'), 0) AS incoming,
       COALESCE(SUM(amount_base) FILTER (WHERE direction = 'OUT'), 0) AS outgoing,
@@ -209,7 +272,16 @@ export type CashFlow = Awaited<ReturnType<typeof cashFlow>>;
 
 /** Стан розрахунків зараз, незалежно від обраного періоду. */
 export async function obligations(tx: Tx, ctx: Pick<RequestContext, "tenantId">) {
-  const rows = await tx.$queryRaw<{ debt: Prisma.Decimal; outstanding: Prisma.Decimal; overpaid: Prisma.Decimal; purchases: number; unpaid_expenses: Prisma.Decimal; expenses: number }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      debt: Prisma.Decimal;
+      outstanding: Prisma.Decimal;
+      overpaid: Prisma.Decimal;
+      purchases: number;
+      unpaid_expenses: Prisma.Decimal;
+      expenses: number;
+    }[]
+  >`
     WITH b AS (${purchaseBalances(ctx.tenantId)}), p AS (
       SELECT COALESCE(SUM(ROUND(debt * exchange_rate, 2)), 0) AS debt, COALESCE(SUM(ROUND(outstanding * exchange_rate, 2)), 0) AS outstanding,
         COALESCE(SUM(ROUND(overpaid * exchange_rate, 2)), 0) AS overpaid, COUNT(*) FILTER (WHERE outstanding > 0)::int AS purchases FROM b

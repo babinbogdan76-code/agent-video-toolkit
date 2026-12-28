@@ -4,7 +4,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [".next/**", "node_modules/**", "src/generated/**", "next-env.d.ts", "public/**", "playwright-report/**", "test-results/**"],
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      "src/generated/**",
+      "next-env.d.ts",
+      "public/**",
+      "playwright-report/**",
+      "test-results/**",
+    ],
   },
   ...tseslint.configs.recommended,
   {
@@ -14,7 +22,10 @@ export default tseslint.config(
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
       ...reactHooks.configs["recommended-latest"].rules,
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
       "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
       "@typescript-eslint/no-explicit-any": "error",
       eqeqeq: ["error", "always", { null: "ignore" }],
@@ -24,13 +35,22 @@ export default tseslint.config(
   {
     // Базовий клієнт Prisma не обмежений організацією: ним користуються лише автентифікація та інфраструктура.
     // Увесь бізнес-код ходить у базу через withTenant, де діє Row Level Security.
-    files: ["src/app/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/server/services/**/*.ts", "src/server/repositories/**/*.ts"],
+    files: [
+      "src/app/**/*.{ts,tsx}",
+      "src/features/**/*.{ts,tsx}",
+      "src/components/**/*.{ts,tsx}",
+      "src/server/services/**/*.ts",
+      "src/server/repositories/**/*.ts",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
         {
           paths: [
-            { name: "@/server/db/client", message: "Використовуйте withTenant із @/server/db/tenant: прямий клієнт обходить ізоляцію організацій." },
+            {
+              name: "@/server/db/client",
+              message: "Використовуйте withTenant із @/server/db/tenant: прямий клієнт обходить ізоляцію організацій.",
+            },
           ],
         },
       ],

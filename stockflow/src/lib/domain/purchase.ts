@@ -77,7 +77,10 @@ function allocationWeights(
   if (method === "BY_WEIGHT") {
     const weights = lines.map((line) => dec(line.weightKg).times(dec(line.quantity)));
     if (!extraBase.isZero() && weights.some((weight) => weight.lessThanOrEqualTo(0))) {
-      throw new DomainError("Щоб розподілити витрати за вагою, вкажіть вагу одиниці для кожного товару.", "allocationMethod");
+      throw new DomainError(
+        "Щоб розподілити витрати за вагою, вкажіть вагу одиниці для кожного товару.",
+        "allocationMethod",
+      );
     }
     return weights;
   }

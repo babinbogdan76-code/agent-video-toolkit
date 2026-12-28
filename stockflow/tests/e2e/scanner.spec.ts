@@ -8,7 +8,13 @@ const scanner = "Закрити сканер";
 /** Штучна камера Chromium показує відео зі штрихкодом. */
 test.use({
   permissions: ["camera"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${barcodeVideo(CODE)}`] },
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+      `--use-file-for-fake-video-capture=${barcodeVideo(CODE)}`,
+    ],
+  },
 });
 
 test("пошук: відомий код відкриває картку товару", async ({ page, shop }) => {
@@ -36,7 +42,12 @@ test("продаж: товар у кадрі додається один раз,
   const product = await shop.product({ name: "Кава мелена", barcode: CODE });
   await open(page, "/sale");
   await page.getByRole("button", { name: "Сканувати штрихкод" }).click();
-  await expect(page.getByRole("dialog").getByText(/Кава мелена/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/Кава мелена/)
+      .first(),
+  ).toBeVisible();
   await page.waitForTimeout(2_500);
   await page.getByRole("button", { name: scanner }).click();
   await expect(page.getByText("1 позиція").first()).toBeVisible();
@@ -48,18 +59,30 @@ test("продаж: товар у кадрі додається один раз,
 
 test("інвентаризація: сканування рахує одиниці", async ({ page, shop }) => {
   await shop.product({ name: "Кава мелена", barcode: CODE });
-  const { id } = await shop.call("POST", "/api/inventory", { warehouseId: shop.warehouseId, categoryId: "", comment: "" });
+  const { id } = await shop.call("POST", "/api/inventory", {
+    warehouseId: shop.warehouseId,
+    categoryId: "",
+    comment: "",
+  });
   await open(page, `/inventory/${id}`);
   await page.getByRole("button", { name: "Сканувати", exact: true }).click();
-  await expect(page.getByRole("dialog").getByText(/Кава мелена/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/Кава мелена/)
+      .first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: scanner }).click();
-  await expect.poll(async () => (await shop.call<{ counted: number }>("GET", `/api/inventory/${id}/summary`)).counted).toBe(1);
+  await expect
+    .poll(async () => (await shop.call<{ counted: number }>("GET", `/api/inventory/${id}/summary`)).counted)
+    .toBe(1);
 });
 
 test("камеру заборонено: застосунок пояснює, що робити, і приймає код з клавіатури", async ({ page, shop }) => {
   const product = await shop.product({ name: "Кава мелена", barcode: CODE });
   await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+    navigator.mediaDevices.getUserMedia = () =>
+      Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
   });
   await open(page, "/products");
   await page.getByRole("button", { name: "Сканувати штрихкод" }).click();

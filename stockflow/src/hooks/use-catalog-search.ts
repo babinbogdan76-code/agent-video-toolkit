@@ -15,7 +15,10 @@ interface SearchState {
 }
 
 /** Швидкий пошук варіантів товару. Порожній запит повертає найходовіші. */
-export function useCatalogSearch(query: string, options: { warehouseId?: string | null; enabled?: boolean; limit?: number }) {
+export function useCatalogSearch(
+  query: string,
+  options: { warehouseId?: string | null; enabled?: boolean; limit?: number },
+) {
   const { warehouseId, enabled = true, limit = 20 } = options;
   const q = useDebounced(query.trim(), 200);
   const params = new URLSearchParams({ q, limit: String(limit) });
@@ -29,11 +32,18 @@ export function useCatalogSearch(query: string, options: { warehouseId?: string 
     api<typeof SearchRoute>("GET", `/api/catalog/search?${key}`, { signal: controller.signal })
       .then((items) => setState({ key, items, error: null }))
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setState((previous) => ({ key, items: previous.items, error: messageOf(error) }));
+        if (!controller.signal.aborted)
+          setState((previous) => ({ key, items: previous.items, error: messageOf(error) }));
       });
     return () => controller.abort();
   }, [key, enabled]);
 
   // Попередні результати лишаються на екрані, доки не прийдуть нові: список не блимає.
-  return { items: state.items, error: state.error, loading: enabled && (state.key !== key || q !== query.trim()), loaded: state.key !== null, query: q };
+  return {
+    items: state.items,
+    error: state.error,
+    loading: enabled && (state.key !== key || q !== query.trim()),
+    loaded: state.key !== null,
+    query: q,
+  };
 }

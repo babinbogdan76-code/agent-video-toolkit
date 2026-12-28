@@ -8,12 +8,29 @@ import { Section, Stack } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { useUnsavedGuard } from "@/hooks/use-schema-form";
-import { PERMISSIONS, PERMISSION_GROUPS, PERMISSION_REQUIRES, type PermissionKey, withRequiredPermissions } from "@/lib/permissions";
+import {
+  PERMISSIONS,
+  PERMISSION_GROUPS,
+  PERMISSION_REQUIRES,
+  type PermissionKey,
+  withRequiredPermissions,
+} from "@/lib/permissions";
 
-const NAMES = Object.fromEntries(PERMISSIONS.map((permission) => [permission.key, permission.name])) as Record<PermissionKey, string>;
+const NAMES = Object.fromEntries(PERMISSIONS.map((permission) => [permission.key, permission.name])) as Record<
+  PermissionKey,
+  string
+>;
 
 /** Дозволи ролі. Залежні вмикаються і вимикаються разом: продаж без перегляду товарів неможливий. */
-export function RolePermissions({ id, initial, editable }: { id: string; initial: PermissionKey[]; editable: boolean }) {
+export function RolePermissions({
+  id,
+  initial,
+  editable,
+}: {
+  id: string;
+  initial: PermissionKey[];
+  editable: boolean;
+}) {
   const [saved, setSaved] = useState(() => new Set(initial));
   const [current, setCurrent] = useState(saved);
   const dirty = saved.size !== current.size || [...current].some((key) => !saved.has(key));
@@ -32,7 +49,9 @@ export function RolePermissions({ id, initial, editable }: { id: string; initial
   };
   const needs = (key: PermissionKey): string | null => {
     const missing = (PERMISSION_REQUIRES[key] ?? []).filter((item) => !current.has(item));
-    return missing.length > 0 && !current.has(key) ? `Разом увімкнеться: ${missing.map((item) => `«${NAMES[item]}»`).join(", ")}` : null;
+    return missing.length > 0 && !current.has(key)
+      ? `Разом увімкнеться: ${missing.map((item) => `«${NAMES[item]}»`).join(", ")}`
+      : null;
   };
 
   return (
@@ -48,7 +67,9 @@ export function RolePermissions({ id, initial, editable }: { id: string; initial
                   hint={
                     <>
                       {permission.description}
-                      {editable && needs(permission.key) && <span className="mt-0.5 block">{needs(permission.key)}</span>}
+                      {editable && needs(permission.key) && (
+                        <span className="mt-0.5 block">{needs(permission.key)}</span>
+                      )}
                     </>
                   }
                   checked={current.has(permission.key)}
@@ -67,7 +88,11 @@ export function RolePermissions({ id, initial, editable }: { id: string; initial
               Відмінити
             </Button>
           )}
-          <Button pending={action.pending} disabled={!dirty} onClick={() => void action.run({ permissions: [...current] })}>
+          <Button
+            pending={action.pending}
+            disabled={!dirty}
+            onClick={() => void action.run({ permissions: [...current] })}
+          >
             Зберегти
           </Button>
         </SubmitBar>

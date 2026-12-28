@@ -16,22 +16,47 @@ export type DiscountDraft = z.output<typeof discountDraft>;
 
 /** Те, що показує рядок кошика. Закупівельної ціни та залишків тут немає: на пристрої вони не зберігаються. */
 const cartItem = z.object({
-  id: z.uuid(), product_id: z.uuid(), product_name: z.string(), unit: z.enum(UNITS), sku: z.string(), color: z.string().nullable(), size: z.string().nullable(),
-  model: z.string().nullable(), configuration: z.string().nullable(), sale_price: z.string(), sale_currency: z.enum(CURRENCIES), thumb_id: z.string().nullable(),
+  id: z.uuid(),
+  product_id: z.uuid(),
+  product_name: z.string(),
+  unit: z.enum(UNITS),
+  sku: z.string(),
+  color: z.string().nullable(),
+  size: z.string().nullable(),
+  model: z.string().nullable(),
+  configuration: z.string().nullable(),
+  sale_price: z.string(),
+  sale_currency: z.enum(CURRENCIES),
+  thumb_id: z.string().nullable(),
 });
 export type CartItem = z.output<typeof cartItem>;
 
 const cartLine = z.object({ item: cartItem, quantity: z.string().max(20), discount: discountDraft });
 export type CartLine = z.output<typeof cartLine>;
 
-const cartState = z.object({ lines: z.array(cartLine).max(200), discount: discountDraft, comment: z.string().max(500), warehouseId: z.string().nullable() });
+const cartState = z.object({
+  lines: z.array(cartLine).max(200),
+  discount: discountDraft,
+  comment: z.string().max(500),
+  warehouseId: z.string().nullable(),
+});
 export type CartState = z.output<typeof cartState>;
 
 export const EMPTY_CART: CartState = { lines: [], discount: null, comment: "", warehouseId: null };
 
 export const toCartItem = (item: CatalogItem | CartItem): CartItem => ({
-  id: item.id, product_id: item.product_id, product_name: item.product_name, unit: item.unit, sku: item.sku, color: item.color, size: item.size, model: item.model,
-  configuration: item.configuration, sale_price: item.sale_price, sale_currency: item.sale_currency, thumb_id: item.thumb_id,
+  id: item.id,
+  product_id: item.product_id,
+  product_name: item.product_name,
+  unit: item.unit,
+  sku: item.sku,
+  color: item.color,
+  size: item.size,
+  model: item.model,
+  configuration: item.configuration,
+  sale_price: item.sale_price,
+  sale_currency: item.sale_currency,
+  thumb_id: item.thumb_id,
 });
 
 export const quantityInCart = (lines: readonly CartLine[], variantId: string): Dec =>
@@ -72,7 +97,14 @@ export function priceCart(lines: readonly CartLine[], discount: DiscountDraft, r
   }
   if (problem) return { cart: null, prices, problem };
   try {
-    const cart = calculateCart(lines.map((line, index) => ({ quantity: typedNumber(line.quantity) ?? 0, unitPrice: prices[index]!, discount: discountOf(line.discount) })), discountOf(discount));
+    const cart = calculateCart(
+      lines.map((line, index) => ({
+        quantity: typedNumber(line.quantity) ?? 0,
+        unitPrice: prices[index]!,
+        discount: discountOf(line.discount),
+      })),
+      discountOf(discount),
+    );
     return { cart, prices, problem: null };
   } catch (error) {
     if (error instanceof DomainError) return { cart: null, prices, problem: error.message };
@@ -86,7 +118,10 @@ export const cartPayload = (lines: readonly CartLine[], discount: DiscountDraft)
     const value = discountOf(draft);
     return value && { type: value.type, value: value.value.toFixed() };
   };
-  return { items: lines.map((line) => ({ variantId: line.item.id, quantity: line.quantity, discount: plain(line.discount) })), discount: plain(discount) };
+  return {
+    items: lines.map((line) => ({ variantId: line.item.id, quantity: line.quantity, discount: plain(line.discount) })),
+    discount: plain(discount),
+  };
 };
 
 const listeners = new Set<() => void>();
@@ -123,11 +158,18 @@ const subscribe = (listener: () => void): (() => void) => {
   };
 };
 
-export const saleStorage = (tenantId: string, userId: string) => ({ cart: `${DEVICE_PREFIX}cart:${tenantId}:${userId}`, pending: `${DEVICE_PREFIX}sale:${tenantId}:${userId}` });
+export const saleStorage = (tenantId: string, userId: string) => ({
+  cart: `${DEVICE_PREFIX}cart:${tenantId}:${userId}`,
+  pending: `${DEVICE_PREFIX}sale:${tenantId}:${userId}`,
+});
 
 /** Кошик переживає перезавантаження сторінки та зникнення мережі. Після виходу з облікового запису він стирається. */
 export function useCart(key: string) {
-  const state = useSyncExternalStore(subscribe, () => read(key), () => EMPTY_CART);
+  const state = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => EMPTY_CART,
+  );
   const update = useCallback(
     (change: (state: CartState) => CartState): CartState => {
       const next = change(read(key));

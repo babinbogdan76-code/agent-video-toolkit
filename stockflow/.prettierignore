@@ -6,3 +6,5 @@ public/sw.js
 playwright-report
 test-results
 prisma/migrations
+# Документи зверстано вручну: вирівняні таблиці з довгими комірками важко читати й порівнювати.
+*.md

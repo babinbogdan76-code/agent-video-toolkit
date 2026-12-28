@@ -34,7 +34,12 @@ export function Field({ label, hint, error, required, optional, className, hideL
         {label}
         {optional && <span className="font-normal text-muted-foreground"> (необов&apos;язково)</span>}
       </Label>
-      {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": describedBy || undefined, "aria-required": required || undefined })}
+      {children({
+        id,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": describedBy || undefined,
+        "aria-required": required || undefined,
+      })}
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-pretty text-muted-foreground">
           {hint}

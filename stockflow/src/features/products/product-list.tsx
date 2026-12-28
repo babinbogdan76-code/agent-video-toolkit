@@ -1,6 +1,17 @@
 "use client";
 
-import { Archive, ArchiveRestore, Ellipsis, FolderTree, ListChecks, Percent, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Ellipsis,
+  FolderTree,
+  ListChecks,
+  Percent,
+  Trash2,
+  TriangleAlert,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { POST } from "@/app/api/products/bulk/route";
@@ -14,7 +25,13 @@ import { useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StockLevel } from "@/features/products/stock-level";
@@ -75,14 +92,24 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
     <>
       <div className="mb-1 flex min-h-9 items-center justify-between gap-3 px-1">
         {selecting ? (
-          <Button variant="ghost" size="sm" onClick={() => setSelected(all ? new Set() : visible)} className="-ml-3 lg:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelected(all ? new Set() : visible)}
+            className="-ml-3 lg:hidden"
+          >
             {all ? "Зняти всі" : "Обрати всі"}
           </Button>
         ) : (
           <p className="text-xs text-muted-foreground">{formatCount(total, PRODUCTS_FORMS)}</p>
         )}
         {manage && (
-          <Button variant="ghost" size="sm" onClick={selecting ? stop : () => setSelecting(true)} className={cn("-mr-3 lg:hidden", !selecting && "text-muted-foreground")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={selecting ? stop : () => setSelecting(true)}
+            className={cn("-mr-3 lg:hidden", !selecting && "text-muted-foreground")}
+          >
             {selecting ? (
               "Готово"
             ) : (
@@ -107,16 +134,26 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
               </span>
               <span className="shrink-0 text-right">
                 <span className="block font-semibold tabular-nums">{priceOf(item)}</span>
-                <StockLevel quantity={item.quantity} unit={item.unit} low={item.low_count > 0} className="mt-0.5 text-xs" />
+                <StockLevel
+                  quantity={item.quantity}
+                  unit={item.unit}
+                  low={item.low_count > 0}
+                  className="mt-0.5 text-xs"
+                />
               </span>
             </>
           );
-          const layout = "flex w-full items-center gap-3 px-3.5 py-2.5 transition-colors active:bg-accent focus-visible:-outline-offset-2";
+          const layout =
+            "flex w-full items-center gap-3 px-3.5 py-2.5 transition-colors active:bg-accent focus-visible:-outline-offset-2";
           return (
             <li key={item.id} className="relative">
               {selecting ? (
                 <label className={cn(layout, "cursor-pointer", chosen.includes(item.id) && "bg-accent")}>
-                  <Checkbox checked={chosen.includes(item.id)} onCheckedChange={() => toggle(item.id)} aria-label={`Обрати «${item.name}»`} />
+                  <Checkbox
+                    checked={chosen.includes(item.id)}
+                    onCheckedChange={() => toggle(item.id)}
+                    aria-label={`Обрати «${item.name}»`}
+                  />
                   {content}
                 </label>
               ) : (
@@ -136,7 +173,11 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
             <tr>
               {manage && (
                 <TableHead className="w-10">
-                  <Checkbox checked={all ? true : chosen.length > 0 ? "indeterminate" : false} onCheckedChange={() => setSelected(all ? new Set() : visible)} aria-label="Обрати всі товари на сторінці" />
+                  <Checkbox
+                    checked={all ? true : chosen.length > 0 ? "indeterminate" : false}
+                    onCheckedChange={() => setSelected(all ? new Set() : visible)}
+                    aria-label="Обрати всі товари на сторінці"
+                  />
                 </TableHead>
               )}
               <TableHead>Товар</TableHead>
@@ -152,7 +193,11 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
               <TableRow key={item.id} data-selected={chosen.includes(item.id)}>
                 {manage && (
                   <TableCell>
-                    <Checkbox checked={chosen.includes(item.id)} onCheckedChange={() => toggle(item.id)} aria-label={`Обрати «${item.name}»`} />
+                    <Checkbox
+                      checked={chosen.includes(item.id)}
+                      onCheckedChange={() => toggle(item.id)}
+                      aria-label={`Обрати «${item.name}»`}
+                    />
                   </TableCell>
                 )}
                 <TableCell>
@@ -173,12 +218,20 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
                   </Link>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{item.category_name ?? "Без категорії"}</TableCell>
-                <TableCell numeric className="font-semibold">{priceOf(item)}</TableCell>
-                {showCosts && <TableCell numeric className="text-muted-foreground">{item.purchase_price ? formatMoney(item.purchase_price, item.purchase_currency) : "—"}</TableCell>}
+                <TableCell numeric className="font-semibold">
+                  {priceOf(item)}
+                </TableCell>
+                {showCosts && (
+                  <TableCell numeric className="text-muted-foreground">
+                    {item.purchase_price ? formatMoney(item.purchase_price, item.purchase_currency) : "—"}
+                  </TableCell>
+                )}
                 <TableCell numeric>
                   <StockLevel quantity={item.quantity} unit={item.unit} low={item.low_count > 0} />
                 </TableCell>
-                {showCosts && <TableCell numeric>{item.stock_cost ? formatMoney(item.stock_cost, "UAH") : "—"}</TableCell>}
+                {showCosts && (
+                  <TableCell numeric>{item.stock_cost ? formatMoney(item.stock_cost, "UAH") : "—"}</TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -228,12 +281,27 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="ghost" size="icon" aria-label="Скасувати вибір" onClick={stop} className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Скасувати вибір"
+            onClick={stop}
+            className="text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
+          >
             <X />
           </Button>
         </div>
       )}
-      {dialog && <BulkDialog kind={dialog} ids={chosen} categories={categories} suppliers={suppliers} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog && (
+        <BulkDialog
+          kind={dialog}
+          ids={chosen}
+          categories={categories}
+          suppliers={suppliers}
+          onClose={() => setDialog(null)}
+          onDone={done}
+        />
+      )}
     </>
   );
 }
@@ -241,17 +309,24 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
 const confirmCopy = (kind: "archive" | "restore" | "delete", one: boolean) =>
   ({
     archive: {
-      title: "Перенести в архів?", description: `${one ? "Товар зникне" : "Товари зникнуть"} з каталогу та продажу, а історія збережеться.`,
-      confirmLabel: "Перенести", success: one ? "Товар в архіві" : "Товари в архіві",
+      title: "Перенести в архів?",
+      description: `${one ? "Товар зникне" : "Товари зникнуть"} з каталогу та продажу, а історія збережеться.`,
+      confirmLabel: "Перенести",
+      success: one ? "Товар в архіві" : "Товари в архіві",
     },
     restore: {
-      title: "Повернути з архіву?", description: `${one ? "Товар знову з'явиться" : "Товари знову з'являться"} в каталозі та продажу.`,
-      confirmLabel: "Повернути", success: one ? "Товар повернуто в каталог" : "Товари повернуто в каталог",
+      title: "Повернути з архіву?",
+      description: `${one ? "Товар знову з'явиться" : "Товари знову з'являться"} в каталозі та продажу.`,
+      confirmLabel: "Повернути",
+      success: one ? "Товар повернуто в каталог" : "Товари повернуто в каталог",
     },
     delete: {
       title: one ? "Видалити товар назавжди?" : "Видалити товари назавжди?",
-      description: "Видалити можна лише товар, за яким не було жодної операції. Інакше перенесіть його в архів: історія збережеться.",
-      confirmLabel: "Видалити", success: one ? "Товар видалено" : "Товари видалено", destructive: true,
+      description:
+        "Видалити можна лише товар, за яким не було жодної операції. Інакше перенесіть його в архів: історія збережеться.",
+      confirmLabel: "Видалити",
+      success: one ? "Товар видалено" : "Товари видалено",
+      destructive: true,
     },
   })[kind];
 
@@ -267,18 +342,40 @@ interface BulkDialogProps {
 export function BulkDialog({ kind, ids, categories, suppliers, onClose, onDone }: BulkDialogProps) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
-  const options: ActionOptions<typeof POST> = { success: "Зміни збережено", onSuccess: onDone, onProblem: (problem) => (setError(problem.message), problem.status === 422) };
+  const options: ActionOptions<typeof POST> = {
+    success: "Зміни збережено",
+    onSuccess: onDone,
+    onProblem: (problem) => (setError(problem.message), problem.status === 422),
+  };
   const action = useAction<typeof POST>("POST", "/api/products/bulk", options);
 
   if (kind === "archive" || kind === "restore" || kind === "delete") {
-    return <ConfirmAction<typeof POST> {...confirmCopy(kind, ids.length === 1)} open onOpenChange={(open) => !open && onClose()} method="POST" url="/api/products/bulk" body={{ action: kind, ids }} onSuccess={onDone} />;
+    return (
+      <ConfirmAction<typeof POST>
+        {...confirmCopy(kind, ids.length === 1)}
+        open
+        onOpenChange={(open) => !open && onClose()}
+        method="POST"
+        url="/api/products/bulk"
+        body={{ action: kind, ids }}
+        onSuccess={onDone}
+      />
+    );
   }
   const count = formatCount(ids.length, PRODUCTS_FORMS);
   const copy = {
     category: { title: "Змінити категорію", label: "Нова категорія" },
     supplier: { title: "Змінити постачальника", label: "Новий постачальник" },
-    price: { title: "Змінити ціну продажу", label: "На скільки відсотків", hint: "Наприклад, 10 підвищить ціни на 10 %, а -5 знизить на 5 %. Результат округлюється до копійок." },
-    minStock: { title: "Мінімальний залишок", label: "Нове значення для кожного варіанта", hint: "Застосунок попередить, коли товару стане стільки або менше." },
+    price: {
+      title: "Змінити ціну продажу",
+      label: "На скільки відсотків",
+      hint: "Наприклад, 10 підвищить ціни на 10 %, а -5 знизить на 5 %. Результат округлюється до копійок.",
+    },
+    minStock: {
+      title: "Мінімальний залишок",
+      label: "Нове значення для кожного варіанта",
+      hint: "Застосунок попередить, коли товару стане стільки або менше.",
+    },
   }[kind];
   const submit = (): void => {
     setError(undefined);
@@ -320,7 +417,14 @@ export function BulkDialog({ kind, ids, categories, suppliers, onClose, onDone }
               </Select>
             ) : (
               // Від'ємне число неможливо ввести на цифровій клавіатурі iPhone, тому для відсотка вона звичайна.
-              <NumberInput {...control} inputMode={kind === "price" ? "text" : "decimal"} suffix={kind === "price" ? "%" : undefined} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
+              <NumberInput
+                {...control}
+                inputMode={kind === "price" ? "text" : "decimal"}
+                suffix={kind === "price" ? "%" : undefined}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                autoFocus
+              />
             )
           }
         </Field>

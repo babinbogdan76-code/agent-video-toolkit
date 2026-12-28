@@ -6,7 +6,10 @@ import { notFound } from "@/server/errors";
 const CANCELLED = "cancelled";
 
 const findOperation = (tx: Tx, ctx: RequestContext, key: string) =>
-  tx.idempotencyKey.findUnique({ where: { tenantId_key: { tenantId: ctx.tenantId, key } }, select: { userId: true, operation: true, response: true } });
+  tx.idempotencyKey.findUnique({
+    where: { tenantId_key: { tenantId: ctx.tenantId, key } },
+    select: { userId: true, operation: true, response: true },
+  });
 
 /**
  * Стан операції за її ключем. Коли зв'язок обірвався посеред запиту, застосунок спершу питає, чи операція
@@ -15,7 +18,8 @@ const findOperation = (tx: Tx, ctx: RequestContext, key: string) =>
 export function operationStatus(ctx: RequestContext, key: string) {
   return withTenant(ctx.tenantId, async (tx) => {
     const operation = await findOperation(tx, ctx, key);
-    if (!operation || operation.userId !== ctx.userId || operation.operation === CANCELLED) return { status: "unknown" as const };
+    if (!operation || operation.userId !== ctx.userId || operation.operation === CANCELLED)
+      return { status: "unknown" as const };
     return { status: "done" as const, operation: operation.operation, response: operation.response };
   });
 }
@@ -33,6 +37,8 @@ export function cancelOperation(ctx: RequestContext, key: string) {
     if (reserved === 1) return { status: "cancelled" as const };
     const operation = await findOperation(tx, ctx, key);
     if (!operation || operation.userId !== ctx.userId) throw notFound("Операцію");
-    return operation.operation === CANCELLED ? { status: "cancelled" as const } : { status: "done" as const, operation: operation.operation, response: operation.response };
+    return operation.operation === CANCELLED
+      ? { status: "cancelled" as const }
+      : { status: "done" as const, operation: operation.operation, response: operation.response };
   });
 }

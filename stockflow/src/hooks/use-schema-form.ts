@@ -10,12 +10,22 @@ import type { ApiError } from "@/lib/api";
 export type SchemaForm<S extends z.ZodType<unknown, FieldValues>> = UseFormReturn<z.input<S>, unknown, z.output<S>>;
 
 /** Форма, яку перевіряє та сама схема, що й сервер. */
-export function useSchemaForm<S extends z.ZodType<unknown, FieldValues>>(schema: S, defaultValues: DefaultValues<z.input<S>>): SchemaForm<S> {
-  return useForm<z.input<S>, unknown, z.output<S>>({ resolver: zodResolver(schema), defaultValues, shouldFocusError: true });
+export function useSchemaForm<S extends z.ZodType<unknown, FieldValues>>(
+  schema: S,
+  defaultValues: DefaultValues<z.input<S>>,
+): SchemaForm<S> {
+  return useForm<z.input<S>, unknown, z.output<S>>({
+    resolver: zodResolver(schema),
+    defaultValues,
+    shouldFocusError: true,
+  });
 }
 
 /** Показує помилки сервера біля полів. Повертає true, якщо загальне повідомлення вже не потрібне. */
-export function applyFieldErrors<V extends FieldValues, T>(form: UseFormReturn<V, unknown, T>, error: ApiError): boolean {
+export function applyFieldErrors<V extends FieldValues, T>(
+  form: UseFormReturn<V, unknown, T>,
+  error: ApiError,
+): boolean {
   const fields = Object.entries(error.fields);
   if (fields.length === 0) return false;
   for (const [name, message] of fields) form.setError(name as Path<V>, { type: "server", message });

@@ -11,8 +11,15 @@ export default async function NotificationSettingsPage() {
   const values = await withTenant(ctx.tenantId, (tx) =>
     tx.settings.findFirstOrThrow({
       select: {
-        notifyLowStock: true, notifyOutOfStock: true, notifySlowMoving: true, notifyPurchases: true, notifyInventory: true, notifyFailures: true, notifySystem: true,
-        reminderFrequency: true, slowMovingDays: true,
+        notifyLowStock: true,
+        notifyOutOfStock: true,
+        notifySlowMoving: true,
+        notifyPurchases: true,
+        notifyInventory: true,
+        notifyFailures: true,
+        notifySystem: true,
+        reminderFrequency: true,
+        slowMovingDays: true,
       },
     }),
   );

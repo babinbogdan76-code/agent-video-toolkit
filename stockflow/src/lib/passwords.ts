@@ -5,10 +5,33 @@ export const PASSWORD_MAX = 128;
 
 /** Найпоширеніші паролі достатньої довжини. Їх пробують першими під час підбору. */
 const COMMON = new Set([
-  "1234567890", "0123456789", "12345678910", "0987654321", "1111111111", "0000000000", "1q2w3e4r5t", "1qaz2wsx3edc",
-  "qwertyuiop", "qwerty1234", "qwerty12345", "qwerty123456", "password12", "password123", "password1234", "passw0rd123",
-  "iloveyou123", "administrator", "admin12345", "admin123456", "stockflow123", "ukraine2024", "ukraine2025", "ukraine2026",
-  "йцукенгшщз", "пароль1234", "пароль12345",
+  "1234567890",
+  "0123456789",
+  "12345678910",
+  "0987654321",
+  "1111111111",
+  "0000000000",
+  "1q2w3e4r5t",
+  "1qaz2wsx3edc",
+  "qwertyuiop",
+  "qwerty1234",
+  "qwerty12345",
+  "qwerty123456",
+  "password12",
+  "password123",
+  "password1234",
+  "passw0rd123",
+  "iloveyou123",
+  "administrator",
+  "admin12345",
+  "admin123456",
+  "stockflow123",
+  "ukraine2024",
+  "ukraine2025",
+  "ukraine2026",
+  "йцукенгшщз",
+  "пароль1234",
+  "пароль12345",
 ]);
 
 export const passwordSchema = z

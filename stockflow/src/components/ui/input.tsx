@@ -6,5 +6,7 @@ export const controlClass =
   "h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-1 focus-visible:-outline-offset-1 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:outline-destructive lg:h-10 lg:text-sm";
 
 export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
-  return <input type={type} data-slot="input" className={cn(controlClass, "read-only:bg-muted", className)} {...props} />;
+  return (
+    <input type={type} data-slot="input" className={cn(controlClass, "read-only:bg-muted", className)} {...props} />
+  );
 }

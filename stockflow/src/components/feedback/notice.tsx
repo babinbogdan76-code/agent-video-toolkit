@@ -19,7 +19,11 @@ interface NoticeProps extends Omit<React.ComponentProps<"div">, "title"> {
 export function Notice({ kind = "info", title, actions, className, children, ...props }: NoticeProps) {
   const { icon: Icon, className: tone } = KINDS[kind];
   return (
-    <div role={kind === "danger" ? "alert" : "status"} className={cn("flex gap-3 rounded-2xl px-4 py-3 text-sm", tone, className)} {...props}>
+    <div
+      role={kind === "danger" ? "alert" : "status"}
+      className={cn("flex gap-3 rounded-2xl px-4 py-3 text-sm", tone, className)}
+      {...props}
+    >
       <Icon aria-hidden className="mt-px size-5 shrink-0" />
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}

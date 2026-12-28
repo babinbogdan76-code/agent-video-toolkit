@@ -2,7 +2,8 @@ import Link from "next/link";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const pillRow = "-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0";
+export const pillRow =
+  "-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0";
 
 export const pillClass = (active: boolean): string =>
   cn(
@@ -11,13 +12,33 @@ export const pillClass = (active: boolean): string =>
   );
 
 /** Вибір одного стану списку. Кількість праворуч показує, чи варто туди заходити. */
-export function LinkPills({ label, items, className }: { label: string; items: { key: string; label: string; href: string; count?: number; active: boolean }[]; className?: string }) {
+export function LinkPills({
+  label,
+  items,
+  className,
+}: {
+  label: string;
+  items: { key: string; label: string; href: string; count?: number; active: boolean }[];
+  className?: string;
+}) {
   return (
     <nav aria-label={label} className={cn(pillRow, className)}>
       {items.map((item) => (
-        <Link key={item.key} href={item.href} replace scroll={false} prefetch={false} aria-current={item.active ? "true" : undefined} className={pillClass(item.active)}>
+        <Link
+          key={item.key}
+          href={item.href}
+          replace
+          scroll={false}
+          prefetch={false}
+          aria-current={item.active ? "true" : undefined}
+          className={pillClass(item.active)}
+        >
           {item.label}
-          {item.count !== undefined && <span className={cn("tabular-nums", item.active ? "opacity-75" : "text-muted-foreground")}>{formatNumber(item.count)}</span>}
+          {item.count !== undefined && (
+            <span className={cn("tabular-nums", item.active ? "opacity-75" : "text-muted-foreground")}>
+              {formatNumber(item.count)}
+            </span>
+          )}
         </Link>
       ))}
     </nav>

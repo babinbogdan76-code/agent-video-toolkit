@@ -37,12 +37,21 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
   const result = (item: InventoryListItem) => {
     if (item.status !== "COMPLETED" || item.surplus_value === null || item.shortage_value === null) return null;
     const value = dec(item.surplus_value).minus(dec(item.shortage_value));
-    return value.isZero() ? "без втрат" : <span className={value.isNegative() ? "text-destructive" : undefined}>{formatMoney(value, "UAH", { sign: true })}</span>;
+    return value.isZero() ? (
+      "без втрат"
+    ) : (
+      <span className={value.isNegative() ? "text-destructive" : undefined}>
+        {formatMoney(value, "UAH", { sign: true })}
+      </span>
+    );
   };
 
   return (
     <>
-      <PageHeader title="Інвентаризація" actions={canCount && list.total > 0 && <StartInventoryButton warehouses={warehouses} categories={categories} />} />
+      <PageHeader
+        title="Інвентаризація"
+        actions={canCount && list.total > 0 && <StartInventoryButton warehouses={warehouses} categories={categories} />}
+      />
       {list.total > 0 ? (
         <Stack>
           {active.length > 0 && (
@@ -50,10 +59,15 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
               <ul className="divide-y">
                 {active.map((item) => (
                   <li key={item.id}>
-                    <Link href={`/inventory/${item.id}`} className="block px-4 py-3.5 transition-colors hover:bg-accent/60 active:bg-accent">
+                    <Link
+                      href={`/inventory/${item.id}`}
+                      className="block px-4 py-3.5 transition-colors hover:bg-accent/60 active:bg-accent"
+                    >
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="font-semibold">{item.number}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums">{formatDate(item.started_at, timezone)}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatDate(item.started_at, timezone)}
+                        </span>
                       </span>
                       <span className="mt-0.5 mb-2.5 block text-sm text-muted-foreground">{scopeOf(item)}</span>
                       <CountProgress counted={item.counted} items={item.items} />
@@ -106,11 +120,17 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
                     {past.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="font-medium whitespace-nowrap">
-                          <Link href={`/inventory/${item.id}`} prefetch={false} className="rounded underline-offset-4 hover:underline">
+                          <Link
+                            href={`/inventory/${item.id}`}
+                            prefetch={false}
+                            className="rounded underline-offset-4 hover:underline"
+                          >
                             {item.number}
                           </Link>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{formatDate(item.started_at, timezone)}</TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                          {formatDate(item.started_at, timezone)}
+                        </TableCell>
                         <TableCell>{scopeOf(item)}</TableCell>
                         <TableCell>
                           <InventoryStatusBadge status={item.status} />
@@ -132,7 +152,11 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
           <Pagination pathname="/inventory" params={{}} page={query.page} pageSize={list.pageSize} total={list.total} />
         </Stack>
       ) : (
-        <EmptyState icon={ClipboardList} title="Інвентаризацій ще не було" description="Порахуйте товар на полицях, і система покаже нестачі, надлишки та їхню вартість. Залишки зміняться лише після вашого підтвердження.">
+        <EmptyState
+          icon={ClipboardList}
+          title="Інвентаризацій ще не було"
+          description="Порахуйте товар на полицях, і система покаже нестачі, надлишки та їхню вартість. Залишки зміняться лише після вашого підтвердження."
+        >
           {canCount && <StartInventoryButton wide warehouses={warehouses} categories={categories} />}
         </EmptyState>
       )}

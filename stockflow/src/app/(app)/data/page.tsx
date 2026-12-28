@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: "Імпорт та експорт" };
 export default async function DataPage() {
   const ctx = await requireAnyPermission("data.import", "data.export");
   const datasets = can(ctx, "data.export")
-    ? EXPORT_DATASETS.filter((dataset) => dataset.permissions.every((key) => can(ctx, key))).map(({ key, name, description, period }) => ({ key, name, description, period }))
+    ? EXPORT_DATASETS.filter((dataset) => dataset.permissions.every((key) => can(ctx, key))).map(
+        ({ key, name, description, period }) => ({ key, name, description, period }),
+      )
     : [];
   return (
     <>
@@ -22,7 +24,8 @@ export default async function DataPage() {
         {can(ctx, "data.import") && (
           <Section title="Імпорт товарів">
             <p className="text-sm text-pretty">
-              Завантажте таблицю Excel або CSV із товарами. Спершу ви побачите, що буде додано, що зміниться і де помилки. Без вашого підтвердження каталог не зміниться.
+              Завантажте таблицю Excel або CSV із товарами. Спершу ви побачите, що буде додано, що зміниться і де
+              помилки. Без вашого підтвердження каталог не зміниться.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild>

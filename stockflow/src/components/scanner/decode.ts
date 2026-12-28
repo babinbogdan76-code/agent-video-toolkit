@@ -15,7 +15,10 @@ export function loadDecoder(): Promise<typeof Reader> {
   library ??= import("zxing-wasm/reader")
     .then(async (reader) => {
       const wasm = new URL("zxing-wasm/reader/zxing_reader.wasm", import.meta.url).href;
-      await reader.prepareZXingModule({ overrides: { locateFile: (file: string) => (file.endsWith(".wasm") ? wasm : file) }, fireImmediately: true });
+      await reader.prepareZXingModule({
+        overrides: { locateFile: (file: string) => (file.endsWith(".wasm") ? wasm : file) },
+        fireImmediately: true,
+      });
       return reader;
     })
     .catch((error: unknown) => {

@@ -22,17 +22,57 @@ export interface ActivePeriod {
 const MIN_DAY = "2000-01-01";
 const MAX_DAY = "2100-12-31";
 
-export function RangeFields({ from, to, onChange }: { from: string; to: string; onChange: (range: { from: string; to: string }) => void }) {
+export function RangeFields({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (range: { from: string; to: string }) => void;
+}) {
   return (
     <div className="grid grid-cols-2 gap-3">
-      <Field label="Від">{(control) => <Input {...control} type="date" min={MIN_DAY} max={to || MAX_DAY} value={from} onChange={(event) => onChange({ from: event.target.value, to })} />}</Field>
-      <Field label="До">{(control) => <Input {...control} type="date" min={from || MIN_DAY} max={MAX_DAY} value={to} onChange={(event) => onChange({ from, to: event.target.value })} />}</Field>
+      <Field label="Від">
+        {(control) => (
+          <Input
+            {...control}
+            type="date"
+            min={MIN_DAY}
+            max={to || MAX_DAY}
+            value={from}
+            onChange={(event) => onChange({ from: event.target.value, to })}
+          />
+        )}
+      </Field>
+      <Field label="До">
+        {(control) => (
+          <Input
+            {...control}
+            type="date"
+            min={from || MIN_DAY}
+            max={MAX_DAY}
+            value={to}
+            onChange={(event) => onChange({ from, to: event.target.value })}
+          />
+        )}
+      </Field>
     </div>
   );
 }
 
 /** Вибір довільного періоду. */
-export function RangeDialog({ from, to, onClose, onApply }: { from: string; to: string; onClose: () => void; onApply: (range: { from: string; to: string }) => void }) {
+export function RangeDialog({
+  from,
+  to,
+  onClose,
+  onApply,
+}: {
+  from: string;
+  to: string;
+  onClose: () => void;
+  onApply: (range: { from: string; to: string }) => void;
+}) {
   const [range, setRange] = useState({ from, to });
   const complete = Boolean(range.from && range.to);
   return (
@@ -63,7 +103,15 @@ export function RangeDialog({ from, to, onClose, onApply }: { from: string; to: 
 }
 
 /** Періоди в один дотик. На вузькому екрані рядок прокручується пальцем. */
-export function PeriodTabs({ value, fallback = "30d", className }: { value: ActivePeriod; fallback?: PeriodKey; className?: string }) {
+export function PeriodTabs({
+  value,
+  fallback = "30d",
+  className,
+}: {
+  value: ActivePeriod;
+  fallback?: PeriodKey;
+  className?: string;
+}) {
   const { apply, pending } = useFilters();
   const [choosing, setChoosing] = useState(false);
   const select = (key: PeriodKey): void => {
@@ -83,7 +131,13 @@ export function PeriodTabs({ value, fallback = "30d", className }: { value: Acti
               onClick={() => select(key)}
               ref={(node) => {
                 // Вибраний період завжди видно, навіть якщо він у кінці рядка.
-                if (active && node && node.parentElement && node.offsetLeft + node.offsetWidth > node.parentElement.clientWidth) node.parentElement.scrollLeft = node.offsetLeft - 16;
+                if (
+                  active &&
+                  node &&
+                  node.parentElement &&
+                  node.offsetLeft + node.offsetWidth > node.parentElement.clientWidth
+                )
+                  node.parentElement.scrollLeft = node.offsetLeft - 16;
               }}
               className={pillClass(active)}
             >
@@ -93,7 +147,14 @@ export function PeriodTabs({ value, fallback = "30d", className }: { value: Acti
           );
         })}
       </div>
-      {choosing && <RangeDialog from={value.from} to={value.to} onClose={() => setChoosing(false)} onApply={(range) => apply({ period: "custom", ...range })} />}
+      {choosing && (
+        <RangeDialog
+          from={value.from}
+          to={value.to}
+          onClose={() => setChoosing(false)}
+          onApply={(range) => apply({ period: "custom", ...range })}
+        />
+      )}
     </>
   );
 }

@@ -22,7 +22,10 @@ export default async function WelcomePage() {
   }
   return (
     <AuthScreen title="Немає доступу до організації">
-      <Notice className="mb-4">Ви увійшли як {user.email}, але вас не додано до жодної організації або доступ вимкнено. Попросіть власника надіслати запрошення.</Notice>
+      <Notice className="mb-4">
+        Ви увійшли як {user.email}, але вас не додано до жодної організації або доступ вимкнено. Попросіть власника
+        надіслати запрошення.
+      </Notice>
       <SignOutButton />
     </AuthScreen>
   );

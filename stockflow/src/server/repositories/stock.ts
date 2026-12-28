@@ -37,9 +37,26 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
   const sort = query.sort === "costDesc" && !showCosts ? "name" : query.sort;
   const rows = await tx.$queryRaw<
     {
-      id: string; product_id: string; product_name: string; unit: Unit; sku: string; barcode: string | null; color: string | null; size: string | null; model: string | null;
-      configuration: string | null; storage_location: string | null; category_name: string | null; min_stock: Prisma.Decimal; quantity: Prisma.Decimal; cost: Prisma.Decimal;
-      sale_price: Prisma.Decimal; sale_currency: "UAH" | "USD" | "EUR" | "CNY"; idle_days: number | null; thumb_id: string | null; total_rows: number;
+      id: string;
+      product_id: string;
+      product_name: string;
+      unit: Unit;
+      sku: string;
+      barcode: string | null;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
+      storage_location: string | null;
+      category_name: string | null;
+      min_stock: Prisma.Decimal;
+      quantity: Prisma.Decimal;
+      cost: Prisma.Decimal;
+      sale_price: Prisma.Decimal;
+      sale_currency: "UAH" | "USD" | "EUR" | "CNY";
+      idle_days: number | null;
+      thumb_id: string | null;
+      total_rows: number;
     }[]
   >`
     WITH f AS (
@@ -61,7 +78,10 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
       ${query.stock === "slow" ? Prisma.sql`EXTRACT(DAY FROM now() - ${lastSoldAt(ctx.tenantId, Prisma.sql`page.id`)})::int` : Prisma.sql`NULL::int`} AS idle_days,
       (SELECT a.id FROM attachments a WHERE a.tenant_id = ${ctx.tenantId}::uuid AND a.product_id = page.product_id ORDER BY a.sort_order, a.id LIMIT 1) AS thumb_id
     FROM page LEFT JOIN categories c ON c.id = page.category_id ORDER BY page.position`;
-  return { total: rows[0]?.total_rows ?? 0, items: json(rows).map((row) => ({ ...row, cost: showCosts ? row.cost : null })) };
+  return {
+    total: rows[0]?.total_rows ?? 0,
+    items: json(rows).map((row) => ({ ...row, cost: showCosts ? row.cost : null })),
+  };
 }
 export type StockListItem = Awaited<ReturnType<typeof listStock>>["items"][number];
 
@@ -81,7 +101,18 @@ export interface StockTotals {
 
 /** Підсумок складу. Кількість низьких і нульових залишків збігається з тим, що покаже каталог після натискання. */
 export async function stockTotals(tx: Tx, ctx: RequestContext, warehouseId?: string): Promise<StockTotals> {
-  const rows = await tx.$queryRaw<{ products: number; units: Prisma.Decimal; low: number; out: number; negative: number; cost: Prisma.Decimal; potential: Prisma.Decimal; without_rate: number }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      products: number;
+      units: Prisma.Decimal;
+      low: number;
+      out: number;
+      negative: number;
+      cost: Prisma.Decimal;
+      potential: Prisma.Decimal;
+      without_rate: number;
+    }[]
+  >`
     WITH stock AS (
       SELECT variant_id, SUM(quantity) AS quantity, SUM(total_cost) AS cost FROM stock_balances
       WHERE tenant_id = ${ctx.tenantId}::uuid AND ${warehouseId ? Prisma.sql`warehouse_id = ${warehouseId}::uuid` : Prisma.sql`true`} GROUP BY variant_id
@@ -104,12 +135,38 @@ export async function stockTotals(tx: Tx, ctx: RequestContext, warehouseId?: str
 }
 
 /** Журнал рухів. Сторінки за номером запису: нові операції не зсувають уже переглянуте. */
-export async function listMovements(tx: Tx, ctx: RequestContext, query: MovementListQuery, pageSize = MOVEMENTS_PAGE_SIZE) {
+export async function listMovements(
+  tx: Tx,
+  ctx: RequestContext,
+  query: MovementListQuery,
+  pageSize = MOVEMENTS_PAGE_SIZE,
+) {
   const rows = await tx.$queryRaw<
     {
-      id: string; seq: bigint; type: StockMovementType; quantity: Prisma.Decimal; unit_cost: Prisma.Decimal; total_cost: Prisma.Decimal; quantity_before: Prisma.Decimal; quantity_after: Prisma.Decimal;
-      reason: string | null; reference_type: StockReferenceType; reference_id: string | null; operation_id: string; occurred_at: Date; warehouse_name: string; user_name: string | null;
-      variant_id: string; product_id: string; product_name: string; unit: Unit; sku: string; color: string | null; size: string | null; model: string | null; configuration: string | null;
+      id: string;
+      seq: bigint;
+      type: StockMovementType;
+      quantity: Prisma.Decimal;
+      unit_cost: Prisma.Decimal;
+      total_cost: Prisma.Decimal;
+      quantity_before: Prisma.Decimal;
+      quantity_after: Prisma.Decimal;
+      reason: string | null;
+      reference_type: StockReferenceType;
+      reference_id: string | null;
+      operation_id: string;
+      occurred_at: Date;
+      warehouse_name: string;
+      user_name: string | null;
+      variant_id: string;
+      product_id: string;
+      product_name: string;
+      unit: Unit;
+      sku: string;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
     }[]
   >`
     SELECT m.id, m.seq, m.type::text AS type, m.quantity, m.unit_cost, m.total_cost, m.quantity_before, m.quantity_after, m.reason, m.reference_type::text AS reference_type,
@@ -129,7 +186,11 @@ export async function listMovements(tx: Tx, ctx: RequestContext, query: Movement
   const showCosts = can(ctx, "costs.view");
   const page = rows.slice(0, pageSize);
   return {
-    items: json(page).map((row) => ({ ...row, unit_cost: showCosts ? row.unit_cost : null, total_cost: showCosts ? row.total_cost : null })),
+    items: json(page).map((row) => ({
+      ...row,
+      unit_cost: showCosts ? row.unit_cost : null,
+      total_cost: showCosts ? row.total_cost : null,
+    })),
     next: rows.length > pageSize ? String(page.at(-1)!.seq) : null,
   };
 }
@@ -137,7 +198,8 @@ export type MovementListItem = Awaited<ReturnType<typeof listMovements>>["items"
 
 export const listWarehouses = (tx: Tx, archived = false) =>
   tx.warehouse.findMany({
-    where: archived ? {} : { archivedAt: null }, orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    where: archived ? {} : { archivedAt: null },
+    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     select: { id: true, name: true, address: true, isDefault: true, archivedAt: true },
   });
 export type WarehouseItem = Awaited<ReturnType<typeof listWarehouses>>[number];

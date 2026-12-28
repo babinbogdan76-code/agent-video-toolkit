@@ -2,7 +2,14 @@
 
 import type * as React from "react";
 import { useState } from "react";
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { type ActionOptions, useAction } from "@/hooks/use-action";
 import type { ApiMethod } from "@/lib/api";
@@ -22,7 +29,19 @@ interface ConfirmDialogProps {
   children?: React.ReactNode;
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel = "Скасувати", destructive, pending, onConfirm, trigger, children }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel,
+  cancelLabel = "Скасувати",
+  destructive,
+  pending,
+  onConfirm,
+  trigger,
+  children,
+}: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
@@ -51,7 +70,10 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
   );
 }
 
-interface ConfirmActionProps<H> extends Omit<ConfirmDialogProps, "open" | "onOpenChange" | "pending" | "onConfirm">, Pick<ActionOptions<H>, "success" | "onSuccess" | "refresh" | "idempotent"> {
+interface ConfirmActionProps<H>
+  extends
+    Omit<ConfirmDialogProps, "open" | "onOpenChange" | "pending" | "onConfirm">,
+    Pick<ActionOptions<H>, "success" | "onSuccess" | "refresh" | "idempotent"> {
   method: ApiMethod;
   url: string;
   body?: ApiBody<H>;
@@ -61,7 +83,18 @@ interface ConfirmActionProps<H> extends Omit<ConfirmDialogProps, "open" | "onOpe
 }
 
 /** Дія, яку треба підтвердити. Вікно закривається після відповіді сервера. */
-export function ConfirmAction<H>({ method, url, body, success, onSuccess, refresh, idempotent, open, onOpenChange, ...dialog }: ConfirmActionProps<H>) {
+export function ConfirmAction<H>({
+  method,
+  url,
+  body,
+  success,
+  onSuccess,
+  refresh,
+  idempotent,
+  open,
+  onOpenChange,
+  ...dialog
+}: ConfirmActionProps<H>) {
   const [internal, setInternal] = useState(false);
   const setOpen = onOpenChange ?? setInternal;
   const action = useAction<H>(method, url, {

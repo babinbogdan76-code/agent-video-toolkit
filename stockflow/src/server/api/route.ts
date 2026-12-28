@@ -43,7 +43,10 @@ interface Options<B, Q> {
   maxBytes?: number;
 }
 
-type Handler<T, B> = ((request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>) & {
+type Handler<T, B> = ((
+  request: NextRequest,
+  context: { params: Promise<Record<string, string>> },
+) => Promise<Response>) & {
   /** Типи запиту й відповіді для клієнта (див. src/lib/api.ts). Під час виконання не існують. */
   readonly __types?: { result: T; body: B };
 };
@@ -82,14 +85,23 @@ export function apiRoute<T, BS extends ZodType = ZodType<undefined>, QS extends 
       const result = await handler({ ctx, params: checkIds(await params), request, info, responseHeaders, ...parsed });
       return respond(result, responseHeaders);
     } catch (error) {
-      return fail(error, request, responseHeaders, ctx && options.failureTitle ? { ctx, title: options.failureTitle } : null);
+      return fail(
+        error,
+        request,
+        responseHeaders,
+        ctx && options.failureTitle ? { ctx, title: options.failureTitle } : null,
+      );
     }
   };
 }
 
 /** Публічний маршрут: вхід, реєстрація, відновлення пароля, запрошення. */
 export function publicRoute<T, BS extends ZodType = ZodType<undefined>, QS extends ZodType = ZodType<undefined>>(
-  options: Omit<Options<z.output<BS>, z.output<QS>>, "body" | "query"> & { body?: BS; query?: QS; /** Лише для тих, хто увійшов. */ signedIn?: boolean },
+  options: Omit<Options<z.output<BS>, z.output<QS>>, "body" | "query"> & {
+    body?: BS;
+    query?: QS;
+    /** Лише для тих, хто увійшов. */ signedIn?: boolean;
+  },
   handler: (args: Args<Record<string, string>, z.output<BS>, z.output<QS>, SessionUser | null>) => Promise<T>,
 ): Handler<T, z.input<BS>> {
   return async (request, { params }) => {
@@ -114,7 +126,9 @@ export function userRoute<T, BS extends ZodType = ZodType<undefined>>(
   options: Omit<Options<z.output<BS>, undefined>, "body" | "query"> & { body?: BS },
   handler: (args: Args<Record<string, string>, z.output<BS>, undefined, SessionUser>) => Promise<T>,
 ): Handler<T, z.input<BS>> {
-  return publicRoute({ ...options, signedIn: true }, ({ ctx, ...args }) => handler({ ...args, ctx: ctx!, query: undefined }));
+  return publicRoute({ ...options, signedIn: true }, ({ ctx, ...args }) =>
+    handler({ ...args, ctx: ctx!, query: undefined }),
+  );
 }
 
 export function requestInfo(request: NextRequest): RequestInfo {
@@ -160,7 +174,10 @@ export function forwardCookies(from: Headers, to: Headers): void {
   for (const cookie of from.getSetCookie()) to.append("set-cookie", cookie);
 }
 
-async function parseInput<B, Q>(request: NextRequest, options: Options<B, Q>): Promise<{ body: B; query: Q; operationKey: string }> {
+async function parseInput<B, Q>(
+  request: NextRequest,
+  options: Options<B, Q>,
+): Promise<{ body: B; query: Q; operationKey: string }> {
   const operationKey = request.headers.get("idempotency-key") ?? "";
   if (options.idempotent && !isUuid(operationKey)) {
     throw new AppError("VALIDATION", "Не вказано ключ операції. Оновіть сторінку і спробуйте ще раз.");
@@ -195,7 +212,8 @@ export function parseWith<T>(schema: ZodType<T>, value: unknown): T {
 
 /** Читає тіло частинами і зупиняється, щойно перевищено дозволений розмір. */
 export async function readLimited(request: Request, limit: number): Promise<Uint8Array> {
-  const tooLarge = (): AppError => new AppError("VALIDATION", `Завеликий запит: дозволено до ${Math.floor(limit / 1_000_000) || 1} МБ.`);
+  const tooLarge = (): AppError =>
+    new AppError("VALIDATION", `Завеликий запит: дозволено до ${Math.floor(limit / 1_000_000) || 1} МБ.`);
   if (Number(request.headers.get("content-length") ?? 0) > limit) throw tooLarge();
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
@@ -226,7 +244,6 @@ function checkIds(params: Record<string, string> | undefined): Record<string, st
   return params;
 }
 
-
 function respond(result: unknown, headers: Headers): Response {
   if (result instanceof Response) {
     for (const cookie of headers.getSetCookie()) result.headers.append("set-cookie", cookie);
@@ -245,7 +262,11 @@ function fail(
   const known = toAppError(error);
   if (known.code === "INTERNAL" || known.code === "UNAVAILABLE") {
     const requestId = request.headers.get("x-railway-request-id") ?? undefined;
-    logger.error("Помилка обробки запиту", error, { path: request.nextUrl.pathname, method: request.method, requestId });
+    logger.error("Помилка обробки запиту", error, {
+      path: request.nextUrl.pathname,
+      method: request.method,
+      requestId,
+    });
     if (failure) {
       after(async () => {
         const { notifyFailure } = await import("@/server/services/notifications");
@@ -258,7 +279,14 @@ function fail(
   headers.set("cache-control", "no-store");
   if (known.extra.retryAfter) headers.set("retry-after", String(known.extra.retryAfter));
   return NextResponse.json(
-    { error: { code: known.code, message: known.message, fields: known.extra.fields, details: toJson(known.extra.details) } },
+    {
+      error: {
+        code: known.code,
+        message: known.message,
+        fields: known.extra.fields,
+        details: toJson(known.extra.details),
+      },
+    },
     { status: known.status, headers },
   );
 }

@@ -90,7 +90,8 @@ const UNIQUE_MESSAGES: [match: string, field: string, message: string][] = [
 /** Перетворює будь-яку помилку на безпечну для показу. Невідомі повертаються як INTERNAL без подробиць. */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  if (error instanceof DomainError) return invalid(error.message, error.field ? { [error.field]: error.message } : undefined);
+  if (error instanceof DomainError)
+    return invalid(error.message, error.field ? { [error.field]: error.message } : undefined);
 
   const problem = databaseProblem(error);
   if (problem) {
@@ -118,7 +119,8 @@ export function toAppError(error: unknown): AppError {
 }
 
 export function isConnectionError(error: unknown): boolean {
-  const text = error instanceof Error ? `${error.name} ${error.message} ${(error as { code?: string }).code ?? ""}` : "";
+  const text =
+    error instanceof Error ? `${error.name} ${error.message} ${(error as { code?: string }).code ?? ""}` : "";
   return /P1001|P1002|P1008|P1017|P2024|P2028|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|Connection terminated|terminating connection|connection error and is not queryable|Client was closed|timeout exceeded when trying to connect|DatabaseNotReachable|SocketTimeout|the database system is/i.test(
     text,
   );

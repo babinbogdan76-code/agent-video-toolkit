@@ -61,7 +61,11 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   // Текст і ціни збереже чернетка, а вибрані фото пристрій не пам'ятає.
   useUnsavedGuard(photos.length > 0 && !form.formState.isSubmitSuccessful);
 
-  const shared = { idempotent: !product, refresh: false, onProblem: (error) => applyFieldErrors(form, error) } satisfies ActionOptions<unknown>;
+  const shared = {
+    idempotent: !product,
+    refresh: false,
+    onProblem: (error) => applyFieldErrors(form, error),
+  } satisfies ActionOptions<unknown>;
   const create = useAction<typeof POST>("POST", "/api/products", {
     ...shared,
     persist: `${DEVICE_PREFIX}product:${tenantId}:${userId}`,
@@ -70,7 +74,8 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
       if (photos.length > 0) {
         setUploading(true);
         const { failed } = await uploadPhotos(created.id, photos);
-        if (failed.length > 0) toast.error("Товар додано, але частина фото не завантажилася", { description: failed.join("\n") });
+        if (failed.length > 0)
+          toast.error("Товар додано, але частина фото не завантажилася", { description: failed.join("\n") });
       }
       toast.success("Товар додано");
       router.replace(`/products/${created.id}`);
@@ -89,8 +94,14 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   const action = product ? update : create;
   const unit = useWatch({ control: form.control, name: "unit" }) ?? "PCS";
   const many = variants.fields.length > 1;
-  const allCategories = [...categories, ...extraCategories.filter((item) => !categories.some((known) => known.id === item.id))];
-  const allSuppliers = [...suppliers, ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id))];
+  const allCategories = [
+    ...categories,
+    ...extraCategories.filter((item) => !categories.some((known) => known.id === item.id)),
+  ];
+  const allSuppliers = [
+    ...suppliers,
+    ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id)),
+  ];
 
   /** Пункт «Створити…» відкриває діалог, а поле лишається з попереднім значенням. */
   const choose = (name: "categoryId" | "supplierId", select: HTMLSelectElement): void => {
@@ -105,18 +116,43 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   const addVariant = (): void => {
     const last = form.getValues("variants").at(-1);
     // Ціни та облік зазвичай однакові для всіх варіантів, тому копіюються з попереднього.
-    const next: VariantFormValues = last ? { ...last, id: undefined, sku: "", barcode: "", color: "", size: "", model: "", configuration: "", openingQuantity: "" } : emptyVariant();
+    const next: VariantFormValues = last
+      ? {
+          ...last,
+          id: undefined,
+          sku: "",
+          barcode: "",
+          color: "",
+          size: "",
+          model: "",
+          configuration: "",
+          openingQuantity: "",
+        }
+      : emptyVariant();
     variants.append(next, { focusName: `variants.${variants.fields.length}.color` });
   };
 
   return (
-    <GuardedForm onSubmit={() => void form.handleSubmit((values) => void (product ? update.run(values) : create.run(values)))()}>
+    <GuardedForm
+      onSubmit={() => void form.handleSubmit((values) => void (product ? update.run(values) : create.run(values)))()}
+    >
       <Stack className="lg:max-w-4xl">
-        {!action.unconfirmed && <DraftNotice draft={draft}>{!product && photosEnabled && "Якщо ви вибирали фото, додайте їх ще раз."}</DraftNotice>}
+        {!action.unconfirmed && (
+          <DraftNotice draft={draft}>
+            {!product && photosEnabled && "Якщо ви вибирали фото, додайте їх ще раз."}
+          </DraftNotice>
+        )}
         <Unconfirmed action={action} what="товар" />
         <Section title="Про товар">
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField form={form} name="name" label="Назва" className="md:col-span-2" autoComplete="off" autoFocus={!product} />
+            <TextField
+              form={form}
+              name="name"
+              label="Назва"
+              className="md:col-span-2"
+              autoComplete="off"
+              autoFocus={!product}
+            />
             <SelectField
               form={form}
               name="categoryId"
@@ -149,7 +185,13 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
                 {can("suppliers.manage") && <option value={NEW}>Додати постачальника…</option>}
               </SelectField>
             )}
-            <SelectField form={form} name="unit" label="Одиниця виміру" disabled={product?.hasMovements} hint={product?.hasMovements ? "За товаром уже є операції, тому одиниця не змінюється." : undefined}>
+            <SelectField
+              form={form}
+              name="unit"
+              label="Одиниця виміру"
+              disabled={product?.hasMovements}
+              hint={product?.hasMovements ? "За товаром уже є операції, тому одиниця не змінюється." : undefined}
+            >
               {UNITS.map((value) => (
                 <option key={value} value={value}>
                   {UNIT_INFO[value].name} ({UNIT_INFO[value].short})
@@ -181,14 +223,29 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
         ))}
 
         <div>
-          <Button variant="outline" onClick={addVariant} disabled={variants.fields.length >= 200} className="h-auto min-h-11 max-w-full shrink py-2 whitespace-normal lg:min-h-10">
+          <Button
+            variant="outline"
+            onClick={addVariant}
+            disabled={variants.fields.length >= 200}
+            className="h-auto min-h-11 max-w-full shrink py-2 whitespace-normal lg:min-h-10"
+          >
             <Plus /> {many ? "Додати варіант" : "Є кілька кольорів, розмірів або моделей"}
           </Button>
-          {many && <p className="mt-2 px-1 text-xs text-muted-foreground">Кожен варіант має власний артикул, ціну та залишок.</p>}
+          {many && (
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
+              Кожен варіант має власний артикул, ціну та залишок.
+            </p>
+          )}
         </div>
 
         <Section title="Примітки">
-          <TextareaField form={form} name="notes" label="Примітки для себе" optional hint="Їх бачать лише працівники вашої організації." />
+          <TextareaField
+            form={form}
+            name="notes"
+            label="Примітки для себе"
+            optional
+            hint="Їх бачать лише працівники вашої організації."
+          />
         </Section>
       </Stack>
 
@@ -214,7 +271,10 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
           onClose={() => setDialog(null)}
           onSaved={(category) => {
             const parent = allCategories.find((item) => item.id === category.parentId);
-            setExtraCategories((items) => [...items, { ...category, name: parent ? `${parent.name} / ${category.name}` : category.name }]);
+            setExtraCategories((items) => [
+              ...items,
+              { ...category, name: parent ? `${parent.name} / ${category.name}` : category.name },
+            ]);
             setTimeout(() => form.setValue("categoryId", category.id, { shouldDirty: true }));
           }}
         />
@@ -267,26 +327,84 @@ function VariantSection({ form, index, title, many, unit, rates, isNew, onRemove
           </>
         )}
         <PriceField form={form} name={field("salePrice")} currencyName={field("saleCurrency")} label="Ціна продажу" />
-        {can("costs.view") && <PriceField form={form} name={field("purchasePrice")} currencyName={field("purchaseCurrency")} label="Закупівельна ціна" optional />}
+        {can("costs.view") && (
+          <PriceField
+            form={form}
+            name={field("purchasePrice")}
+            currencyName={field("purchaseCurrency")}
+            label="Закупівельна ціна"
+            optional
+          />
+        )}
         {can("costs.view") && <PriceHint form={form} index={index} rates={rates} />}
         {isNew && can("stock.adjust") && (
-          <NumberField form={form} name={field("openingQuantity")} label="Зараз у наявності" optional suffix={unit} placeholder="0" hint="Потрапить на основний склад як надходження." />
+          <NumberField
+            form={form}
+            name={field("openingQuantity")}
+            label="Зараз у наявності"
+            optional
+            suffix={unit}
+            placeholder="0"
+            hint="Потрапить на основний склад як надходження."
+          />
         )}
-        <NumberField form={form} name={field("minStock")} label="Мінімальний залишок" optional suffix={unit} hint="Попередимо, коли товару стане стільки або менше." />
+        <NumberField
+          form={form}
+          name={field("minStock")}
+          label="Мінімальний залишок"
+          optional
+          suffix={unit}
+          hint="Попередимо, коли товару стане стільки або менше."
+        />
         <BarcodeField form={form} name={field("barcode")} />
-        <TextField form={form} name={field("sku")} label="Артикул (SKU)" placeholder={isNew ? "Створиться автоматично" : undefined} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-        <TextField form={form} name={field("storageLocation")} label="Місце зберігання" optional placeholder="Наприклад, стелаж 2, полиця 3" autoComplete="off" />
-        <NumberField form={form} name={field("weightKg")} label="Вага одиниці" optional suffix="кг" hint="Для розподілу доставки за вагою." />
+        <TextField
+          form={form}
+          name={field("sku")}
+          label="Артикул (SKU)"
+          placeholder={isNew ? "Створиться автоматично" : undefined}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+        />
+        <TextField
+          form={form}
+          name={field("storageLocation")}
+          label="Місце зберігання"
+          optional
+          placeholder="Наприклад, стелаж 2, полиця 3"
+          autoComplete="off"
+        />
+        <NumberField
+          form={form}
+          name={field("weightKg")}
+          label="Вага одиниці"
+          optional
+          suffix="кг"
+          hint="Для розподілу доставки за вагою."
+        />
       </div>
     </Section>
   );
 }
 
 /** Націнка рахується одразу під час введення цін. */
-function PriceHint({ form, index, rates }: { form: SchemaForm<typeof productSchema>; index: number; rates: RateTable }) {
+function PriceHint({
+  form,
+  index,
+  rates,
+}: {
+  form: SchemaForm<typeof productSchema>;
+  index: number;
+  rates: RateTable;
+}) {
   const [salePrice, saleCurrency, purchasePrice, purchaseCurrency] = useWatch({
     control: form.control,
-    name: [`variants.${index}.salePrice`, `variants.${index}.saleCurrency`, `variants.${index}.purchasePrice`, `variants.${index}.purchaseCurrency`],
+    name: [
+      `variants.${index}.salePrice`,
+      `variants.${index}.saleCurrency`,
+      `variants.${index}.purchasePrice`,
+      `variants.${index}.purchaseCurrency`,
+    ],
   });
   const parse = (value: string | null | undefined) => {
     const text = cleanNumber(value ?? "");
@@ -305,10 +423,13 @@ function PriceHint({ form, index, rates }: { form: SchemaForm<typeof productSche
   return (
     <p className="rounded-xl bg-muted px-3.5 py-2.5 text-sm md:col-span-2">
       {profit.isNegative() ? (
-        <span className="font-medium text-destructive">Ціна продажу нижча за закупівельну на {formatMoney(profit.abs(), "UAH")}.</span>
+        <span className="font-medium text-destructive">
+          Ціна продажу нижча за закупівельну на {formatMoney(profit.abs(), "UAH")}.
+        </span>
       ) : (
         <>
-          З одиниці лишається <b className="font-semibold tabular-nums">{formatMoney(profit, "UAH")}</b>. Націнка {formatPercent(markup(price, cost))}, маржа {formatPercent(margin(price, cost))}.
+          З одиниці лишається <b className="font-semibold tabular-nums">{formatMoney(profit, "UAH")}</b>. Націнка{" "}
+          {formatPercent(markup(price, cost))}, маржа {formatPercent(margin(price, cost))}.
         </>
       )}
     </p>

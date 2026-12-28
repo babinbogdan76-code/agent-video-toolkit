@@ -18,15 +18,24 @@ import { SUPPLIERS_PAGE_SIZE, listSuppliers } from "@/server/services/suppliers"
 
 export const metadata: Metadata = { title: "Постачальники" };
 
-const querySchema = z.object({ q: z.string().trim().max(100).catch(""), archived: z.literal("1").optional().catch(undefined), page });
+const querySchema = z.object({
+  q: z.string().trim().max(100).catch(""),
+  archived: z.literal("1").optional().catch(undefined),
+  page,
+});
 const PURCHASES_FORMS = ["закупівля", "закупівлі", "закупівель"] as const;
 
 export default async function SuppliersPage({ searchParams }: PageProps<"/suppliers">) {
   const ctx = await requirePage("suppliers.view");
   const query = querySchema.parse(await searchParams);
-  const list = await withTenant(ctx.tenantId, (tx) => listSuppliers(tx, ctx, { ...query, archived: Boolean(query.archived) }));
+  const list = await withTenant(ctx.tenantId, (tx) =>
+    listSuppliers(tx, ctx, { ...query, archived: Boolean(query.archived) }),
+  );
   const manage = can(ctx, "suppliers.manage");
-  const debt = (value: string | null) => (value && dec(value).greaterThan(0) ? <span className="font-medium text-warning">борг {formatMoney(value)}</span> : null);
+  const debt = (value: string | null) =>
+    value && dec(value).greaterThan(0) ? (
+      <span className="font-medium text-warning">борг {formatMoney(value)}</span>
+    ) : null;
   const showMoney = can(ctx, "purchases.view");
 
   return (
@@ -64,7 +73,11 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     {!item.contact_name && !item.phone && formatCount(item.product_count, PRODUCTS_FORMS)}
                   </>
                 }
-                value={item.purchased_base && !dec(item.purchased_base).isZero() ? formatMoney(item.purchased_base) : undefined}
+                value={
+                  item.purchased_base && !dec(item.purchased_base).isZero()
+                    ? formatMoney(item.purchased_base)
+                    : undefined
+                }
                 detail={debt(item.debt_base)}
                 chevron
               />
@@ -98,11 +111,18 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     {showMoney && (
                       <TableCell numeric>
                         {formatMoney(item.purchased_base)}
-                        <span className="block text-xs text-muted-foreground">{formatCount(item.purchase_count, PURCHASES_FORMS)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatCount(item.purchase_count, PURCHASES_FORMS)}
+                        </span>
                       </TableCell>
                     )}
                     {showMoney && (
-                      <TableCell numeric className={dec(item.debt_base).greaterThan(0) ? "font-medium text-warning" : "text-muted-foreground"}>
+                      <TableCell
+                        numeric
+                        className={
+                          dec(item.debt_base).greaterThan(0) ? "font-medium text-warning" : "text-muted-foreground"
+                        }
+                      >
                         {dec(item.debt_base).greaterThan(0) ? formatMoney(item.debt_base) : "немає"}
                       </TableCell>
                     )}
@@ -111,14 +131,24 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
               </TableBody>
             </Table>
           </div>
-          <Pagination pathname="/suppliers" params={{ q: query.q, archived: query.archived }} page={query.page} pageSize={SUPPLIERS_PAGE_SIZE} total={list.total} />
+          <Pagination
+            pathname="/suppliers"
+            params={{ q: query.q, archived: query.archived }}
+            page={query.page}
+            pageSize={SUPPLIERS_PAGE_SIZE}
+            total={list.total}
+          />
         </>
       ) : query.q ? (
         <EmptyState icon={SearchX} title="Нічого не знайдено" description="Перевірте назву або номер телефону." />
       ) : query.archived ? (
         <EmptyState icon={Archive} title="Архів порожній" />
       ) : (
-        <EmptyState icon={Users} title="Постачальників ще немає" description="Додайте першого, щоб оформлювати закупівлі та бачити борги перед ним." />
+        <EmptyState
+          icon={Users}
+          title="Постачальників ще немає"
+          description="Додайте першого, щоб оформлювати закупівлі та бачити борги перед ним."
+        />
       )}
     </>
   );

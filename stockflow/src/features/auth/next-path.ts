@@ -4,7 +4,9 @@ export function safeNext(value: string | string[] | undefined): string {
   try {
     const base = "https://stockflow.invalid";
     const url = new URL(value, base);
-    return url.origin === base && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/login") ? url.pathname + url.search : "/";
+    return url.origin === base && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/login")
+      ? url.pathname + url.search
+      : "/";
   } catch {
     return "/";
   }

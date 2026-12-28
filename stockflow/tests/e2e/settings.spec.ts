@@ -4,13 +4,20 @@ import { PASSWORD, Shop, query } from "./support/shop";
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
-test("запрошення працівника, доступ лише до окремої категорії та вимкнення доступу", async ({ page, shop, browser }) => {
+test("запрошення працівника, доступ лише до окремої категорії та вимкнення доступу", async ({
+  page,
+  shop,
+  browser,
+}) => {
   const kitchen = (await shop.call("POST", "/api/categories", { name: "Кухня", parentId: "" })).id;
   const cup = await shop.product({ name: "Чашка", categoryId: kitchen });
   const hat = await shop.product({ name: "Шапка" });
   await open(page, "/settings/users");
   await page.getByRole("button", { name: "Запросити працівника" }).click();
-  await page.getByRole("dialog").getByLabel("Email").fill(`seller-${shop.tenantId.slice(0, 8)}@example.test`);
+  await page
+    .getByRole("dialog")
+    .getByLabel("Email")
+    .fill(`seller-${shop.tenantId.slice(0, 8)}@example.test`);
   await page.getByRole("dialog").getByLabel("Роль").selectOption({ label: "Працівник" });
   await page.getByRole("button", { name: "Запросити", exact: true }).click();
   const link = await page.getByLabel("Посилання-запрошення").inputValue();
@@ -43,7 +50,10 @@ test("запрошення працівника, доступ лише до ок
     await expect(seller.getByRole("heading", { name: "Немає доступу" }), path).toBeVisible();
   }
   await open(seller, `/products/${cup.id}`);
-  await expect(seller.locator("main").getByText(/Закупівельна|Собівартість/), "закупівельна ціна прихована").toHaveCount(0);
+  await expect(
+    seller.locator("main").getByText(/Закупівельна|Собівартість/),
+    "закупівельна ціна прихована",
+  ).toHaveCount(0);
   expect(problems.filter((problem) => !/40[34]/.test(problem))).toEqual([]);
 
   await page.getByRole("button", { name: "Дії з користувачем Іван Продавець" }).filter({ visible: true }).click();
@@ -59,7 +69,14 @@ test("запрошення працівника, доступ лише до ок
 test("дозволи ролі: залежні вмикаються разом і діють одразу", async ({ page, shop }) => {
   const { client } = await shop.employee("EMPLOYEE");
   const product = await shop.product({ name: "Чашка" });
-  const writeOff = () => client.send("POST", "/api/stock/operations", { type: "WRITE_OFF", warehouseId: shop.warehouseId, toWarehouseId: "", reason: "Розбилася", items: [{ variantId: product.variantId, quantity: "1", unitCost: "" }] });
+  const writeOff = () =>
+    client.send("POST", "/api/stock/operations", {
+      type: "WRITE_OFF",
+      warehouseId: shop.warehouseId,
+      toWarehouseId: "",
+      reason: "Розбилася",
+      items: [{ variantId: product.variantId, quantity: "1", unitCost: "" }],
+    });
   expect((await writeOff()).status()).toBe(403);
   await open(page, "/settings/roles?role=EMPLOYEE");
   await page.getByRole("switch", { name: "Складські операції" }).click();
@@ -76,14 +93,30 @@ test("метод собівартості змінюється лише післ
   await page.getByRole("button", { name: "Перейти на «FIFO»" }).click();
   await page.getByLabel("Введіть слово ЗМІНИТИ").fill("так");
   await page.getByRole("button", { name: "Змінити метод" }).click();
-  expect((await query<{ costing_method: string }>("SELECT costing_method FROM settings WHERE tenant_id = $1", [shop.tenantId]))[0]!.costing_method).toBe("WEIGHTED_AVERAGE");
+  expect(
+    (
+      await query<{ costing_method: string }>("SELECT costing_method FROM settings WHERE tenant_id = $1", [
+        shop.tenantId,
+      ])
+    )[0]!.costing_method,
+  ).toBe("WEIGHTED_AVERAGE");
   await page.getByLabel("Введіть слово ЗМІНИТИ").fill("змінити");
   await page.getByRole("button", { name: "Змінити метод" }).click();
   await expect(page.getByText("Тепер собівартість рахується методом «FIFO»")).toBeVisible();
   await open(page, "/settings/audit");
-  await expect(page.locator("main").getByText(/собівартост/i).filter({ visible: true }).first()).toBeVisible();
+  await expect(
+    page
+      .locator("main")
+      .getByText(/собівартост/i)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   await open(page, "/notifications");
-  await page.getByRole("link", { name: /собівартост/i }).or(page.getByRole("button", { name: /собівартост/i })).first().click();
+  await page
+    .getByRole("link", { name: /собівартост/i })
+    .or(page.getByRole("button", { name: /собівартост/i }))
+    .first()
+    .click();
   await expect(page).toHaveURL("/settings/costing");
   await open(page, "/settings/integrity");
   await page.getByRole("button", { name: "Перевірити облік" }).click();
@@ -102,7 +135,16 @@ test("склади: новий, основний і заборона видал�
     await page.getByRole("menuitem", { name: item }).click();
   };
   await menu("Ринок", "Зробити основним");
-  await expect.poll(async () => (await query<{ name: string }>("SELECT name FROM warehouses WHERE tenant_id = $1 AND is_default", [shop.tenantId]))[0]!.name).toBe("Ринок");
+  await expect
+    .poll(
+      async () =>
+        (
+          await query<{ name: string }>("SELECT name FROM warehouses WHERE tenant_id = $1 AND is_default", [
+            shop.tenantId,
+          ])
+        )[0]!.name,
+    )
+    .toBe("Ринок");
   await page.reload();
   await menu("Основний склад", "Видалити");
   await page.getByRole("button", { name: "Видалити", exact: true }).click();
@@ -114,7 +156,10 @@ test("курси валют, назва організації та вибір �
   await page.getByLabel("Долар США, 1 USD").fill("41,55");
   await page.getByRole("button", { name: "Зберегти" }).click();
   await expect(page.getByText("Курси оновлено")).toBeVisible();
-  const [rate] = await query<{ rate: string }>("SELECT rate FROM exchange_rates WHERE tenant_id = $1 AND currency = 'USD'", [shop.tenantId]);
+  const [rate] = await query<{ rate: string }>(
+    "SELECT rate FROM exchange_rates WHERE tenant_id = $1 AND currency = 'USD'",
+    [shop.tenantId],
+  );
   expect(Number(rate!.rate)).toBe(41.55);
 
   await open(page, "/settings/organization");
@@ -124,18 +169,31 @@ test("курси валют, назва організації та вибір �
   await page.getByLabel("Назва").fill("Нова назва");
   await page.getByRole("button", { name: "Зберегти" }).click();
   await expect(toast(page, /збережено/i).first()).toBeVisible();
-  expect((await query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", [shop.tenantId]))[0]!.name).toBe("Нова назва");
+  expect(
+    (await query<{ name: string }>("SELECT name FROM organizations WHERE id = $1", [shop.tenantId]))[0]!.name,
+  ).toBe("Нова назва");
 });
 
 test("сповіщення про закінчення товару одне, веде до товару і позначається прочитаним", async ({ page, shop }) => {
   const product = await shop.product({ name: "Чашка", quantity: "2", minStock: "1" });
   await shop.sell(product);
   await shop.sell(product);
-  await expect.poll(async () => (await query("SELECT 1 FROM notifications WHERE tenant_id = $1 AND type = 'OUT_OF_STOCK'", [shop.tenantId])).length).toBe(1);
+  await expect
+    .poll(
+      async () =>
+        (await query("SELECT 1 FROM notifications WHERE tenant_id = $1 AND type = 'OUT_OF_STOCK'", [shop.tenantId]))
+          .length,
+    )
+    .toBe(1);
   await open(page, "/notifications");
   await page.getByRole("button", { name: "Прочитати всі" }).click();
   await expect(page.getByText("Усі сповіщення прочитано")).toBeVisible();
-  await page.locator("main").getByRole("link", { name: /Чашка/ }).or(page.locator("main").getByRole("button", { name: /Чашка/ })).first().click();
+  await page
+    .locator("main")
+    .getByRole("link", { name: /Чашка/ })
+    .or(page.locator("main").getByRole("button", { name: /Чашка/ }))
+    .first()
+    .click();
   await expect(page).toHaveURL(`/products/${product.id}`);
 });
 
@@ -168,7 +226,15 @@ test("чужі та неіснуючі записи показують «не з
   const other = await Shop.create();
   const foreign = await other.product({ name: "Чужий товар" });
   const sale = ((await (await other.sell(foreign)).json()) as { id: string }).id;
-  for (const path of [`/products/${foreign.id}`, `/products/${foreign.id}/edit`, `/sales/${sale}`, `/sales/${sale}/return`, "/purchases/00000000-0000-4000-8000-000000000000", "/suppliers/не-ідентифікатор", "/такої-сторінки-немає"]) {
+  for (const path of [
+    `/products/${foreign.id}`,
+    `/products/${foreign.id}/edit`,
+    `/sales/${sale}`,
+    `/sales/${sale}/return`,
+    "/purchases/00000000-0000-4000-8000-000000000000",
+    "/suppliers/не-ідентифікатор",
+    "/такої-сторінки-немає",
+  ]) {
     await open(page, path);
     await expect(page.getByRole("heading", { name: "Сторінку не знайдено" }), path).toBeVisible();
     await expect(page.getByText("Чужий товар")).toHaveCount(0);

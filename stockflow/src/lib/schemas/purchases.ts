@@ -1,6 +1,16 @@
 import { z } from "zod";
 import {
-  currency, decimal, id, isoDate, optionalDate, optionalDecimal, optionalText, page, positiveMoney, quantity, rate,
+  currency,
+  decimal,
+  id,
+  isoDate,
+  optionalDate,
+  optionalDecimal,
+  optionalText,
+  page,
+  positiveMoney,
+  quantity,
+  rate,
 } from "@/lib/schemas/common";
 
 export const purchaseCostTypes = ["SHIPPING", "PACKAGING", "COMMISSION", "OTHER"] as const;
@@ -26,7 +36,10 @@ export const purchaseSchema = z.object({
     )
     .min(1, "Додайте хоча б один товар")
     .max(500, "Не більше 500 товарів в одній закупівлі")
-    .refine((items) => new Set(items.map((i) => i.variantId)).size === items.length, "Товар додано двічі: об'єднайте рядки"),
+    .refine(
+      (items) => new Set(items.map((i) => i.variantId)).size === items.length,
+      "Товар додано двічі: об'єднайте рядки",
+    ),
   costs: z
     .array(
       z.object({
@@ -72,7 +85,10 @@ export type PurchasePaymentInput = z.output<typeof purchasePaymentSchema>;
 
 export const purchaseListSchema = z.object({
   q: z.string().trim().max(100).catch(""),
-  status: z.enum([...purchaseStatuses, "ACTIVE", "UNPAID"]).optional().catch(undefined),
+  status: z
+    .enum([...purchaseStatuses, "ACTIVE", "UNPAID"])
+    .optional()
+    .catch(undefined),
   supplier: z.uuid().optional().catch(undefined),
   page,
 });
@@ -81,7 +97,10 @@ export type PurchaseListQuery = z.output<typeof purchaseListSchema>;
 const calculatorNumber = () => decimal({ scale: 4 });
 export const calculationSchema = z.object({
   title: z.string().trim().min(1, "Назвіть розрахунок").max(160),
-  supplierId: z.union([z.uuid(), z.literal(""), z.null()]).optional().transform((v) => v || null),
+  supplierId: z
+    .union([z.uuid(), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => v || null),
   input: z.object({
     unitPrice: calculatorNumber(),
     priceCurrency: currency,

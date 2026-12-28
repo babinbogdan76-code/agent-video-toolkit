@@ -15,6 +15,6 @@ export const Logo = ({ className }: { className?: string }) => (
 export const Wordmark = ({ className }: { className?: string }) => (
   <span className={cn("flex items-center gap-2.5", className)}>
     <Logo />
-    <span className="font-display text-xl">StockFlow</span>
+    <span className="text-xl font-display">StockFlow</span>
   </span>
 );

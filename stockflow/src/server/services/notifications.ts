@@ -27,7 +27,13 @@ interface NewNotification {
 export const MAX_AT_ONCE = 5;
 
 /** Назва разом із варіантом: «Футболка (Чорний, M)». */
-export function fullName(row: { name: string; color: string | null; size: string | null; model: string | null; configuration: string | null }): string {
+export function fullName(row: {
+  name: string;
+  color: string | null;
+  size: string | null;
+  model: string | null;
+  configuration: string | null;
+}): string {
   const label = variantLabel(row);
   return label ? `${row.name} (${label})` : row.name;
 }
@@ -35,7 +41,9 @@ export function fullName(row: { name: string; color: string | null; size: string
 /** «Чашка, Тарілка, Рушник і ще 34 позиції». */
 export function namesAndMore(names: readonly string[], total: number): string {
   const shown = names.slice(0, 3);
-  return total > shown.length ? `${shown.join(", ")} і ще ${formatCount(total - shown.length, POSITIONS_FORMS)}` : shown.join(", ");
+  return total > shown.length
+    ? `${shown.join(", ")} і ще ${formatCount(total - shown.length, POSITIONS_FORMS)}`
+    : shown.join(", ");
 }
 
 const SETTING_BY_TYPE: Record<NotificationType, keyof Prisma.SettingsGetPayload<object>> = {
@@ -50,15 +58,25 @@ const SETTING_BY_TYPE: Record<NotificationType, keyof Prisma.SettingsGetPayload<
 
 const loadSettings = (tx: Tx) => tx.settings.findFirstOrThrow();
 
-export async function notify(tx: Tx, ctx: Pick<RequestContext, "tenantId">, notifications: NewNotification[]): Promise<void> {
+export async function notify(
+  tx: Tx,
+  ctx: Pick<RequestContext, "tenantId">,
+  notifications: NewNotification[],
+): Promise<void> {
   if (notifications.length === 0) return;
   const settings = await loadSettings(tx);
   const enabled = notifications.filter((n) => settings[SETTING_BY_TYPE[n.type]] === true);
   if (enabled.length === 0) return;
   await tx.notification.createMany({
     data: enabled.map((n) => ({
-      tenantId: ctx.tenantId, type: n.type, severity: n.severity, title: n.title, body: n.body, link: n.link ?? null,
-      permission: n.permission ?? null, activeKey: n.key,
+      tenantId: ctx.tenantId,
+      type: n.type,
+      severity: n.severity,
+      title: n.title,
+      body: n.body,
+      link: n.link ?? null,
+      permission: n.permission ?? null,
+      activeKey: n.key,
     })),
     skipDuplicates: true,
   });
@@ -67,13 +85,32 @@ export async function notify(tx: Tx, ctx: Pick<RequestContext, "tenantId">, noti
 /** Проблема зникла: звільняє ключ, щоб наступного разу сповіщення з'явилося знову. */
 export async function resolve(tx: Tx, keys: string[]): Promise<void> {
   if (keys.length === 0) return;
-  await tx.notification.updateMany({ where: { activeKey: { in: keys } }, data: { activeKey: null, resolvedAt: new Date() } });
+  await tx.notification.updateMany({
+    where: { activeKey: { in: keys } },
+    data: { activeKey: null, resolvedAt: new Date() },
+  });
 }
 
 /** Після кожної зміни залишку: низький або нульовий залишок, рахуючи всі склади разом. */
-export async function evaluateStockAlerts(tx: Tx, ctx: Pick<RequestContext, "tenantId">, variantIds: string[]): Promise<void> {
+export async function evaluateStockAlerts(
+  tx: Tx,
+  ctx: Pick<RequestContext, "tenantId">,
+  variantIds: string[],
+): Promise<void> {
   const rows = await tx.$queryRaw<
-    { id: string; product_id: string; name: string; unit: Unit; min_stock: Prisma.Decimal; total: Prisma.Decimal; color: string | null; size: string | null; model: string | null; configuration: string | null; active: string[] | null }[]
+    {
+      id: string;
+      product_id: string;
+      name: string;
+      unit: Unit;
+      min_stock: Prisma.Decimal;
+      total: Prisma.Decimal;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
+      active: string[] | null;
+    }[]
   >`
     SELECT v.id, v.product_id, p.name, p.unit::text AS unit, v.min_stock, v.color, v.size, v.model, v.configuration,
       COALESCE((SELECT SUM(b.quantity) FROM stock_balances b WHERE b.tenant_id = v.tenant_id AND b.variant_id = v.id), 0) AS total,
@@ -95,10 +132,30 @@ export async function evaluateStockAlerts(tx: Tx, ctx: Pick<RequestContext, "ten
     const link = `/products/${row.product_id}`;
     const active = new Set(row.active ?? []);
     if (isOut && !active.has(out)) {
-      created.push({ type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Товар закінчився", body: sentence(`${name}: залишок ${formatQuantity(total, row.unit)}`), link, permission: "stock.view", key: out, name });
+      created.push({
+        type: "OUT_OF_STOCK",
+        severity: "CRITICAL",
+        title: "Товар закінчився",
+        body: sentence(`${name}: залишок ${formatQuantity(total, row.unit)}`),
+        link,
+        permission: "stock.view",
+        key: out,
+        name,
+      });
     }
     if (isLow && !active.has(low)) {
-      created.push({ type: "LOW_STOCK", severity: "WARNING", title: "Низький залишок", body: sentence(`${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}`), link, permission: "stock.view", key: low, name });
+      created.push({
+        type: "LOW_STOCK",
+        severity: "WARNING",
+        title: "Низький залишок",
+        body: sentence(
+          `${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}`,
+        ),
+        link,
+        permission: "stock.view",
+        key: low,
+        name,
+      });
     }
     if (!isOut && active.has(out)) solved.push(out);
     if (!isLow && active.has(low)) solved.push(low);
@@ -116,7 +173,9 @@ function together(alerts: readonly (NewNotification & { name: string })[]): NewN
   ] as const;
   return kinds.flatMap((kind) => {
     const names = alerts.filter(({ type }) => type === kind.type).map(({ name }) => name);
-    return names.length === 0 ? [] : [{ ...kind, body: sentence(namesAndMore(names, names.length)), permission: "stock.view" as const, key: null }];
+    return names.length === 0
+      ? []
+      : [{ ...kind, body: sentence(namesAndMore(names, names.length)), permission: "stock.view" as const, key: null }];
   });
 }
 
@@ -125,14 +184,19 @@ export function notifyFailure(ctx: RequestContext, title: string, message: strin
   return withTenant(ctx.tenantId, async (tx) => {
     await notify(tx, ctx, [
       {
-        type: "OPERATION_FAILED", severity: "CRITICAL", title: `Не вдалося: ${title}`,
-        body: `${message} Користувач: ${ctx.userName}.`, permission: "settings.manage", key: `failure:${title}:${new Date().toISOString().slice(0, 13)}`,
+        type: "OPERATION_FAILED",
+        severity: "CRITICAL",
+        title: `Не вдалося: ${title}`,
+        body: `${message} Користувач: ${ctx.userName}.`,
+        permission: "settings.manage",
+        key: `failure:${title}:${new Date().toISOString().slice(0, 13)}`,
       },
     ]);
   });
 }
 
-const visible = (ctx: RequestContext) => Prisma.sql`(n.permission IS NULL OR n.permission = ANY(${[...ctx.permissions]}::text[]))`;
+const visible = (ctx: RequestContext) =>
+  Prisma.sql`(n.permission IS NULL OR n.permission = ANY(${[...ctx.permissions]}::text[]))`;
 
 export async function unreadCount(tx: Tx, ctx: RequestContext): Promise<number> {
   const rows = await tx.$queryRaw<{ count: number }[]>`
@@ -150,12 +214,26 @@ export function listNotifications(ctx: RequestContext, page: number, filter: "al
     const where = Prisma.sql`n.tenant_id = ${ctx.tenantId}::uuid AND ${visible(ctx)}
       ${filter === "unread" ? Prisma.sql`AND NOT ${read}` : filter === "active" ? Prisma.sql`AND n.active_key IS NOT NULL AND n.type IN ('LOW_STOCK', 'OUT_OF_STOCK', 'SLOW_MOVING')` : Prisma.empty}`;
     const rows = await tx.$queryRaw<
-      { id: string; type: NotificationType; severity: NotificationSeverity; title: string; body: string; link: string | null; reminded_at: Date; resolved_at: Date | null; is_read: boolean }[]
+      {
+        id: string;
+        type: NotificationType;
+        severity: NotificationSeverity;
+        title: string;
+        body: string;
+        link: string | null;
+        reminded_at: Date;
+        resolved_at: Date | null;
+        is_read: boolean;
+      }[]
     >`
       SELECT n.id, n.type::text AS type, n.severity::text AS severity, n.title, n.body, n.link, n.reminded_at, n.resolved_at, ${read} AS is_read
       FROM notifications n WHERE ${where}
       ORDER BY n.reminded_at DESC, n.id DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
-    return { items: json(rows.slice(0, PAGE_SIZE)), hasMore: rows.length > PAGE_SIZE, unread: await unreadCount(tx, ctx) };
+    return {
+      items: json(rows.slice(0, PAGE_SIZE)),
+      hasMore: rows.length > PAGE_SIZE,
+      unread: await unreadCount(tx, ctx),
+    };
   });
 }
 

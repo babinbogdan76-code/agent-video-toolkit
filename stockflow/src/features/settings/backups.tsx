@@ -14,7 +14,11 @@ import type { BackupList } from "@/server/backup/backups";
 const REFRESH_MS = 2_000;
 
 const STATUS = {
-  RUNNING: { icon: LoaderCircle, label: "Створюється", className: "animate-spin text-muted-foreground motion-reduce:animate-none" },
+  RUNNING: {
+    icon: LoaderCircle,
+    label: "Створюється",
+    className: "animate-spin text-muted-foreground motion-reduce:animate-none",
+  },
   READY: { icon: CircleCheck, label: "Готова", className: "text-success" },
   FAILED: { icon: CircleAlert, label: "Не створено", className: "text-destructive" },
 } as const;
@@ -39,17 +43,28 @@ export function Backups({ list: { configured, items, last }, timezone }: { list:
     <div className="grid gap-5 lg:max-w-3xl">
       {!configured && (
         <Notice kind="warning" title="Копії не створюються">
-          Застосунок не підключено до приватного сховища файлів. Його додають у Railway: див. RAILWAY_DEPLOYMENT.md, розділ «Сховище файлів».
+          Застосунок не підключено до приватного сховища файлів. Його додають у Railway: див. RAILWAY_DEPLOYMENT.md,
+          розділ «Сховище файлів».
         </Notice>
       )}
       <Section>
         <p className="text-lg font-semibold" role="status">
-          {running ? "Створюємо копію…" : last ? `Остання копія: ${formatRelative(last.startedAt, timezone).toLowerCase()}` : "Копій ще немає"}
+          {running
+            ? "Створюємо копію…"
+            : last
+              ? `Остання копія: ${formatRelative(last.startedAt, timezone).toLowerCase()}`
+              : "Копій ще немає"}
         </p>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          Щодня StockFlow зберігає повну копію бази: товари, склад, чеки, закупівлі, фінанси та користувачів. Доступні 31 щоденна, 12 щомісячних і 10 ручних копій, далі нова замінює найстарішу.
+          Щодня StockFlow зберігає повну копію бази: товари, склад, чеки, закупівлі, фінанси та користувачів. Доступні
+          31 щоденна, 12 щомісячних і 10 ручних копій, далі нова замінює найстарішу.
         </p>
-        <Button className="mt-4" disabled={!configured || running} pending={create.pending} onClick={() => void create.run()}>
+        <Button
+          className="mt-4"
+          disabled={!configured || running}
+          pending={create.pending}
+          onClick={() => void create.run()}
+        >
           Створити копію зараз
         </Button>
       </Section>
@@ -76,8 +91,14 @@ export function Backups({ list: { configured, items, last }, timezone }: { list:
 
       <Section title="Відновлення">
         <div className="grid gap-2 text-sm text-pretty">
-          <p>Дані з копії потрапляють у нову базу, а поточна лишається недоторканою. Це робить той, хто має доступ до Railway: покроково в RAILWAY_DEPLOYMENT.md, розділ «Відновлення з копії».</p>
-          <p>Фотографії товарів лежать у тому самому сховищі окремо від бази і в копію не входять. Сеанси не копіюються, тому після відновлення всі входять знову.</p>
+          <p>
+            Дані з копії потрапляють у нову базу, а поточна лишається недоторканою. Це робить той, хто має доступ до
+            Railway: покроково в RAILWAY_DEPLOYMENT.md, розділ «Відновлення з копії».
+          </p>
+          <p>
+            Фотографії товарів лежать у тому самому сховищі окремо від бази і в копію не входять. Сеанси не копіюються,
+            тому після відновлення всі входять знову.
+          </p>
         </div>
       </Section>
     </div>

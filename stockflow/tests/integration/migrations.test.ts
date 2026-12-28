@@ -11,7 +11,11 @@ import { TEST_DATABASE_URL } from "./support/database";
 
 const URL_OF_COPY = TEST_DATABASE_URL.replace(/\/([^/?]+)_test/, "/$1_migrations_test");
 const DATABASE = new URL(URL_OF_COPY).pathname.slice(1);
-const LAST = readdirSync("prisma/migrations", { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort().at(-1)!;
+const LAST = readdirSync("prisma/migrations", { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()
+  .at(-1)!;
 
 describe("міграції production", () => {
   const directory = mkdtempSync(path.join(tmpdir(), "stockflow-migrations-"));
@@ -24,7 +28,15 @@ describe("міграції production", () => {
   };
   const run = (args: string[], env: Record<string, string> = {}) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, args, {
-      encoding: "utf8", env: { ...process.env, DATABASE_URL: URL_OF_COPY, MIGRATION_DATABASE_URL: "", MIGRATIONS_DIR: directory, ALLOW_DESTRUCTIVE_MIGRATIONS: "", ...env },
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        DATABASE_URL: URL_OF_COPY,
+        MIGRATION_DATABASE_URL: "",
+        MIGRATIONS_DIR: directory,
+        ALLOW_DESTRUCTIVE_MIGRATIONS: "",
+        ...env,
+      },
     });
     return { status, output: stdout + stderr };
   };
@@ -33,7 +45,9 @@ describe("міграції production", () => {
     mkdirSync(path.join(directory, name), { recursive: true });
     writeFileSync(path.join(directory, name, "migration.sql"), sql);
   };
-  const exists = async (table: string): Promise<boolean> => (await client.$queryRaw<{ found: string | null }[]>`SELECT to_regclass(${table})::text AS found`)[0]!.found !== null;
+  const exists = async (table: string): Promise<boolean> =>
+    (await client.$queryRaw<{ found: string | null }[]>`SELECT to_regclass(${table})::text AS found`)[0]!.found !==
+    null;
 
   beforeAll(async () => {
     cpSync("prisma/migrations", directory, { recursive: true });
@@ -57,7 +71,9 @@ describe("міграції production", () => {
   });
 
   it("збій бази не дає почати роботу, але не зупиняє копію застосунку, яка вже працює", async () => {
-    const lost = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_OF_COPY.replace(/:\d+\//, ":1/"), connectionTimeoutMillis: 1_000 }) });
+    const lost = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: URL_OF_COPY.replace(/:\d+\//, ":1/"), connectionTimeoutMillis: 1_000 }),
+    });
     let database: () => Promise<Readiness> = () => checkReadiness(lost, LAST);
     const hasStarted = startGate(() => database());
     expect(await database()).toEqual({ database: "unavailable", migrations: "pending" });
@@ -76,7 +92,9 @@ describe("міграції production", () => {
     expect(refused.output).toContain("20990101000000_drop_notes");
     expect(refused.output).toContain("видаляє стовпець із даними");
     expect(await exists("extra"), "база не змінилася").toBe(false);
-    expect(await checkReadiness(client, "20990101000000_drop_notes"), "нова версія не готова").toMatchObject({ migrations: "pending" });
+    expect(await checkReadiness(client, "20990101000000_drop_notes"), "нова версія не готова").toMatchObject({
+      migrations: "pending",
+    });
     expect(migrate({ ALLOW_DESTRUCTIVE_MIGRATIONS: "20990101000000_drop_notes" })).toMatchObject({ status: 0 });
     expect(await exists("extra")).toBe(true);
   });
@@ -84,9 +102,15 @@ describe("міграції production", () => {
   it("міграція з помилкою не змінює базу: стара версія працює, нова не запускається до виправлення", async () => {
     const broken = "20990102000000_broken";
     add(broken, 'CREATE TABLE "half_done" ("id" INT);\nINSERT INTO "no_such_table" VALUES (1);');
-    expect(migrate()).toMatchObject({ status: 1, output: expect.stringMatching(/20990102000000_broken.*no_such_table/s) });
+    expect(migrate()).toMatchObject({
+      status: 1,
+      output: expect.stringMatching(/20990102000000_broken.*no_such_table/s),
+    });
     expect(await exists("half_done"), "репетицію відкочено").toBe(false);
-    expect(await client.$queryRaw`SELECT 1 FROM _prisma_migrations WHERE migration_name = ${broken}`, "ручне втручання не потрібне").toEqual([]);
+    expect(
+      await client.$queryRaw`SELECT 1 FROM _prisma_migrations WHERE migration_name = ${broken}`,
+      "ручне втручання не потрібне",
+    ).toEqual([]);
     expect(await checkReadiness(client, LAST), "попередня версія й далі готова").toMatchObject({ migrations: "ok" });
     expect(await checkReadiness(client, broken), "нова не готова").toMatchObject({ migrations: "pending" });
     add(broken, 'CREATE TABLE "half_done" ("id" INT);');
@@ -96,14 +120,25 @@ describe("міграції production", () => {
 
   it("збій міграції, яку не можна перевірити наперед, блокує нові версії до ручного рішення", async () => {
     const broken = "20990103000000_concurrently";
-    add(broken, 'CREATE INDEX CONCURRENTLY "half_done_idx" ON "half_done" ("id");\nINSERT INTO "no_such_table" VALUES (1);');
+    add(
+      broken,
+      'CREATE INDEX CONCURRENTLY "half_done_idx" ON "half_done" ("id");\nINSERT INTO "no_such_table" VALUES (1);',
+    );
     expect(migrate()).toMatchObject({ status: 1, output: expect.stringContaining("Перевірити наперед не можна") });
     expect(await checkReadiness(client, LAST), "попередня версія й далі готова").toMatchObject({ migrations: "ok" });
-    expect(migrate(), "повтор не обходить помилку").toMatchObject({ status: 1, output: expect.stringContaining("Якщо міграція не пройшла") });
+    expect(migrate(), "повтор не обходить помилку").toMatchObject({
+      status: 1,
+      output: expect.stringContaining("Якщо міграція не пройшла"),
+    });
 
     // Дії з RAILWAY_DEPLOYMENT.md: позначити міграцію відкоченою, виправити і розгорнути знову.
-    expect(run(["node_modules/prisma/build/index.js", "migrate", "resolve", "--rolled-back", broken])).toMatchObject({ status: 0 });
-    add(broken, 'DROP INDEX IF EXISTS "half_done_idx";\nCREATE INDEX CONCURRENTLY "half_done_idx" ON "half_done" ("id");');
+    expect(run(["node_modules/prisma/build/index.js", "migrate", "resolve", "--rolled-back", broken])).toMatchObject({
+      status: 0,
+    });
+    add(
+      broken,
+      'DROP INDEX IF EXISTS "half_done_idx";\nCREATE INDEX CONCURRENTLY "half_done_idx" ON "half_done" ("id");',
+    );
     expect(migrate()).toMatchObject({ status: 0 });
     expect(await checkReadiness(client, broken)).toMatchObject({ migrations: "ok" });
   });

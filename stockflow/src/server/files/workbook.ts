@@ -79,7 +79,9 @@ function inflate(packed: Buffer, limit: number): Buffer {
   try {
     return inflateRawSync(packed, { maxOutputLength: Math.max(1, limit) });
   } catch (error) {
-    throw new WorkbookError((error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE" ? "unpacked" : "unreadable");
+    throw new WorkbookError(
+      (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE" ? "unpacked" : "unreadable",
+    );
   }
 }
 

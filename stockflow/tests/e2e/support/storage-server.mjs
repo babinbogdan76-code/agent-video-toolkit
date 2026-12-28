@@ -10,7 +10,8 @@ const files = new Map();
 createServer(async (request, response) => {
   const send = (status, body, headers = {}) => response.writeHead(status, headers).end(body);
   if (request.url === "/health") return send(200, "ok");
-  if (!request.headers.authorization?.startsWith("AWS4-HMAC-SHA256 Credential=e2e-access-key/")) return send(403, "SignatureDoesNotMatch");
+  if (!request.headers.authorization?.startsWith("AWS4-HMAC-SHA256 Credential=e2e-access-key/"))
+    return send(403, "SignatureDoesNotMatch");
   if (!request.url.startsWith("/e2e-photos/")) return send(404, "NoSuchBucket");
 
   if (request.method === "PUT") {

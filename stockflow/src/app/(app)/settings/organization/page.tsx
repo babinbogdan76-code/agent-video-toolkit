@@ -12,7 +12,11 @@ export default async function OrganizationPage() {
     <>
       <PageHeader title="Організація" back={{ href: "/settings", label: "Налаштування" }} />
       <OrganizationForm
-        values={{ name: ctx.organizationName, timezone: ctx.settings.timezone, allowNegativeStock: ctx.settings.allowNegativeStock }}
+        values={{
+          name: ctx.organizationName,
+          timezone: ctx.settings.timezone,
+          allowNegativeStock: ctx.settings.allowNegativeStock,
+        }}
         timezones={otherTimezones()}
         owner={ctx.roleKey === "OWNER"}
       />

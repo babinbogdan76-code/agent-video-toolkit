@@ -47,7 +47,10 @@ export function SearchField({ placeholder, name = "q", className, children }: Se
         submit(text, 0);
       }}
     >
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground" />
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground"
+      />
       <Input
         type="search"
         enterKeyHint="search"

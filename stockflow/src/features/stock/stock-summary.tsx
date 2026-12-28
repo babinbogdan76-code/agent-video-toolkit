@@ -21,10 +21,23 @@ interface StockSummaryProps {
 export function StockSummary({ totals, warehouse, className, pathname = "/stock" }: StockSummaryProps) {
   const potential = dec(totals.potential);
   const cost = totals.cost === null ? null : dec(totals.cost);
-  const share = cost && potential.greaterThan(0) ? Math.min(100, Math.max(0, cost.div(potential).times(100).toNumber())) : 0;
+  const share =
+    cost && potential.greaterThan(0) ? Math.min(100, Math.max(0, cost.div(potential).times(100).toNumber())) : 0;
   const alerts = [
-    { count: totals.low, stock: "low", text: plural(totals.low, ["товар закінчується", "товари закінчуються", "товарів закінчуються"]), icon: TriangleAlert, tone: "text-warning" },
-    { count: totals.out, stock: "out", text: `${plural(totals.out, ["товару", "товарів", "товарів"])} немає в наявності`, icon: CircleSlash, tone: "text-destructive" },
+    {
+      count: totals.low,
+      stock: "low",
+      text: plural(totals.low, ["товар закінчується", "товари закінчуються", "товарів закінчуються"]),
+      icon: TriangleAlert,
+      tone: "text-warning",
+    },
+    {
+      count: totals.out,
+      stock: "out",
+      text: `${plural(totals.out, ["товару", "товарів", "товарів"])} немає в наявності`,
+      icon: CircleSlash,
+      tone: "text-destructive",
+    },
   ].filter((alert) => alert.count > 0);
 
   return (
@@ -34,12 +47,14 @@ export function StockSummary({ totals, warehouse, className, pathname = "/stock"
           {cost && (
             <p>
               <span className="block text-xs text-muted-foreground">Закупівельна вартість залишків</span>
-              <span className="font-display text-2xl tabular-nums">{formatMoney(cost)}</span>
+              <span className="text-2xl font-display tabular-nums">{formatMoney(cost)}</span>
             </p>
           )}
           <p className={cn(cost && "sm:text-right")}>
             <span className="block text-xs text-muted-foreground">Потенційна виручка складу</span>
-            <span className={cn("font-display tabular-nums", cost ? "text-xl" : "text-2xl")}>{formatMoney(potential)}</span>
+            <span className={cn("font-display tabular-nums", cost ? "text-xl" : "text-2xl")}>
+              {formatMoney(potential)}
+            </span>
           </p>
         </div>
         {cost && potential.greaterThan(0) && (
@@ -49,20 +64,27 @@ export function StockSummary({ totals, warehouse, className, pathname = "/stock"
           </div>
         )}
         <p className="mt-2 text-xs text-pretty text-muted-foreground">
-          {formatCount(totals.products, PRODUCTS_FORMS)} у каталозі, {formatNumber(totals.units, { max: 0 })} од. на складі.{" "}
+          {formatCount(totals.products, PRODUCTS_FORMS)} у каталозі, {formatNumber(totals.units, { max: 0 })} од. на
+          складі.{" "}
           {cost && potential.greaterThan(cost) && (
             <>
-              Якщо продати все за поточними цінами, валовий прибуток буде <span className="whitespace-nowrap">{formatMoney(potential.minus(cost))}</span>.
+              Якщо продати все за поточними цінами, валовий прибуток буде{" "}
+              <span className="whitespace-nowrap">{formatMoney(potential.minus(cost))}</span>.
             </>
           )}
         </p>
-        {totals.withoutRate > 0 && <p className="mt-2 text-xs text-warning">Частина цін у валюті без курсу, тому до суми вони не входять.</p>}
+        {totals.withoutRate > 0 && (
+          <p className="mt-2 text-xs text-warning">Частина цін у валюті без курсу, тому до суми вони не входять.</p>
+        )}
       </div>
       {alerts.length > 0 && (
         <ul className="divide-y border-t sm:flex sm:divide-x sm:divide-y-0">
           {alerts.map(({ count, stock, text, icon: Icon, tone }) => (
             <li key={stock} className="flex-1">
-              <Link href={withParams(pathname, { warehouse, stock })} className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2">
+              <Link
+                href={withParams(pathname, { warehouse, stock })}
+                className="flex min-h-12 items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 active:bg-accent"
+              >
                 <Icon aria-hidden className={cn("size-[1.125rem] shrink-0", tone)} />
                 <span className="min-w-0 flex-1">
                   <b className="font-semibold tabular-nums">{formatNumber(count)}</b> {text}

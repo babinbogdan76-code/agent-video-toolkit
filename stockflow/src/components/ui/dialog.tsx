@@ -14,13 +14,21 @@ export function DialogOverlay({ className, ...props }: React.ComponentProps<type
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0", className)}
+      className={cn(
+        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function DialogContent({ className, children, onInteractOutside = keepOpenForToast, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+export function DialogContent({
+  className,
+  children,
+  onInteractOutside = keepOpenForToast,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -34,7 +42,10 @@ export function DialogContent({ className, children, onInteractOutside = keepOpe
         {...props}
       >
         {children}
-        <DialogPrimitive.Close aria-label="Закрити" className="absolute top-3 right-3 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
+        <DialogPrimitive.Close
+          aria-label="Закрити"
+          className="absolute top-3 right-3 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
           <X className="size-5" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
@@ -46,6 +57,13 @@ export const DialogTitle = ({ className, ...props }: React.ComponentProps<typeof
   <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-lg font-semibold", className)} {...props} />
 );
 
-export const DialogDescription = ({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) => (
-  <DialogPrimitive.Description data-slot="dialog-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
+export const DialogDescription = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) => (
+  <DialogPrimitive.Description
+    data-slot="dialog-description"
+    className={cn("text-sm text-muted-foreground", className)}
+    {...props}
+  />
 );

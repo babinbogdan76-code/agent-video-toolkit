@@ -31,13 +31,16 @@ export function RatesForm({ rates }: { rates: Record<Foreign, { rate: string; up
               label={`${CURRENCY_NAMES[code]}, 1 ${code}`}
               suffix="₴"
               placeholder="Не вказано"
-              hint={rates[code].updated ? `Оновлено ${rates[code].updated}` : "Без курсу ціни в цій валюті не перерахувати"}
+              hint={
+                rates[code].updated ? `Оновлено ${rates[code].updated}` : "Без курсу ціни в цій валюті не перерахувати"
+              }
             />
           ))}
         </div>
       </Section>
       <p className="px-1 text-xs text-pretty text-muted-foreground">
-        За цими курсами ціни товарів у валюті перераховуються в гривню, вони ж підставляються в нову закупівлю. Проведені продажі та закупівлі не зміняться: кожен документ пам&apos;ятає свій курс.
+        За цими курсами ціни товарів у валюті перераховуються в гривню, вони ж підставляються в нову закупівлю.
+        Проведені продажі та закупівлі не зміняться: кожен документ пам&apos;ятає свій курс.
       </p>
     </SettingsForm>
   );

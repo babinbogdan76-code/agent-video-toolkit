@@ -20,9 +20,20 @@ export default async function NewPurchasePage({ searchParams }: PageProps<"/purc
   const query = querySchema.parse(await searchParams);
   const { suppliers, warehouses, rates, items, source } = await withTenant(ctx.tenantId, async (tx) => {
     // «Повторити закупівлю» бере товари, ціни та витрати попередньої. Архівні товари замовити вже не можна.
-    const copied = query.copy ? await tx.purchase.findFirst({ where: { id: query.copy }, include: { items: { orderBy: { sortOrder: "asc" } }, costs: { orderBy: { sortOrder: "asc" } } } }) : null;
+    const copied = query.copy
+      ? await tx.purchase.findFirst({
+          where: { id: query.copy },
+          include: { items: { orderBy: { sortOrder: "asc" } }, costs: { orderBy: { sortOrder: "asc" } } },
+        })
+      : null;
     const ids = copied ? copied.items.map((item) => item.variantId) : query.variant ? [query.variant] : [];
-    return { suppliers: await supplierOptions(tx), warehouses: await listWarehouses(tx), rates: await loadRates(tx, ctx), items: await catalogByIds(tx, ctx, ids, null), source: copied };
+    return {
+      suppliers: await supplierOptions(tx),
+      warehouses: await listWarehouses(tx),
+      rates: await loadRates(tx, ctx),
+      items: await catalogByIds(tx, ctx, ids, null),
+      source: copied,
+    };
   });
   const supplier = suppliers.find((candidate) => candidate.id === (source?.supplierId ?? query.supplier));
   const currency = source?.currency ?? supplier?.currency ?? "UAH";
@@ -38,12 +49,37 @@ export default async function NewPurchasePage({ searchParams }: PageProps<"/purc
         rates={rates}
         items={items}
         initial={{
-          supplierId: supplier?.id ?? "", warehouseId: warehouses.find((warehouse) => (source ? warehouse.id === source.warehouseId : warehouse.isDefault))?.id ?? warehouses[0]?.id ?? "",
-          orderDate: localDate(new Date(), ctx.settings.timezone), expectedDate: "", currency, exchangeRate: inputNumber(rate), allocationMethod: source?.allocationMethod ?? "BY_VALUE", comment: "",
+          supplierId: supplier?.id ?? "",
+          warehouseId:
+            warehouses.find((warehouse) => (source ? warehouse.id === source.warehouseId : warehouse.isDefault))?.id ??
+            warehouses[0]?.id ??
+            "",
+          orderDate: localDate(new Date(), ctx.settings.timezone),
+          expectedDate: "",
+          currency,
+          exchangeRate: inputNumber(rate),
+          allocationMethod: source?.allocationMethod ?? "BY_VALUE",
+          comment: "",
           items: source
-            ? source.items.filter((line) => items.some((item) => item.id === line.variantId)).map((line) => ({ variantId: line.variantId, quantity: inputNumber(line.quantity), unitPrice: inputNumber(line.unitPrice) }))
-            : items.map((item) => ({ variantId: item.id, quantity: "1", unitPrice: item.purchase_currency === currency ? inputNumber(item.purchase_price) : "" })),
-          costs: (source?.costs ?? []).map((cost) => ({ type: cost.type, amount: inputNumber(cost.amount), currency: cost.currency, exchangeRate: inputNumber(rates[cost.currency] ?? cost.exchangeRate), comment: cost.comment ?? "" })),
+            ? source.items
+                .filter((line) => items.some((item) => item.id === line.variantId))
+                .map((line) => ({
+                  variantId: line.variantId,
+                  quantity: inputNumber(line.quantity),
+                  unitPrice: inputNumber(line.unitPrice),
+                }))
+            : items.map((item) => ({
+                variantId: item.id,
+                quantity: "1",
+                unitPrice: item.purchase_currency === currency ? inputNumber(item.purchase_price) : "",
+              })),
+          costs: (source?.costs ?? []).map((cost) => ({
+            type: cost.type,
+            amount: inputNumber(cost.amount),
+            currency: cost.currency,
+            exchangeRate: inputNumber(rates[cost.currency] ?? cost.exchangeRate),
+            comment: cost.comment ?? "",
+          })),
           place: false,
         }}
       />

@@ -18,7 +18,8 @@ export function parseCount(text: string, unit: Unit): { value: string } | { erro
   const value = cleanNumber(text);
   if (value === "") return { error: "Введіть кількість. Якщо товару немає, запишіть 0" };
   if (!/^\d+(\.\d+)?$/.test(value)) return { error: "Кількість має бути числом, не меншим за нуль" };
-  if (!UNIT_INFO[unit].fractional && !dec(value).isInteger()) return { error: `Товар рахують цілими одиницями (${UNIT_INFO[unit].short})` };
+  if (!UNIT_INFO[unit].fractional && !dec(value).isInteger())
+    return { error: `Товар рахують цілими одиницями (${UNIT_INFO[unit].short})` };
   if (dec(value).decimalPlaces() > 3) return { error: "Не більше трьох знаків після коми" };
   return { value: dec(value).toFixed() };
 }
@@ -86,7 +87,13 @@ export function CountDialog({ name, detail, unit, state, onClose, onSave }: Coun
         </Field>
         <Facts>
           <Fact label="За обліком">{formatQuantity(state.expected, unit)}</Fact>
-          <Fact label="Різниця">{"value" in parsed ? <Difference expected={state.expected} counted={parsed.value} unit={unit} className="text-sm" /> : "–"}</Fact>
+          <Fact label="Різниця">
+            {"value" in parsed ? (
+              <Difference expected={state.expected} counted={parsed.value} unit={unit} className="text-sm" />
+            ) : (
+              "–"
+            )}
+          </Fact>
         </Facts>
       </form>
     </ResponsiveDialog>

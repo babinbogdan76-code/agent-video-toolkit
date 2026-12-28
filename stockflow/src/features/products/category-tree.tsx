@@ -6,13 +6,21 @@ import { useState } from "react";
 import type { DELETE } from "@/app/api/categories/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { CategoryDialog } from "@/features/products/category-dialog";
 import { PRODUCTS_FORMS, formatCount } from "@/lib/format";
 import type { CategoryNode } from "@/server/services/categories";
 import { cn } from "@/lib/utils";
 
-type Dialog = { kind: "create"; parentId?: string } | { kind: "edit"; category: CategoryNode } | { kind: "delete"; category: CategoryNode };
+type Dialog =
+  | { kind: "create"; parentId?: string }
+  | { kind: "edit"; category: CategoryNode }
+  | { kind: "delete"; category: CategoryNode };
 
 export function AddCategoryButton({ parents }: { parents: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
@@ -77,8 +85,16 @@ export function CategoryTree({ tree }: { tree: CategoryNode[] }) {
           </li>
         ))}
       </ul>
-      {dialog?.kind === "create" && <CategoryDialog parents={parents} initialParentId={dialog.parentId} onClose={close} />}
-      {dialog?.kind === "edit" && <CategoryDialog parents={parents} category={{ ...dialog.category, hasChildren: dialog.category.children.length > 0 }} onClose={close} />}
+      {dialog?.kind === "create" && (
+        <CategoryDialog parents={parents} initialParentId={dialog.parentId} onClose={close} />
+      )}
+      {dialog?.kind === "edit" && (
+        <CategoryDialog
+          parents={parents}
+          category={{ ...dialog.category, hasChildren: dialog.category.children.length > 0 }}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === "delete" && (
         <ConfirmAction<typeof DELETE>
           open

@@ -19,10 +19,13 @@ const CHECK_EVERY_MS = 10 * 60_000;
  * паралельні запити не виконають роботу двічі, а продажі не чекають на її завершення.
  */
 export async function runDailyMaintenance(ctx: RequestContext): Promise<boolean> {
-  const claimed = await withTenant(ctx.tenantId, (tx) => tx.$executeRaw`
+  const claimed = await withTenant(
+    ctx.tenantId,
+    (tx) => tx.$executeRaw`
     UPDATE settings SET last_maintenance_at = now()
     WHERE tenant_id = ${ctx.tenantId}::uuid
-      AND (last_maintenance_at IS NULL OR last_maintenance_at < now() - ${Prisma.raw(`interval '${INTERVAL}'`)})`);
+      AND (last_maintenance_at IS NULL OR last_maintenance_at < now() - ${Prisma.raw(`interval '${INTERVAL}'`)})`,
+  );
   if (claimed === 0) return false;
   try {
     await withTenant(
@@ -57,18 +60,29 @@ export const dailyJobs = (ctx: RequestContext) => async (): Promise<void> => {
   if (Date.now() < (nextCheck.get(ctx.tenantId) ?? 0)) return;
   nextCheck.set(ctx.tenantId, Date.now() + CHECK_EVERY_MS);
   await runDailyMaintenance(ctx).catch((error: unknown) => logger.error("Щоденне обслуговування не завершено", error));
-  await dailyBackup().catch((error: unknown) => logger.error("Не вдалося перевірити, чи потрібна резервна копія", error));
+  await dailyBackup().catch((error: unknown) =>
+    logger.error("Не вдалося перевірити, чи потрібна резервна копія", error),
+  );
 };
 
 /** Залишки щодня звіряються з журналом рухів. У справній системі розбіжностей немає, тому про першу ж власник дізнається одразу. */
 async function verifyStock(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {
-  const [row] = await tx.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM sf_stock_mismatches(${ctx.tenantId}::uuid)`;
+  const [row] = await tx.$queryRaw<
+    { count: number }[]
+  >`SELECT COUNT(*)::int AS count FROM sf_stock_mismatches(${ctx.tenantId}::uuid)`;
   if (!row || row.count === 0) return;
-  logger.error("Залишки не збігаються з журналом рухів", new Error(`Позицій: ${row.count}`), { tenantId: ctx.tenantId });
+  logger.error("Залишки не збігаються з журналом рухів", new Error(`Позицій: ${row.count}`), {
+    tenantId: ctx.tenantId,
+  });
   await notify(tx, ctx, [
     {
-      type: "SYSTEM", severity: "CRITICAL", title: "Залишки не збігаються з журналом", body: `Позицій із розбіжністю: ${row.count}. Перевірка обліку покаже різницю і відновить залишки за журналом.`,
-      link: "/settings/integrity", permission: "settings.manage", key: `integrity:${new Date().toISOString().slice(0, 10)}`,
+      type: "SYSTEM",
+      severity: "CRITICAL",
+      title: "Залишки не збігаються з журналом",
+      body: `Позицій із розбіжністю: ${row.count}. Перевірка обліку покаже різницю і відновить залишки за журналом.`,
+      link: "/settings/integrity",
+      permission: "settings.manage",
+      key: `integrity:${new Date().toISOString().slice(0, 10)}`,
     },
   ]);
 }
@@ -83,7 +97,19 @@ export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenant
   const { slowMovingDays, notifySlowMoving } = await tx.settings.findFirstOrThrow();
   if (!notifySlowMoving) return;
   const rows = await tx.$queryRaw<
-    { id: string; product_id: string; name: string; unit: Unit; total: Prisma.Decimal; days: number; found: number; color: string | null; size: string | null; model: string | null; configuration: string | null }[]
+    {
+      id: string;
+      product_id: string;
+      name: string;
+      unit: Unit;
+      total: Prisma.Decimal;
+      days: number;
+      found: number;
+      color: string | null;
+      size: string | null;
+      model: string | null;
+      configuration: string | null;
+    }[]
   >`
     WITH stock AS (
       SELECT b.variant_id, SUM(b.quantity) AS total FROM stock_balances b
@@ -104,7 +130,15 @@ export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenant
     if (count > 0) return;
     await tx.notification.deleteMany({ where: { type: "SLOW_MOVING", activeKey: { not: null } } });
     await notify(tx, ctx, [
-      { type: "SLOW_MOVING", severity: "INFO", title: "Товари довго не продаються", body, link: "/stock?stock=slow&sort=costDesc", permission: "stock.view", key: SLOW_TOGETHER },
+      {
+        type: "SLOW_MOVING",
+        severity: "INFO",
+        title: "Товари довго не продаються",
+        body,
+        link: "/stock?stock=slow&sort=costDesc",
+        permission: "stock.view",
+        key: SLOW_TOGETHER,
+      },
     ]);
     return;
   }
@@ -113,9 +147,15 @@ export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenant
     tx,
     ctx,
     rows.map((row) => ({
-      type: "SLOW_MOVING", severity: "INFO", title: "Товар довго не продається",
-      body: sentence(`${fullName(row)}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}`),
-      link: `/products/${row.product_id}`, permission: "stock.view", key: `stock:slow:${row.id}`,
+      type: "SLOW_MOVING",
+      severity: "INFO",
+      title: "Товар довго не продається",
+      body: sentence(
+        `${fullName(row)}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}`,
+      ),
+      link: `/products/${row.product_id}`,
+      permission: "stock.view",
+      key: `stock:slow:${row.id}`,
     })),
   );
 }

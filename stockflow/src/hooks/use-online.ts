@@ -12,4 +12,9 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /** Чи має пристрій з'єднання з мережею. */
-export const useOnline = (): boolean => useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
+export const useOnline = (): boolean =>
+  useSyncExternalStore(
+    subscribe,
+    () => navigator.onLine,
+    () => true,
+  );

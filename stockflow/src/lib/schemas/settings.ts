@@ -25,14 +25,21 @@ export const notificationSettingsSchema = z.object({
   notifyFailures: z.boolean(),
   notifySystem: z.boolean(),
   reminderFrequency: z.enum(["ONCE", "DAILY", "WEEKLY"]),
-  slowMovingDays: z.coerce.number({ error: "Вкажіть кількість днів" }).int().min(1, "Щонайменше 1 день").max(3650, "Не більше 3650 днів"),
+  slowMovingDays: z.coerce
+    .number({ error: "Вкажіть кількість днів" })
+    .int()
+    .min(1, "Щонайменше 1 день")
+    .max(3650, "Не більше 3650 днів"),
 });
 export type NotificationSettingsInput = z.output<typeof notificationSettingsSchema>;
 
 /** Зміна методу собівартості: власник має ввести слово підтвердження. */
 export const costingMethodSchema = z.object({
   method: z.enum(["WEIGHTED_AVERAGE", "FIFO"]),
-  confirmation: z.string().trim().refine((value) => value.toUpperCase() === "ЗМІНИТИ", "Введіть слово ЗМІНИТИ"),
+  confirmation: z
+    .string()
+    .trim()
+    .refine((value) => value.toUpperCase() === "ЗМІНИТИ", "Введіть слово ЗМІНИТИ"),
 });
 
 export const invitationSchema = z.object({ email, roleId: id("Оберіть роль") });

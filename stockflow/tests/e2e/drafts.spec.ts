@@ -4,13 +4,27 @@ import { type Shop, query } from "./support/shop";
 
 /** iPhone вивантажує сторінку, коли людина переходить в інший застосунок. Для форми це те саме, що перезавантаження. */
 const restored = (page: Page) => page.getByText("Відновлено незавершену форму");
-const deviceKeys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stockflow:")));
-const count = async (table: "purchases" | "products", shop: Shop): Promise<number> => Number((await query<{ count: string }>(`SELECT count(*) AS count FROM ${table} WHERE tenant_id = $1`, [shop.tenantId]))[0]!.count);
+const deviceKeys = (page: Page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stockflow:")));
+const count = async (table: "purchases" | "products", shop: Shop): Promise<number> =>
+  Number(
+    (await query<{ count: string }>(`SELECT count(*) AS count FROM ${table} WHERE tenant_id = $1`, [shop.tenantId]))[0]!
+      .count,
+  );
 const pick = async (page: Page, name: string): Promise<void> => {
   await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill(name);
   await page.getByRole("option", { name: new RegExp(name) }).click();
 };
-const supplier = (shop: Shop, name = "Гончарня") => shop.call<{ id: string }>("POST", "/api/suppliers", { name, contactName: "", phone: "", email: "", address: "", currency: "UAH", notes: "" });
+const supplier = (shop: Shop, name = "Гончарня") =>
+  shop.call<{ id: string }>("POST", "/api/suppliers", {
+    name,
+    contactName: "",
+    phone: "",
+    email: "",
+    address: "",
+    currency: "UAH",
+    notes: "",
+  });
 
 async function halfPurchase(page: Page, shop: Shop): Promise<void> {
   await shop.product({ name: "Глечик", quantity: "0", cost: "60" });
@@ -24,7 +38,10 @@ async function halfPurchase(page: Page, shop: Shop): Promise<void> {
   await page.getByLabel("Сума", { exact: true }).fill("100");
 }
 
-test("наполовину введена закупівля повертається після перезавантаження і зникає з пристрою після збереження", async ({ page, shop }) => {
+test("наполовину введена закупівля повертається після перезавантаження і зникає з пристрою після збереження", async ({
+  page,
+  shop,
+}) => {
   await halfPurchase(page, shop);
   await page.reload();
   await expect(restored(page)).toBeVisible();
@@ -113,8 +130,17 @@ test("порахована поставка не губиться, але ста
   const { id: supplierId } = await supplier(shop);
   const today = new Date().toISOString().slice(0, 10);
   const { id } = await shop.call<{ id: string }>("POST", "/api/purchases", {
-    supplierId, warehouseId: shop.warehouseId, orderDate: today, expectedDate: "", currency: "UAH", exchangeRate: "1", allocationMethod: "BY_VALUE", comment: "",
-    items: [{ variantId: product.variantId, quantity: "10", unitPrice: "60" }], costs: [], place: true,
+    supplierId,
+    warehouseId: shop.warehouseId,
+    orderDate: today,
+    expectedDate: "",
+    currency: "UAH",
+    exchangeRate: "1",
+    allocationMethod: "BY_VALUE",
+    comment: "",
+    items: [{ variantId: product.variantId, quantity: "10", unitPrice: "60" }],
+    costs: [],
+    place: true,
   });
   const received = page.getByRole("textbox", { name: "Отримано: Глечик" });
   await open(page, `/purchases/${id}/receive`);
@@ -124,13 +150,20 @@ test("порахована поставка не губиться, але ста
   await expect(received).toHaveValue("7");
 
   const [item] = await query<{ id: string }>("SELECT id FROM purchase_items WHERE purchase_id = $1", [id]);
-  await shop.call("POST", `/api/purchases/${id}/receive`, { warehouseId: shop.warehouseId, comment: "", items: [{ itemId: item!.id, quantity: "4" }] });
+  await shop.call("POST", `/api/purchases/${id}/receive`, {
+    warehouseId: shop.warehouseId,
+    comment: "",
+    items: [{ itemId: item!.id, quantity: "4" }],
+  });
   await page.reload();
   await expect(received).toHaveValue("6");
   await expect(restored(page)).toBeHidden();
 });
 
-test("картка товару: введене повертається, «Скасувати» і вихід нічого не лишають на пристрої", async ({ page, shop }) => {
+test("картка товару: введене повертається, «Скасувати» і вихід нічого не лишають на пристрої", async ({
+  page,
+  shop,
+}) => {
   await open(page, "/products");
   await open(page, "/products/new");
   await page.getByLabel("Назва").fill("Ваза висока");
@@ -149,7 +182,12 @@ test("картка товару: введене повертається, «Ск
   await page.getByLabel("Назва").fill("Таця");
   expect(await deviceKeys(page)).toHaveLength(1);
   // Форма попередньої людини на спільному пристрої зникає, щойно ввійшов хтось інший.
-  await page.evaluate(() => localStorage.setItem("stockflow:draft:00000000-0000-0000-0000-000000000000:x:product:new", JSON.stringify({ savedAt: Date.now(), base: null, value: {} })));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "stockflow:draft:00000000-0000-0000-0000-000000000000:x:product:new",
+      JSON.stringify({ savedAt: Date.now(), base: null, value: {} }),
+    ),
+  );
   await open(page, "/more");
   expect(await deviceKeys(page)).toHaveLength(1);
   await page.getByRole("button", { name: "Вийти" }).click();

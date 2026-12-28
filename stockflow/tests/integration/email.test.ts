@@ -6,7 +6,9 @@ import { invite } from "@/server/services/users";
 import { createOrg, key } from "./support/factory";
 
 // Налаштування пошти читаються один раз, тому вказуються до завантаження серверних модулів.
-vi.hoisted(() => Object.assign(process.env, { RESEND_API_KEY: "re_test_key", EMAIL_FROM: "StockFlow <no-reply@example.test>" }));
+vi.hoisted(() =>
+  Object.assign(process.env, { RESEND_API_KEY: "re_test_key", EMAIL_FROM: "StockFlow <no-reply@example.test>" }),
+);
 
 interface Letter {
   from: string;
@@ -37,7 +39,12 @@ const PASSWORD = "Kava-z-molokom-27";
 
 async function person(): Promise<string> {
   const email = `${key()}@example.test`;
-  await register({ name: "Олена", email, password: PASSWORD, organizationName: "Крамниця" }, request, info, new Headers());
+  await register(
+    { name: "Олена", email, password: PASSWORD, organizationName: "Крамниця" },
+    request,
+    info,
+    new Headers(),
+  );
   return email;
 }
 
@@ -49,15 +56,26 @@ describe("листи", () => {
 
     const [url, init] = mail.mock.calls[0]!;
     expect(url).toBe("https://api.resend.com/emails");
-    expect(init).toMatchObject({ method: "POST", headers: { authorization: "Bearer re_test_key", "content-type": "application/json" } });
+    expect(init).toMatchObject({
+      method: "POST",
+      headers: { authorization: "Bearer re_test_key", "content-type": "application/json" },
+    });
     const [letter] = letters();
-    expect(letter).toMatchObject({ from: "StockFlow <no-reply@example.test>", to: [email], subject: "Відновлення пароля StockFlow" });
+    expect(letter).toMatchObject({
+      from: "StockFlow <no-reply@example.test>",
+      to: [email],
+      subject: "Відновлення пароля StockFlow",
+    });
     const link = linkIn(letter!);
     expect(link.origin + link.pathname).toBe("http://localhost:3000/reset-password");
     expect(letter!.html).toContain(link.href);
 
-    await resetPassword(resetPasswordSchema.parse({ token: link.searchParams.get("token"), password: "Novyi-parol-2027" }));
-    await expect(login({ email, password: "Novyi-parol-2027" }, request, info, new Headers())).resolves.toEqual({ ok: true });
+    await resetPassword(
+      resetPasswordSchema.parse({ token: link.searchParams.get("token"), password: "Novyi-parol-2027" }),
+    );
+    await expect(login({ email, password: "Novyi-parol-2027" }, request, info, new Headers())).resolves.toEqual({
+      ok: true,
+    });
   });
 
   it("невідома адреса: та сама відповідь, але листа немає", async () => {
@@ -75,7 +93,9 @@ describe("листи", () => {
     await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(1));
     expect(log).not.toHaveBeenCalled();
 
-    answer(Response.json({ message: `You can only send testing emails to your own address (${email})` }, { status: 403 }));
+    answer(
+      Response.json({ message: `You can only send testing emails to your own address (${email})` }, { status: 403 }),
+    );
     await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(1));
     const line = log.mock.calls[0]![0] as string;
     expect(JSON.parse(line)).toMatchObject({ level: "error", message: "Лист для відновлення пароля не надіслано" });

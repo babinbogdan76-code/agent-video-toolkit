@@ -15,7 +15,13 @@ async function cartWith(page: Page, shop: Shop, options: Parameters<Shop["produc
 const unconfirmed = (page: Page) => page.getByRole("dialog").getByText("Невідомо, чи збережено продаж");
 
 test("чек з двох товарів, знижка, змішана оплата, решта та підсумок", async ({ page, shop }) => {
-  const cup = await shop.product({ name: "Чашка біла", price: "150", cost: "60", quantity: "10", barcode: "4820000000017" });
+  const cup = await shop.product({
+    name: "Чашка біла",
+    price: "150",
+    cost: "60",
+    quantity: "10",
+    barcode: "4820000000017",
+  });
   const plate = await shop.product({ name: "Тарілка глибока", price: "99,50", cost: "40", quantity: "5" });
   await open(page, "/sale");
   await addToCart(page, "Чашка біла");
@@ -116,7 +122,10 @@ test("сторінку перезавантажили, не дочекавшис
   expect(await shop.stock(product)).toBe(9);
 });
 
-test("«Не повторювати» остаточно скасовує операцію, навіть якщо запізнілий запит дійде пізніше", async ({ page, shop }) => {
+test("«Не повторювати» остаточно скасовує операцію, навіть якщо запізнілий запит дійде пізніше", async ({
+  page,
+  shop,
+}) => {
   const product = await cartWith(page, shop);
   let late: { body: unknown; key: string } | null = null;
   await page.route(SALES, async (route) => {
@@ -155,7 +164,10 @@ test("без інтернету продаж не проводиться, а ч�
   expect(await shop.salesCount()).toBe(1);
 });
 
-test("ціна змінилася, поки чек відкритий: застосунок показує нову суму і чекає на підтвердження", async ({ page, shop }) => {
+test("ціна змінилася, поки чек відкритий: застосунок показує нову суму і чекає на підтвердження", async ({
+  page,
+  shop,
+}) => {
   const product = await cartWith(page, shop, { price: "100" });
   await shop.call("POST", "/api/products/bulk", { action: "price", ids: [product.id], percent: "50" });
   await confirmButton(page).click();
@@ -171,7 +183,12 @@ test("товар розкупили на іншому пристрої: прод
   expect((await shop.sell(product)).ok()).toBe(true);
   await confirmButton(page).click();
   await expect(page.getByRole("dialog").getByText("Продаж не проведено")).toBeVisible();
-  await expect(page.getByRole("dialog").getByText(/Останній плед/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/Останній плед/)
+      .first(),
+  ).toBeVisible();
   expect(await shop.stock(product)).toBe(0);
   expect(await shop.salesCount()).toBe(1);
 });
@@ -179,7 +196,12 @@ test("товар розкупили на іншому пристрої: прод
 test("дві каси одночасно продають останню одиницю: проходить рівно один продаж", async ({ shop }) => {
   const product = await shop.product({ quantity: "1" });
   const { client } = await shop.employee("MANAGER");
-  const responses = await Promise.all([shop.sell(product), shop.sell(product, "1", undefined, undefined, client), shop.sell(product), shop.sell(product, "1", undefined, undefined, client)]);
+  const responses = await Promise.all([
+    shop.sell(product),
+    shop.sell(product, "1", undefined, undefined, client),
+    shop.sell(product),
+    shop.sell(product, "1", undefined, undefined, client),
+  ]);
   expect(responses.map((response) => response.status()).sort()).toEqual([200, 409, 409, 409]);
   expect(await shop.stock(product)).toBe(0);
 });
@@ -188,7 +210,13 @@ test("той самий ключ операції з кількох запиті
   const product = await shop.product();
   const key = crypto.randomUUID();
   const responses = await Promise.all(Array.from({ length: 5 }, () => shop.sell(product, "2", "300", key)));
-  const ids = new Set(await Promise.all(responses.filter((response) => response.ok()).map(async (response) => ((await response.json()) as { id: string }).id)));
+  const ids = new Set(
+    await Promise.all(
+      responses
+        .filter((response) => response.ok())
+        .map(async (response) => ((await response.json()) as { id: string }).id),
+    ),
+  );
   expect(ids.size).toBe(1);
   expect(await shop.salesCount()).toBe(1);
   expect(await shop.stock(product)).toBe(8);

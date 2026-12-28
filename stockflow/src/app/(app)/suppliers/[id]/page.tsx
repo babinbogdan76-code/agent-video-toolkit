@@ -25,7 +25,9 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
   const { supplier, purchases } = await orNotFound(id, () =>
     withTenant(ctx.tenantId, async (tx) => ({
       supplier: await getSupplier(tx, ctx, id),
-      purchases: can(ctx, "purchases.view") ? await listPurchases(tx, ctx, purchaseListSchema.parse({ supplier: id })) : null,
+      purchases: can(ctx, "purchases.view")
+        ? await listPurchases(tx, ctx, purchaseListSchema.parse({ supplier: id }))
+        : null,
     })),
   );
   const archived = Boolean(supplier.archivedAt);
@@ -89,7 +91,9 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                 <Facts key={row.currency} className="mt-3 border-t pt-3">
                   <Fact label={`Закуплено, ${row.currency}`}>{formatMoney(row.total, row.currency)}</Fact>
                   <Fact label="Оплачено">{formatMoney(row.paid, row.currency)}</Fact>
-                  {row.currency !== "UAH" && dec(row.debt).greaterThan(0) && <Fact label="Борг у валюті">{formatMoney(row.debt, row.currency)}</Fact>}
+                  {row.currency !== "UAH" && dec(row.debt).greaterThan(0) && (
+                    <Fact label="Борг у валюті">{formatMoney(row.debt, row.currency)}</Fact>
+                  )}
                   {dec(row.outstanding).greaterThan(row.debt) && (
                     <Fact label="Ще оплатити" hint="Разом із товаром у дорозі">
                       {formatMoney(row.outstanding, row.currency)}
@@ -103,7 +107,10 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
             <div className="grid gap-1">
               {supplier.contactName && <p className="pb-1 font-medium">{supplier.contactName}</p>}
               {supplier.phone && (
-                <a href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center gap-3 rounded-lg">
+                <a
+                  href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}
+                  className="flex min-h-11 items-center gap-3 rounded-lg"
+                >
                   <Phone aria-hidden className="size-[1.125rem] text-muted-foreground" /> {supplier.phone}
                 </a>
               )}
@@ -117,7 +124,9 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                   <MapPin aria-hidden className="size-[1.125rem] shrink-0 text-muted-foreground" /> {supplier.address}
                 </p>
               )}
-              {!supplier.contactName && !supplier.phone && !supplier.email && !supplier.address && <p className="text-sm text-muted-foreground">Контактів ще не додано.</p>}
+              {!supplier.contactName && !supplier.phone && !supplier.email && !supplier.address && (
+                <p className="text-sm text-muted-foreground">Контактів ще не додано.</p>
+              )}
             </div>
             <Facts className="mt-3 border-t pt-3">
               <Fact label="Валюта розрахунків">
@@ -125,7 +134,10 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
               </Fact>
               <Fact label="Товари">
                 {supplier._count.products > 0 ? (
-                  <Link href={`/products?supplier=${supplier.id}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
+                  <Link
+                    href={`/products?supplier=${supplier.id}`}
+                    className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  >
                     {formatCount(supplier._count.products, PRODUCTS_FORMS)}
                   </Link>
                 ) : (
@@ -133,7 +145,11 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                 )}
               </Fact>
             </Facts>
-            {supplier.notes && <p className="mt-3 border-t pt-3 text-sm break-words whitespace-pre-line text-muted-foreground">{supplier.notes}</p>}
+            {supplier.notes && (
+              <p className="mt-3 border-t pt-3 text-sm break-words whitespace-pre-line text-muted-foreground">
+                {supplier.notes}
+              </p>
+            )}
           </Section>
         </Stack>
       </Columns>

@@ -71,7 +71,10 @@ export async function loadContext(user: SessionUser): Promise<RequestContext | n
   const { settings } = membership.tenant;
   const roleKey = membership.role.key as RoleKey;
   const granted = new Set(membership.role.permissions.map((p) => p.permissionKey));
-  const categoryScope = await expandCategoryScope(membership.tenantId, roleKey === "OWNER" ? [] : membership.categoryScope);
+  const categoryScope = await expandCategoryScope(
+    membership.tenantId,
+    roleKey === "OWNER" ? [] : membership.categoryScope,
+  );
   return {
     userId: user.userId,
     userName: user.name,
@@ -84,7 +87,9 @@ export async function loadContext(user: SessionUser): Promise<RequestContext | n
     roleName: membership.role.name,
     // Власник завжди має всі права, навіть якщо рядки ролі пошкоджено.
     permissions: new Set(
-      PERMISSION_KEYS.filter((key) => roleKey === "OWNER" || (granted.has(key) && !(categoryScope && SCOPE_INCOMPATIBLE.has(key)))),
+      PERMISSION_KEYS.filter(
+        (key) => roleKey === "OWNER" || (granted.has(key) && !(categoryScope && SCOPE_INCOMPATIBLE.has(key))),
+      ),
     ),
     categoryScope,
     settings: {

@@ -58,7 +58,11 @@ class Unsettled extends Error {
 export function showProblem(error: unknown): void {
   if (isSessionExpired(error)) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
-    toast.error(messageOf(error), { id: "session", duration: 15_000, action: { label: "Увійти", onClick: () => window.location.assign(`/login?next=${next}`) } });
+    toast.error(messageOf(error), {
+      id: "session",
+      duration: 15_000,
+      action: { label: "Увійти", onClick: () => window.location.assign(`/login?next=${next}`) },
+    });
     return;
   }
   toast.error(messageOf(error), { duration: 8_000 });
@@ -76,7 +80,11 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [checking, setChecking] = useState(false);
-  const stored = useSyncExternalStore(subscribeStorage, () => (persist ? readDevice(persist) : null), () => null);
+  const stored = useSyncExternalStore(
+    subscribeStorage,
+    () => (persist ? readDevice(persist) : null),
+    () => null,
+  );
   const running = useRef(false);
   const attempt = useRef<Attempt<H> | null>(null);
   const latest = useRef(options);
@@ -143,7 +151,11 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
 
   const send = useCallback(
     (next: Attempt<H>) =>
-      api<H>(method, next.url, { body: next.body, key: latest.current.idempotent ? next.key : undefined, timeoutMs: latest.current.timeoutMs }),
+      api<H>(method, next.url, {
+        body: next.body,
+        key: latest.current.idempotent ? next.key : undefined,
+        timeoutMs: latest.current.timeoutMs,
+      }),
     [method],
   );
 
@@ -166,11 +178,16 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
     [current, perform],
   );
   const statusOf = useCallback(async ({ key }: Attempt<H>) => {
-    const state = await api<typeof StatusRoute>("GET", `/api/operations/${key}`).catch((error: unknown) => Promise.reject(new Unsettled(error)));
+    const state = await api<typeof StatusRoute>("GET", `/api/operations/${key}`).catch((error: unknown) =>
+      Promise.reject(new Unsettled(error)),
+    );
     return state.status === "done" ? { response: state.response as ApiResult<H> } : null;
   }, []);
 
-  const confirm = useCallback(() => settle(async (waiting) => (await statusOf(waiting))?.response ?? send(waiting)), [send, settle, statusOf]);
+  const confirm = useCallback(
+    () => settle(async (waiting) => (await statusOf(waiting))?.response ?? send(waiting)),
+    [send, settle, statusOf],
+  );
   const verify = useCallback(
     () => settle(async (waiting) => (await statusOf(waiting))?.response ?? Promise.reject(new Unsettled()), true),
     [settle, statusOf],
@@ -178,7 +195,9 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
   const abandon = useCallback(
     () =>
       settle(async ({ key }) => {
-        const state = await api<typeof CancelRoute>("DELETE", `/api/operations/${key}`).catch((error: unknown) => Promise.reject(new Unsettled(error)));
+        const state = await api<typeof CancelRoute>("DELETE", `/api/operations/${key}`).catch((error: unknown) =>
+          Promise.reject(new Unsettled(error)),
+        );
         if (state.status === "done") return state.response as ApiResult<H>;
         remember(null);
         setUncertain(false);

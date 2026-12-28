@@ -32,12 +32,19 @@ export interface Manifest extends DatabaseState {
 }
 
 export const serverMajor = async (client: pg.Client): Promise<number> =>
-  Math.floor(Number((await client.query<{ version: string }>("SELECT current_setting('server_version_num') AS version")).rows[0]!.version) / 10_000);
+  Math.floor(
+    Number(
+      (await client.query<{ version: string }>("SELECT current_setting('server_version_num') AS version")).rows[0]!
+        .version,
+    ) / 10_000,
+  );
 
 /** Викликається всередині транзакції: усі таблиці описуються в один момент часу. */
 export async function describeDatabase(client: pg.Client): Promise<DatabaseState> {
   // Текст рядків, з якого рахуються контрольні суми, не повинен залежати від налаштувань сервера.
-  await client.query("SET LOCAL TimeZone = 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL IntervalStyle = 'postgres'; SET LOCAL extra_float_digits = 1; SET LOCAL bytea_output = 'hex'");
+  await client.query(
+    "SET LOCAL TimeZone = 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL IntervalStyle = 'postgres'; SET LOCAL extra_float_digits = 1; SET LOCAL bytea_output = 'hex'",
+  );
   const { rows: names } = await client.query<{ name: string }>(
     "SELECT c.relname AS name FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname <> ALL ($1) ORDER BY 1",
     [SKIPPED_TABLES],
@@ -61,7 +68,9 @@ export async function describeDatabase(client: pg.Client): Promise<DatabaseState
       (SELECT count(*) FROM pg_attribute t JOIN pg_class c ON c.oid = t.attrelid, aclexplode(t.attacl) a JOIN pg_roles r ON r.oid = a.grantee
         WHERE c.relnamespace = 'public'::regnamespace AND r.rolname IN ('stockflow_app', 'stockflow_auth'))::int AS "columnGrants"`);
   const history = tables._prisma_migrations
-    ? await client.query<{ name: string | null }>("SELECT max(migration_name) AS name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")
+    ? await client.query<{ name: string | null }>(
+        "SELECT max(migration_name) AS name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",
+      )
     : null;
   return { migration: history?.rows[0]?.name ?? null, tables, objects: objects[0]! };
 }
@@ -77,7 +86,11 @@ export async function sha256(file: string): Promise<string> {
  * проведені під час копіювання, не потрапляють ні туди, ні туди.
  */
 export async function createDump(url: string, file: string): Promise<Manifest> {
-  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000, application_name: "stockflow-backup" });
+  const client = new pg.Client({
+    connectionString: url,
+    connectionTimeoutMillis: 10_000,
+    application_name: "stockflow-backup",
+  });
   await client.connect();
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -88,7 +101,13 @@ export async function createDump(url: string, file: string): Promise<Manifest> {
       "pg_dump",
       await serverMajor(client),
       url,
-      ["--format=custom", "--no-owner", "--lock-wait-timeout=30s", `--snapshot=${rows[0]!.snapshot}`, ...SKIPPED_TABLES.map((name) => `--exclude-table-data=public.${name}`)],
+      [
+        "--format=custom",
+        "--no-owner",
+        "--lock-wait-timeout=30s",
+        `--snapshot=${rows[0]!.snapshot}`,
+        ...SKIPPED_TABLES.map((name) => `--exclude-table-data=public.${name}`),
+      ],
       { output: file },
     );
     return { format: 1, createdAt, postgres, ...state, size: (await stat(file)).size, sha256: await sha256(file) };
@@ -106,14 +125,21 @@ export async function compareWithManifest(client: pg.Client, manifest: Manifest)
     for (const name of new Set([...Object.keys(manifest.tables), ...Object.keys(state.tables)])) {
       const expected = manifest.tables[name];
       const actual = state.tables[name];
-      if (expected?.rows !== actual?.rows) problems.push(`Таблиця ${name}: у копії ${expected?.rows ?? "її немає"}, відновлено ${actual?.rows ?? "нічого"}`);
-      else if (expected?.checksum !== actual?.checksum) problems.push(`Таблиця ${name}: кількість рядків збігається, але вміст відрізняється`);
+      if (expected?.rows !== actual?.rows)
+        problems.push(
+          `Таблиця ${name}: у копії ${expected?.rows ?? "її немає"}, відновлено ${actual?.rows ?? "нічого"}`,
+        );
+      else if (expected?.checksum !== actual?.checksum)
+        problems.push(`Таблиця ${name}: кількість рядків збігається, але вміст відрізняється`);
     }
     for (const [name, expected] of Object.entries(manifest.objects)) {
-      if (state.objects[name] !== expected) problems.push(`Захист і структура бази (${name}): було ${expected}, відновлено ${state.objects[name] ?? 0}`);
+      if (state.objects[name] !== expected)
+        problems.push(`Захист і структура бази (${name}): було ${expected}, відновлено ${state.objects[name] ?? 0}`);
     }
     if (state.objects.functions) {
-      const { rows } = await client.query<{ count: number }>("SELECT count(*)::int AS count FROM organizations o, sf_stock_mismatches(o.id)");
+      const { rows } = await client.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM organizations o, sf_stock_mismatches(o.id)",
+      );
       if (rows[0]!.count > 0) problems.push(`Залишків, що не збігаються з журналом рухів: ${rows[0]!.count}`);
     }
   } finally {

@@ -19,7 +19,16 @@ interface PriceFieldProps<V extends FieldValues, T> {
 }
 
 /** Сума разом із валютою. */
-export function PriceField<V extends FieldValues, T>({ form, name, currencyName, label, hint, required, optional, className }: PriceFieldProps<V, T>) {
+export function PriceField<V extends FieldValues, T>({
+  form,
+  name,
+  currencyName,
+  label,
+  hint,
+  required,
+  optional,
+  className,
+}: PriceFieldProps<V, T>) {
   const error = (get(form.formState.errors, name) as FieldError | undefined)?.message;
   return (
     <Field label={label} hint={hint} required={required} optional={optional} error={error} className={className}>

@@ -42,7 +42,18 @@ export const findByCode = async (code: string, warehouseId?: string | null): Pro
 };
 
 /** Пошук товару за назвою, артикулом чи штрихкодом. Результати відкриваються під полем. */
-export function ProductPicker({ onSelect, warehouseId, price = "sale", placeholder = "Знайти товар і додати", selected, className, focusOnDesktop, suggest = true, scannerContent, invalid }: ProductPickerProps) {
+export function ProductPicker({
+  onSelect,
+  warehouseId,
+  price = "sale",
+  placeholder = "Знайти товар і додати",
+  selected,
+  className,
+  focusOnDesktop,
+  suggest = true,
+  scannerContent,
+  invalid,
+}: ProductPickerProps) {
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -71,7 +82,9 @@ export function ProductPicker({ onSelect, warehouseId, price = "sale", placehold
   const lookup = async (code: string, scanning: boolean): Promise<void> => {
     try {
       const item = await findByCode(code, warehouseId);
-      const result: PickResult = item ? choose(item, scanning) : { kind: "danger", text: `Товару з кодом ${code} немає в каталозі.` };
+      const result: PickResult = item
+        ? choose(item, scanning)
+        : { kind: "danger", text: `Товару з кодом ${code} немає в каталозі.` };
       if (scanning) setStatus({ ...result, stamp: Date.now() });
       else if (!item) {
         toast.error(result.text);
@@ -91,7 +104,10 @@ export function ProductPicker({ onSelect, warehouseId, price = "sale", placehold
         if (!root.current?.contains(event.relatedTarget)) setOpen(false);
       }}
     >
-      <Search aria-hidden className="pointer-events-none absolute top-[1.375rem] left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground lg:top-5" />
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute top-[1.375rem] left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground lg:top-5"
+      />
       <Input
         ref={input}
         type="search"
@@ -132,7 +148,14 @@ export function ProductPicker({ onSelect, warehouseId, price = "sale", placehold
           }
         }}
       />
-      <ScanButton className="absolute top-0 right-0 lg:size-10" continuous status={status} hint="Скануйте товари один за одним" scannerContent={scannerContent} onCode={(code) => void lookup(code, true)} />
+      <ScanButton
+        className="absolute top-0 right-0 lg:size-10"
+        continuous
+        status={status}
+        hint="Скануйте товари один за одним"
+        scannerContent={scannerContent}
+        onCode={(code) => void lookup(code, true)}
+      />
       {visible && (
         <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-lg">
           <ul id={listId} role="listbox" aria-label="Знайдені товари">
@@ -142,19 +165,32 @@ export function ProductPicker({ onSelect, warehouseId, price = "sale", placehold
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={index === active}
-                className={cn("cursor-pointer rounded-xl px-2.5 py-2", index === active && "bg-accent", loading && "opacity-60")}
+                className={cn(
+                  "cursor-pointer rounded-xl px-2.5 py-2",
+                  index === active && "bg-accent",
+                  loading && "opacity-60",
+                )}
                 onPointerMove={() => setActive(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(item)}
               >
                 <CatalogItemContent item={item} price={price} />
-                {selected?.has(item.id) && <span className="mt-0.5 block pl-14 text-xs text-muted-foreground">Уже додано</span>}
+                {selected?.has(item.id) && (
+                  <span className="mt-0.5 block pl-14 text-xs text-muted-foreground">Уже додано</span>
+                )}
               </li>
             ))}
           </ul>
           {items.length === 0 && (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {error ?? (!loaded || loading ? <Spinner className="mx-auto" label="Пошук" /> : query ? "Нічого не знайдено" : "У каталозі ще немає товарів")}
+              {error ??
+                (!loaded || loading ? (
+                  <Spinner className="mx-auto" label="Пошук" />
+                ) : query ? (
+                  "Нічого не знайдено"
+                ) : (
+                  "У каталозі ще немає товарів"
+                ))}
             </p>
           )}
         </div>

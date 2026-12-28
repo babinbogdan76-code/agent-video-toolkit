@@ -15,19 +15,43 @@ import { Button } from "@/components/ui/button";
 import { AuthForm } from "@/features/auth/auth-form";
 import { useAction } from "@/hooks/use-action";
 import { useSchemaForm } from "@/hooks/use-schema-form";
-import { acceptInvitationSchema, forgotPasswordSchema, loginSchema, organizationSchema, registerSchema, resetPasswordSchema } from "@/lib/schemas/auth";
+import {
+  acceptInvitationSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  organizationSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/schemas/auth";
 
 /** Повне перезавантаження: застосунок стартує вже з новим сеансом. */
 const enter = (path = "/"): void => window.location.assign(path);
 const PASSWORD_HINT = "Щонайменше 10 символів. Найпростіше взяти кілька слів, які легко запам'ятати.";
-const emailInput = { type: "email", inputMode: "email", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
+const emailInput = {
+  type: "email",
+  inputMode: "email",
+  autoCapitalize: "none",
+  autoCorrect: "off",
+  spellCheck: false,
+} as const;
 
 export function LoginForm({ next, email = "" }: { next: string; email?: string }) {
   const form = useSchemaForm(loginSchema, { email, password: "" });
   return (
-    <AuthForm<typeof loginSchema, typeof LoginRoute> form={form} url="/api/auth/login" submitLabel="Увійти" onSuccess={() => enter(next)}>
+    <AuthForm<typeof loginSchema, typeof LoginRoute>
+      form={form}
+      url="/api/auth/login"
+      submitLabel="Увійти"
+      onSuccess={() => enter(next)}
+    >
       <TextField form={form} name="email" label="Email" autoComplete="username" autoFocus={!email} {...emailInput} />
-      <PasswordField form={form} name="password" label="Пароль" autoComplete="current-password" autoFocus={Boolean(email)} />
+      <PasswordField
+        form={form}
+        name="password"
+        label="Пароль"
+        autoComplete="current-password"
+        autoFocus={Boolean(email)}
+      />
     </AuthForm>
   );
 }
@@ -35,7 +59,12 @@ export function LoginForm({ next, email = "" }: { next: string; email?: string }
 export function RegisterForm() {
   const form = useSchemaForm(registerSchema, { name: "", organizationName: "", email: "", password: "" });
   return (
-    <AuthForm<typeof registerSchema, typeof RegisterRoute> form={form} url="/api/auth/register" submitLabel="Створити облік" onSuccess={() => enter()}>
+    <AuthForm<typeof registerSchema, typeof RegisterRoute>
+      form={form}
+      url="/api/auth/register"
+      submitLabel="Створити облік"
+      onSuccess={() => enter()}
+    >
       <TextField form={form} name="name" label="Ваше ім'я" autoComplete="name" autoFocus />
       <TextField form={form} name="organizationName" label="Назва бізнесу або магазину" autoComplete="organization" />
       <TextField form={form} name="email" label="Email" autoComplete="username" {...emailInput} />
@@ -50,12 +79,18 @@ export function ForgotPasswordForm() {
   if (sentTo) {
     return (
       <Notice kind="success" title="Перевірте пошту">
-        Якщо для {sentTo} є обліковий запис, ми надіслали лист із посиланням. Воно діє одну годину. Не бачите листа? Подивіться у спамі.
+        Якщо для {sentTo} є обліковий запис, ми надіслали лист із посиланням. Воно діє одну годину. Не бачите листа?
+        Подивіться у спамі.
       </Notice>
     );
   }
   return (
-    <AuthForm<typeof forgotPasswordSchema, typeof ForgotRoute> form={form} url="/api/auth/forgot-password" submitLabel="Надіслати посилання" onSuccess={() => setSentTo(form.getValues("email"))}>
+    <AuthForm<typeof forgotPasswordSchema, typeof ForgotRoute>
+      form={form}
+      url="/api/auth/forgot-password"
+      submitLabel="Надіслати посилання"
+      onSuccess={() => setSentTo(form.getValues("email"))}
+    >
       <TextField form={form} name="email" label="Email" autoComplete="username" autoFocus {...emailInput} />
     </AuthForm>
   );
@@ -81,7 +116,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
       body={(values) => ({ token, password: values.password })}
       onSuccess={() => setDone(true)}
     >
-      <PasswordField form={form} name="password" label="Новий пароль" autoComplete="new-password" autoFocus hint={PASSWORD_HINT} />
+      <PasswordField
+        form={form}
+        name="password"
+        label="Новий пароль"
+        autoComplete="new-password"
+        autoFocus
+        hint={PASSWORD_HINT}
+      />
     </AuthForm>
   );
 }
@@ -107,7 +149,10 @@ export function AcceptAsNewUser({ token, email }: { token: string; email: string
 }
 
 export function AcceptInvitationButton({ token }: { token: string }) {
-  const accept = useAction<typeof AcceptRoute>("POST", "/api/invitations/accept", { onSuccess: () => enter(), refresh: false });
+  const accept = useAction<typeof AcceptRoute>("POST", "/api/invitations/accept", {
+    onSuccess: () => enter(),
+    refresh: false,
+  });
   return (
     <Button size="lg" className="w-full" pending={accept.pending} onClick={() => void accept.run({ token })}>
       Приєднатися
@@ -118,7 +163,12 @@ export function AcceptInvitationButton({ token }: { token: string }) {
 export function OrganizationForm() {
   const form = useSchemaForm(organizationSchema, { name: "" });
   return (
-    <AuthForm<typeof organizationSchema, typeof OrganizationRoute> form={form} url="/api/organizations" submitLabel="Створити організацію" onSuccess={() => enter()}>
+    <AuthForm<typeof organizationSchema, typeof OrganizationRoute>
+      form={form}
+      url="/api/organizations"
+      submitLabel="Створити організацію"
+      onSuccess={() => enter()}
+    >
       <TextField form={form} name="name" label="Назва бізнесу або магазину" autoComplete="organization" autoFocus />
     </AuthForm>
   );

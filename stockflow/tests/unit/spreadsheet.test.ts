@@ -20,35 +20,60 @@ function workbook(rows: string, extra: Record<string, string> = {}): Uint8Array 
 }
 const cell = (address: string, text = "x"): string => `<c r="${address}" t="inlineStr"><is><t>${text}</t></is></c>`;
 const header = `<row r="1">${cell("A1", "Назва")}${cell("B1", "Ціна")}</row>`;
-const messageOf = (file: Uint8Array): Promise<string> => parseTable(file).then(() => "прочитано", (error: Error) => error.message);
+const messageOf = (file: Uint8Array): Promise<string> =>
+  parseTable(file).then(
+    () => "прочитано",
+    (error: Error) => error.message,
+  );
 
 describe("читання таблиць", () => {
   it("числа, дати й логічні значення з Excel стають текстом без втрати точності", async () => {
     const bytes = await writeExcelFile([
       [{ value: "Назва" }, { value: "Ціна" }, { value: "Дата" }, { value: "Активний" }],
-      [{ value: " Кава " }, { value: 0.1 }, { value: new Date(Date.UTC(2026, 11, 28)), format: "dd.mm.yyyy" }, { value: true }],
+      [
+        { value: " Кава " },
+        { value: 0.1 },
+        { value: new Date(Date.UTC(2026, 11, 28)), format: "dd.mm.yyyy" },
+        { value: true },
+      ],
       [null, null, null, null],
       [{ value: "Чай" }, { value: 48200000000017 }, null, { value: false }],
     ]).toBuffer();
     expect(await parseTable(bytes)).toEqual({
       columns: ["Назва", "Ціна", "Дата", "Активний"],
-      rows: [["Кава", "0.1", "2026-12-28", "так"], ["Чай", "48200000000017", "", "ні"]],
+      rows: [
+        ["Кава", "0.1", "2026-12-28", "так"],
+        ["Чай", "48200000000017", "", "ні"],
+      ],
     });
   });
 
   it("числа виглядають так, як їх видно в Excel", async () => {
     const numbers = ["19.989999999999998", "0.10000000000000001", "4.8200000000170002E+12", "48200000000000000171"];
-    const file = workbook(numbers.map((value, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${value}</v></c></row>`).join(""));
-    expect(await parseTable(file)).toEqual({ columns: ["19.99"], rows: [["0.1"], ["4820000000017"], ["48200000000000000171"]] });
+    const file = workbook(
+      numbers.map((value, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>${value}</v></c></row>`).join(""),
+    );
+    expect(await parseTable(file)).toEqual({
+      columns: ["19.99"],
+      rows: [["0.1"], ["4820000000017"], ["48200000000000000171"]],
+    });
   });
 
   it("клітинка в кінці аркуша не забирає пам'ять сервера", async () => {
-    expect(await messageOf(workbook(`${header}<row r="1048576">${cell("XFD1048576")}</row>`))).toMatch(/^У файлі понад 20.000 рядків/);
-    expect(await messageOf(workbook(`${header}<row>${cell("A1048576")}</row>`))).toMatch(/^У файлі понад 20.000 рядків/);
+    expect(await messageOf(workbook(`${header}<row r="1048576">${cell("XFD1048576")}</row>`))).toMatch(
+      /^У файлі понад 20.000 рядків/,
+    );
+    expect(await messageOf(workbook(`${header}<row>${cell("A1048576")}</row>`))).toMatch(
+      /^У файлі понад 20.000 рядків/,
+    );
     expect(await messageOf(workbook(`${header}<row r="2">${cell("XFD2")}</row>`))).toMatch(/більше ніж 200 стовпців/);
-    expect(await messageOf(workbook(`${header}<row r="2">${"<c><v>1</v></c>".repeat(201)}</row>`))).toMatch(/більше ніж 200 стовпців/);
+    expect(await messageOf(workbook(`${header}<row r="2">${"<c><v>1</v></c>".repeat(201)}</row>`))).toMatch(
+      /більше ніж 200 стовпців/,
+    );
     expect(await messageOf(workbook(header + "<row></row>".repeat(20_001)))).toMatch(/^У файлі понад 20.000 рядків/);
-    expect(await parseTable(workbook(`${header}<row r="20000">${cell("A20000", "Останній")}</row>`))).toMatchObject({ rows: [["Останній", ""]] });
+    expect(await parseTable(workbook(`${header}<row r="20000">${cell("A20000", "Останній")}</row>`))).toMatchObject({
+      rows: [["Останній", ""]],
+    });
   });
 
   it.each([
@@ -62,7 +87,9 @@ describe("читання таблиць", () => {
     ["переносом рядка", '<row\n\tr\n=\n"999999999">'],
   ])("адресу не сховати %s", async (_, row) => {
     const closing = row.startsWith("<x:") ? "</x:row>" : "</row>";
-    expect(await messageOf(workbook(`${header}${row}${cell("A2")}${closing}`))).toMatch(/^(У файлі понад|Не вдалося прочитати файл Excel)/);
+    expect(await messageOf(workbook(`${header}${row}${cell("A2")}${closing}`))).toMatch(
+      /^(У файлі понад|Не вдалося прочитати файл Excel)/,
+    );
   });
 
   it("архів, який розгортається на десятки мегабайтів, відхиляється, навіть коли применшує розмір", async () => {
@@ -70,24 +97,34 @@ describe("читання таблиць", () => {
     expect(honest.length).toBeLessThan(100_000);
     expect(await messageOf(honest)).toMatch(/^Файл завеликий після розпакування/);
     const lying = Buffer.from(honest);
-    for (const [signature, offset] of [[0x04034b50, 22], [0x02014b50, 24]] as const) {
-      for (let i = 0; i + 30 < lying.length; i++) if (lying.readUInt32LE(i) === signature) lying.writeUInt32LE(1000, i + offset);
+    for (const [signature, offset] of [
+      [0x04034b50, 22],
+      [0x02014b50, 24],
+    ] as const) {
+      for (let i = 0; i + 30 < lying.length; i++)
+        if (lying.readUInt32LE(i) === signature) lying.writeUInt32LE(1000, i + offset);
     }
     expect(await messageOf(lying)).toMatch(/^Файл завеликий після розпакування/);
   });
 
   it("спільний текст, повторений у всіх клітинках, не розростається на гігабайти", async () => {
     const row = Array.from({ length: 50 }, () => '<c t="s"><v>0</v></c>').join("");
-    const file = workbook(`<row>${row}</row>`.repeat(5_000), { "xl/sharedStrings.xml": `${XML}<sst ${MAIN}><si><t>${"я".repeat(5_000)}</t></si></sst>` });
+    const file = workbook(`<row>${row}</row>`.repeat(5_000), {
+      "xl/sharedStrings.xml": `${XML}<sst ${MAIN}><si><t>${"я".repeat(5_000)}</t></si></sst>`,
+    });
     expect(await messageOf(file)).toBe("У файлі забагато тексту. Розділіть його на частини.");
   });
 
   it("CSV: завеликий файл не обрізається мовчки", async () => {
     const csv = (rows: string[]): Uint8Array => strToU8(["Назва;Ціна", ...rows].join("\n"));
     expect((await parseTable(csv(Array.from({ length: 5_000 }, (_, i) => `Товар ${i};1`)))).rows).toHaveLength(5_000);
-    expect(await messageOf(csv(Array.from({ length: 5_001 }, (_, i) => `Товар ${i};1`)))).toMatch(/^У файлі 5.001 рядків/);
+    expect(await messageOf(csv(Array.from({ length: 5_001 }, (_, i) => `Товар ${i};1`)))).toMatch(
+      /^У файлі 5.001 рядків/,
+    );
     // Порожні рядки теж займають місце: товар після них не можна загубити.
-    expect(await messageOf(csv([...Array.from({ length: 25_000 }, () => ""), "Останній;1"]))).toMatch(/^У файлі понад 20.000 рядків/);
+    expect(await messageOf(csv([...Array.from({ length: 25_000 }, () => ""), "Останній;1"]))).toMatch(
+      /^У файлі понад 20.000 рядків/,
+    );
   });
 
   it("пошкоджений архів і файл із паролем: зрозуміле пояснення", async () => {

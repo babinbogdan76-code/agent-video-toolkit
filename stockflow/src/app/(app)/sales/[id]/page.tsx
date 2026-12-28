@@ -61,15 +61,22 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
                   <li key={item.id} className="flex items-start gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium break-words">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">{[item.variantName, item.sku].filter(Boolean).join(", ")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {[item.variantName, item.sku].filter(Boolean).join(", ")}
+                      </p>
                       <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                         {formatQuantity(item.quantity, item.unit)} по {formatMoney(item.unitPrice)}
                         {reduced.greaterThan(0) && `, знижка ${formatMoney(reduced)}`}
                       </p>
-                      {item.costTotal !== null && <p className="text-xs text-muted-foreground tabular-nums">Собівартість {formatMoney(item.costTotal)}</p>}
+                      {item.costTotal !== null && (
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          Собівартість {formatMoney(item.costTotal)}
+                        </p>
+                      )}
                       {dec(item.returnedQuantity).greaterThan(0) && (
                         <p className="mt-1 text-xs font-medium text-warning tabular-nums">
-                          Повернено {formatQuantity(item.returnedQuantity, item.unit)} на {formatMoney(item.returnedTotal)}
+                          Повернено {formatQuantity(item.returnedQuantity, item.unit)} на{" "}
+                          {formatMoney(item.returnedTotal)}
                         </p>
                       )}
                     </div>
@@ -91,17 +98,27 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
                           {entry.settlement === "EXCHANGE" ? "Обмін" : "Повернення"} {entry.number}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {[formatDateTime(entry.returnedAt, timezone), RETURN_REASON_LABELS[entry.reason].toLowerCase(), entry.createdBy?.name].filter(Boolean).join(", ")}
+                          {[
+                            formatDateTime(entry.returnedAt, timezone),
+                            RETURN_REASON_LABELS[entry.reason].toLowerCase(),
+                            entry.createdBy?.name,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
                         </p>
                       </div>
-                      <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(dec(entry.total).negated())}</p>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums">
+                        {formatMoney(dec(entry.total).negated())}
+                      </p>
                     </div>
                     <ul className="mt-1.5 grid gap-0.5 text-xs text-muted-foreground">
                       {entry.items.map((line) => {
                         const item = sale.items.find((candidate) => candidate.id === line.saleItemId);
                         return (
                           <li key={line.saleItemId + line.condition}>
-                            {[item?.productName, item?.variantName].filter(Boolean).join(", ")}: {formatQuantity(line.quantity, item?.unit)}, {RETURN_CONDITION_LABELS[line.condition].toLowerCase()}
+                            {[item?.productName, item?.variantName].filter(Boolean).join(", ")}:{" "}
+                            {formatQuantity(line.quantity, item?.unit)},{" "}
+                            {RETURN_CONDITION_LABELS[line.condition].toLowerCase()}
                           </li>
                         );
                       })}
@@ -111,12 +128,17 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
                       .filter((payment) => payment.method !== "EXCHANGE")
                       .map((payment) => (
                         <p key={payment.method} className="mt-1.5 text-xs tabular-nums">
-                          Повернуто кошти: {PAYMENT_METHOD_LABELS[payment.method].toLowerCase()}, {formatMoney(payment.amount)}
+                          Повернуто кошти: {PAYMENT_METHOD_LABELS[payment.method].toLowerCase()},{" "}
+                          {formatMoney(payment.amount)}
                         </p>
                       ))}
                     {entry.exchangeSale && (
-                      <Link href={`/sales/${entry.exchangeSale.id}`} className="mt-2 inline-flex items-center gap-1.5 rounded text-sm font-medium underline underline-offset-4 hover:no-underline">
-                        <ArrowLeftRight aria-hidden className="size-4" /> Новий чек {entry.exchangeSale.number} на {formatMoney(entry.exchangeSale.total)}
+                      <Link
+                        href={`/sales/${entry.exchangeSale.id}`}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded text-sm font-medium underline underline-offset-4 hover:no-underline"
+                      >
+                        <ArrowLeftRight aria-hidden className="size-4" /> Новий чек {entry.exchangeSale.number} на{" "}
+                        {formatMoney(entry.exchangeSale.total)}
                       </Link>
                     )}
                   </li>
@@ -158,7 +180,14 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
                 </Fact>
               ))}
               {sale.cashReceived !== null && (
-                <Fact label="Отримано готівкою" hint={dec(sale.cashReceived).greaterThan(cash) ? `Решта ${formatMoney(dec(sale.cashReceived).minus(cash))}` : "Без решти"}>
+                <Fact
+                  label="Отримано готівкою"
+                  hint={
+                    dec(sale.cashReceived).greaterThan(cash)
+                      ? `Решта ${formatMoney(dec(sale.cashReceived).minus(cash))}`
+                      : "Без решти"
+                  }
+                >
                   {formatMoney(sale.cashReceived)}
                 </Fact>
               )}
@@ -171,13 +200,20 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
               <Fact label="Склад">{sale.warehouse.name}</Fact>
               {sale.exchangeReturn && (
                 <Fact label="Обмін за чеком">
-                  <Link href={`/sales/${sale.exchangeReturn.saleId}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
+                  <Link
+                    href={`/sales/${sale.exchangeReturn.saleId}`}
+                    className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                  >
                     {sale.exchangeReturn.number}
                   </Link>
                 </Fact>
               )}
             </Facts>
-            {sale.comment && <p className="mt-3 border-t pt-3 text-sm break-words whitespace-pre-line text-muted-foreground">{sale.comment}</p>}
+            {sale.comment && (
+              <p className="mt-3 border-t pt-3 text-sm break-words whitespace-pre-line text-muted-foreground">
+                {sale.comment}
+              </p>
+            )}
           </Section>
           {can(ctx, "stock.view") && productLinks && (
             <Button asChild variant="outline">

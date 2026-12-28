@@ -7,17 +7,32 @@ import { NetworkStatus } from "@/components/shell/network-status";
 import { Sidebar } from "@/components/shell/sidebar";
 import { UnreadProvider } from "@/components/shell/unread";
 
-export function AppShell({ session, unread, children }: { session: SessionInfo; unread: number; children: React.ReactNode }) {
+export function AppShell({
+  session,
+  unread,
+  children,
+}: {
+  session: SessionInfo;
+  unread: number;
+  children: React.ReactNode;
+}) {
   return (
     <SessionProvider value={session}>
       <UnreadProvider initial={unread}>
-        <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-lg bg-primary px-4 py-3 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
           Перейти до вмісту
         </a>
         <Sidebar />
         <div className="lg:pl-64">
           <NetworkStatus />
-          <main id="main" tabIndex={-1} className="mx-auto min-h-dvh w-full max-w-[84rem] px-4 pb-[calc(var(--nav)+env(safe-area-inset-bottom)+1.5rem)] outline-none sm:px-6 lg:px-8 lg:pt-5 lg:pb-10">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto min-h-dvh w-full max-w-[84rem] px-4 pb-[calc(var(--nav)+env(safe-area-inset-bottom)+1.5rem)] outline-none sm:px-6 lg:px-8 lg:pt-5 lg:pb-10"
+          >
             {children}
           </main>
         </div>

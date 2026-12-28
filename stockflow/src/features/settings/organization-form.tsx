@@ -17,7 +17,8 @@ interface OrganizationFormProps {
 }
 
 const NEGATIVE_LABEL = "Продаж без залишку";
-const NEGATIVE_HINT = "Чек можна провести, навіть якщо за обліком товару немає. Залишок стане від'ємним, а собівартість уточниться, коли товар надійде.";
+const NEGATIVE_HINT =
+  "Чек можна провести, навіть якщо за обліком товару немає. Залишок стане від'ємним, а собівартість уточниться, коли товар надійде.";
 
 export function OrganizationForm({ values, timezones, owner }: OrganizationFormProps) {
   const form = useSchemaForm(organizationSettingsSchema, values);
@@ -33,7 +34,12 @@ export function OrganizationForm({ values, timezones, owner }: OrganizationFormP
       <Section>
         <div className="grid gap-4">
           <TextField form={form} name="name" label="Назва" autoComplete="organization" />
-          <SelectField form={form} name="timezone" label="Часовий пояс" hint="За ним рахується початок дня у звітах, чеках і журналах.">
+          <SelectField
+            form={form}
+            name="timezone"
+            label="Часовий пояс"
+            hint="За ним рахується початок дня у звітах, чеках і журналах."
+          >
             <optgroup label="Найчастіші">
               {COMMON_TIMEZONES.map(([zone, name]) => (
                 <option key={zone} value={zone}>
@@ -58,9 +64,22 @@ export function OrganizationForm({ values, timezones, owner }: OrganizationFormP
       </Section>
       <Section title="Залишки">
         {owner ? (
-          <SwitchField form={form} name="allowNegativeStock" label={NEGATIVE_LABEL} hint={NEGATIVE_HINT} className="-my-2.5" />
+          <SwitchField
+            form={form}
+            name="allowNegativeStock"
+            label={NEGATIVE_LABEL}
+            hint={NEGATIVE_HINT}
+            className="-my-2.5"
+          />
         ) : (
-          <SwitchRow label={NEGATIVE_LABEL} hint="Змінює лише власник організації." checked={values.allowNegativeStock} onCheckedChange={() => undefined} disabled className="-my-2.5" />
+          <SwitchRow
+            label={NEGATIVE_LABEL}
+            hint="Змінює лише власник організації."
+            checked={values.allowNegativeStock}
+            onCheckedChange={() => undefined}
+            disabled
+            className="-my-2.5"
+          />
         )}
       </Section>
     </SettingsForm>

@@ -20,7 +20,7 @@ describe("перевірка міграцій", () => {
     'ALTER TABLE "sales" ALTER COLUMN "total" SET DATA TYPE DECIMAL(10,2);',
     "ALTER TABLE sales ALTER total TYPE numeric(10,2);",
     'ALTER TABLE "sales" RENAME COLUMN "total" TO "sum";',
-    'ALTER TYPE "Role" RENAME VALUE \'A\' TO \'B\';',
+    "ALTER TYPE \"Role\" RENAME VALUE 'A' TO 'B';",
     "DROP TYPE old_kind CASCADE;",
     "DO $$ BEGIN EXECUTE 'DROP TABLE sales'; END $$;",
     "/* пояснення */ -- ще одне\n DROP\n TABLE sales;",
@@ -43,20 +43,34 @@ describe("перевірка міграцій", () => {
   ])("пропускає: %s", (sql) => expect(reasons(sql)).toEqual([]));
 
   it("розбирає лапки, вкладені коментарі та тіла функцій", () => {
-    const statements = splitStatements("SELECT 'a;b''c'; /* x /* y */ ; */ SELECT $tag$ ; $$ $tag$, \"таб;лиця\"; SELECT $1");
+    const statements = splitStatements(
+      "SELECT 'a;b''c'; /* x /* y */ ; */ SELECT $tag$ ; $$ $tag$, \"таб;лиця\"; SELECT $1",
+    );
     expect(statements.map(({ text }) => text)).toEqual(["SELECT ''", 'SELECT $$, "таб;лиця"', "SELECT $1"]);
     expect(statements[1]!.bodies).toEqual([" ; $$ "]);
   });
 
   it("знає, які міграції не можна перевірити у транзакції", () => {
     expect(isTransactional('CREATE TABLE "a" ("id" INT); -- COMMIT;')).toBe(true);
-    for (const sql of ["CREATE INDEX CONCURRENTLY i ON a (b)", "BEGIN; SELECT 1; COMMIT;", "ALTER TYPE t ADD VALUE 'NEW'"]) expect(isTransactional(sql), sql).toBe(false);
+    for (const sql of [
+      "CREATE INDEX CONCURRENTLY i ON a (b)",
+      "BEGIN; SELECT 1; COMMIT;",
+      "ALTER TYPE t ADD VALUE 'NEW'",
+    ])
+      expect(isTransactional(sql), sql).toBe(false);
   });
 
   it("міграції самого проєкту даних не видаляють", () => {
-    for (const entry of readdirSync("prisma/migrations", { withFileTypes: true }).filter((item) => item.isDirectory())) {
-      expect(destructiveStatements(readFileSync(`prisma/migrations/${entry.name}/migration.sql`, "utf8")), entry.name).toEqual([]);
-      expect(isTransactional(readFileSync(`prisma/migrations/${entry.name}/migration.sql`, "utf8")), entry.name).toBe(true);
+    for (const entry of readdirSync("prisma/migrations", { withFileTypes: true }).filter((item) =>
+      item.isDirectory(),
+    )) {
+      expect(
+        destructiveStatements(readFileSync(`prisma/migrations/${entry.name}/migration.sql`, "utf8")),
+        entry.name,
+      ).toEqual([]);
+      expect(isTransactional(readFileSync(`prisma/migrations/${entry.name}/migration.sql`, "utf8")), entry.name).toBe(
+        true,
+      );
     }
   });
 });

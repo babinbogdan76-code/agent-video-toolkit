@@ -11,5 +11,9 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { logger } = await import("@/server/logger");
   // Без рядка запиту і заголовків: у них можуть бути одноразові коди та cookie.
-  logger.error("Помилка сторінки", error, { path: request.path.split("?")[0], method: request.method, route: context.routePath });
+  logger.error("Помилка сторінки", error, {
+    path: request.path.split("?")[0],
+    method: request.method,
+    route: context.routePath,
+  });
 };

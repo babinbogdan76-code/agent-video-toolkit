@@ -32,7 +32,8 @@ function installedMajor(tool: Tool): number | null {
   return major ? Number(major) : null;
 }
 
-export const dockerAvailable = (): boolean => spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8" }).status === 0;
+export const dockerAvailable = (): boolean =>
+  spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], { encoding: "utf8" }).status === 0;
 
 interface Runner {
   major: number;
@@ -48,7 +49,9 @@ function choose(tool: Tool, major: number): Runner {
   if (installed === major) return { major, docker: false };
   if (dockerAvailable()) return { major, docker: true };
   if (tool === "pg_dump" && installed !== null && installed > major) return { major: installed, docker: false };
-  throw new BackupError(`Потрібна програма ${tool} версії ${major}, а ${installed ? `встановлено ${installed}` : "її не встановлено"}. Встановіть PostgreSQL ${major} або запустіть Docker.`);
+  throw new BackupError(
+    `Потрібна програма ${tool} версії ${major}, а ${installed ? `встановлено ${installed}` : "її не встановлено"}. Встановіть PostgreSQL ${major} або запустіть Docker.`,
+  );
 }
 
 interface Files {
@@ -57,7 +60,13 @@ interface Files {
 }
 
 /** Повертає версію інструмента, який виконав роботу. */
-export async function runPostgresTool(tool: Tool, major: number, url: string, args: string[], files: Files): Promise<number> {
+export async function runPostgresTool(
+  tool: Tool,
+  major: number,
+  url: string,
+  args: string[],
+  files: Files,
+): Promise<number> {
   const runner = choose(tool, major);
   const connection = connectionEnv(url);
   let command: string = tool;
@@ -65,22 +74,40 @@ export async function runPostgresTool(tool: Tool, major: number, url: string, ar
   if (runner.docker) {
     // У Linux контейнер бачить мережу комп'ютера напряму, у macOS і Windows через окрему назву.
     const direct = process.platform === "linux";
-    if (!direct && ["localhost", "127.0.0.1", "::1"].includes(connection.PGHOST!)) connection.PGHOST = "host.docker.internal";
+    if (!direct && ["localhost", "127.0.0.1", "::1"].includes(connection.PGHOST!))
+      connection.PGHOST = "host.docker.internal";
     const variables = Object.keys(connection).flatMap((name) => ["-e", name]);
     command = "docker";
-    commandArgs = ["run", "--rm", "-i", ...(direct ? ["--network", "host"] : []), ...variables, `postgres:${major}-alpine`, tool, ...args];
+    commandArgs = [
+      "run",
+      "--rm",
+      "-i",
+      ...(direct ? ["--network", "host"] : []),
+      ...variables,
+      `postgres:${major}-alpine`,
+      tool,
+      ...args,
+    ];
   }
   const input = files.input ? openSync(files.input, "r") : null;
   const output = files.output ? openSync(files.output, "w", 0o600) : null;
   try {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(command, commandArgs, { env: { ...process.env, ...connection }, stdio: [input ?? "ignore", output ?? "ignore", "pipe"], timeout: TIMEOUT_MS });
+      const child = spawn(command, commandArgs, {
+        env: { ...process.env, ...connection },
+        stdio: [input ?? "ignore", output ?? "ignore", "pipe"],
+        timeout: TIMEOUT_MS,
+      });
       let errors = "";
       child.stderr!.on("data", (chunk: Buffer) => {
         errors = (errors + chunk.toString("utf8")).slice(-4_000);
       });
       child.on("error", reject);
-      child.on("close", (code, signal) => (code === 0 ? resolve() : reject(new Error(`${tool}: ${errors.trim() || `завершено з кодом ${code ?? signal}`}`))));
+      child.on("close", (code, signal) =>
+        code === 0
+          ? resolve()
+          : reject(new Error(`${tool}: ${errors.trim() || `завершено з кодом ${code ?? signal}`}`)),
+      );
     });
   } finally {
     if (input !== null) closeSync(input);

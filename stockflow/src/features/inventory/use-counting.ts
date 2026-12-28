@@ -63,7 +63,9 @@ export function useCounting(countId: string, items: readonly { variant_id: strin
 
   const send = async (item: Countable, quantity: string | null, mode: "set" | "add"): Promise<CountState | null> => {
     try {
-      const saved = await api<typeof CountRoute>("POST", `/api/inventory/${countId}/items`, { body: { variantId: item.id, quantity, mode } });
+      const saved = await api<typeof CountRoute>("POST", `/api/inventory/${countId}/items`, {
+        body: { variantId: item.id, quantity, mode },
+      });
       return store(item.id, { expected: saved.expected_quantity, counted: saved.counted_quantity });
     } catch (error) {
       if (!(error instanceof NoResponseError)) {
@@ -71,14 +73,23 @@ export function useCounting(countId: string, items: readonly { variant_id: strin
         return null;
       }
       // Відповідь загубилася: чи записано кількість, знає лише сервер.
-      const actual = await api<typeof ItemsRoute>("GET", `/api/inventory/${countId}/items?q=${encodeURIComponent(item.sku)}`)
+      const actual = await api<typeof ItemsRoute>(
+        "GET",
+        `/api/inventory/${countId}/items?q=${encodeURIComponent(item.sku)}`,
+      )
         .then((list) => list.items.find((row) => row.variant_id === item.id))
         .catch(() => undefined);
       if (actual) {
         store(item.id, { expected: actual.expected_quantity, counted: actual.counted_quantity });
-        toast.warning(`Зв'язок обривався. ${item.name}: ${actual.counted_quantity === null ? "ще не пораховано" : `записано ${formatQuantity(actual.counted_quantity, item.unit)}`}.`, { duration: 9_000 });
+        toast.warning(
+          `Зв'язок обривався. ${item.name}: ${actual.counted_quantity === null ? "ще не пораховано" : `записано ${formatQuantity(actual.counted_quantity, item.unit)}`}.`,
+          { duration: 9_000 },
+        );
       } else {
-        toast.error(`Немає зв'язку, тому невідомо, чи записалася кількість. Коли інтернет з'явиться, перевірте: ${item.name}.`, { duration: 12_000 });
+        toast.error(
+          `Немає зв'язку, тому невідомо, чи записалася кількість. Коли інтернет з'явиться, перевірте: ${item.name}.`,
+          { duration: 12_000 },
+        );
       }
       return null;
     }

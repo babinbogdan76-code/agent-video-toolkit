@@ -34,7 +34,22 @@ interface CheckoutProps {
 }
 
 /** Чек перед оплатою: товари, знижка, коментар і спосіб оплати. Однаковий на телефоні та комп'ютері. */
-export function Checkout({ lines, state, totals, stock, canDiscount, payment, settled, problem, action, onLine, onRemove, onDiscount, onComment, onPayment }: CheckoutProps) {
+export function Checkout({
+  lines,
+  state,
+  totals,
+  stock,
+  canDiscount,
+  payment,
+  settled,
+  problem,
+  action,
+  onLine,
+  onRemove,
+  onDiscount,
+  onComment,
+  onPayment,
+}: CheckoutProps) {
   const online = useOnline();
   const [commenting, setCommenting] = useState(false);
   const { cart } = totals;
@@ -50,7 +65,14 @@ export function Checkout({ lines, state, totals, stock, canDiscount, payment, se
         </Notice>
       )}
       <div inert={action.pending || action.unconfirmed} className="grid gap-4 transition-opacity inert:opacity-60">
-        <CartLines lines={lines} totals={totals} stock={stock} canDiscount={canDiscount} onChange={onLine} onRemove={onRemove} />
+        <CartLines
+          lines={lines}
+          totals={totals}
+          stock={stock}
+          canDiscount={canDiscount}
+          onChange={onLine}
+          onRemove={onRemove}
+        />
 
         <div className="grid gap-3 border-t pt-4">
           {((canDiscount && !state.discount) || !showComment) && (
@@ -98,7 +120,7 @@ export function Checkout({ lines, state, totals, stock, canDiscount, payment, se
               </>
             )}
             <Fact label="До сплати" strong className="items-end max-lg:hidden">
-              <span className="font-display text-2xl leading-none">{cart ? formatMoney(cart.total) : "–"}</span>
+              <span className="text-2xl leading-none font-display">{cart ? formatMoney(cart.total) : "–"}</span>
             </Fact>
           </Facts>
           <PaymentFields due={cart?.total ?? dec(0)} draft={payment} onChange={onPayment} settled={settled} />

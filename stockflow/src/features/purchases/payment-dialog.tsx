@@ -31,9 +31,19 @@ export function PaymentDialog({ purchase, direction, amount, rates, today, onClo
     return inputNumber(rates[currency] ?? (currency === purchase.currency ? purchase.exchangeRate : ""));
   };
   const form = useSchemaForm(purchasePaymentSchema, {
-    direction, method: "CASHLESS", amount: dec(amount).isZero() ? "" : inputNumber(amount), currency: purchase.currency, exchangeRate: rateFor(purchase.currency), settledAmount: "", paidAt: today, comment: "",
+    direction,
+    method: "CASHLESS",
+    amount: dec(amount).isZero() ? "" : inputNumber(amount),
+    currency: purchase.currency,
+    exchangeRate: rateFor(purchase.currency),
+    settledAmount: "",
+    paidAt: today,
+    comment: "",
   });
-  const [currency, method, paid, rate] = useWatch({ control: form.control, name: ["currency", "method", "amount", "exchangeRate"] });
+  const [currency, method, paid, rate] = useWatch({
+    control: form.control,
+    name: ["currency", "method", "amount", "exchangeRate"],
+  });
   const action = useAction<typeof POST>("POST", `/api/purchases/${purchase.id}/payments`, {
     idempotent: true,
     success: direction === "OUT" ? "Оплату збережено" : "Повернення коштів збережено",
@@ -51,7 +61,13 @@ export function PaymentDialog({ purchase, direction, amount, rates, today, onClo
       open
       onOpenChange={(open) => !open && onClose()}
       title={direction === "OUT" ? "Оплата постачальнику" : "Повернення від постачальника"}
-      description={direction === "OUT" ? `Залишилося сплатити ${formatMoney(amount, purchase.currency)}` : dec(amount).greaterThan(0) ? `Переплата ${formatMoney(amount, purchase.currency)}` : undefined}
+      description={
+        direction === "OUT"
+          ? `Залишилося сплатити ${formatMoney(amount, purchase.currency)}`
+          : dec(amount).greaterThan(0)
+            ? `Переплата ${formatMoney(amount, purchase.currency)}`
+            : undefined
+      }
       form={form}
       action={action}
       what="платіж"
@@ -79,7 +95,8 @@ export function PaymentDialog({ purchase, direction, amount, rates, today, onClo
             form.setValue("exchangeRate", rateFor(next), { shouldDirty: true });
             // Сума закриває той самий борг, тому перераховується у вибрану валюту.
             const nextRate = typedNumber(rateFor(next));
-            if (base && nextRate && !nextRate.isZero()) form.setValue("amount", inputNumber(base.div(nextRate).toDecimalPlaces(2)), { shouldDirty: true });
+            if (base && nextRate && !nextRate.isZero())
+              form.setValue("amount", inputNumber(base.div(nextRate).toDecimalPlaces(2)), { shouldDirty: true });
           }}
         >
           {CURRENCIES.map((code) => (
@@ -89,7 +106,14 @@ export function PaymentDialog({ purchase, direction, amount, rates, today, onClo
           ))}
         </SelectField>
       </div>
-      {currency !== "UAH" && <NumberField form={form} name="exchangeRate" label={`Курс, грн за 1 ${currency}`} hint={base ? `У касі: ${formatMoney(base)}` : undefined} />}
+      {currency !== "UAH" && (
+        <NumberField
+          form={form}
+          name="exchangeRate"
+          label={`Курс, грн за 1 ${currency}`}
+          hint={base ? `У касі: ${formatMoney(base)}` : undefined}
+        />
+      )}
       {other && (
         <NumberField
           form={form}

@@ -3,7 +3,14 @@
 import { Eye, EyeOff } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
-import { Controller, type FieldError, type FieldPath, type FieldValues, type UseFormReturn, get } from "react-hook-form";
+import {
+  Controller,
+  type FieldError,
+  type FieldPath,
+  type FieldValues,
+  type UseFormReturn,
+  get,
+} from "react-hook-form";
 import { Field } from "@/components/form/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -23,14 +30,34 @@ interface BoundProps<V extends FieldValues, T> {
   className?: string;
 }
 
-const errorOf = <V extends FieldValues, T>(form: UseFormReturn<V, unknown, T>, name: FieldPath<V>): string | undefined =>
-  (get(form.formState.errors, name) as FieldError | undefined)?.message;
+const errorOf = <V extends FieldValues, T>(
+  form: UseFormReturn<V, unknown, T>,
+  name: FieldPath<V>,
+): string | undefined => (get(form.formState.errors, name) as FieldError | undefined)?.message;
 
 type InputProps = Omit<React.ComponentProps<"input">, "form" | "name" | "className">;
 
-export function TextField<V extends FieldValues, T>({ form, name, label, hint, required, optional, hideLabel, className, ...input }: BoundProps<V, T> & InputProps) {
+export function TextField<V extends FieldValues, T>({
+  form,
+  name,
+  label,
+  hint,
+  required,
+  optional,
+  hideLabel,
+  className,
+  ...input
+}: BoundProps<V, T> & InputProps) {
   return (
-    <Field label={label} hint={hint} required={required} optional={optional} hideLabel={hideLabel} error={errorOf(form, name)} className={className}>
+    <Field
+      label={label}
+      hint={hint}
+      required={required}
+      optional={optional}
+      hideLabel={hideLabel}
+      error={errorOf(form, name)}
+      className={className}
+    >
       {(control) => <Input {...control} {...form.register(name)} {...input} />}
     </Field>
   );
@@ -38,16 +65,38 @@ export function TextField<V extends FieldValues, T>({ form, name, label, hint, r
 
 /** Число з комою або крапкою. Одиниця чи валюта показана в полі праворуч. */
 export function NumberField<V extends FieldValues, T>({
-  form, name, label, hint, required, optional, hideLabel, className, suffix, ...input
+  form,
+  name,
+  label,
+  hint,
+  required,
+  optional,
+  hideLabel,
+  className,
+  suffix,
+  ...input
 }: BoundProps<V, T> & InputProps & { suffix?: React.ReactNode }) {
   return (
-    <Field label={label} hint={hint} required={required} optional={optional} hideLabel={hideLabel} error={errorOf(form, name)} className={className}>
+    <Field
+      label={label}
+      hint={hint}
+      required={required}
+      optional={optional}
+      hideLabel={hideLabel}
+      error={errorOf(form, name)}
+      className={className}
+    >
       {(control) => <NumberInput suffix={suffix} {...control} {...form.register(name)} {...input} />}
     </Field>
   );
 }
 
-export function NumberInput({ suffix, className, onFocus, ...props }: React.ComponentProps<"input"> & { suffix?: React.ReactNode }) {
+export function NumberInput({
+  suffix,
+  className,
+  onFocus,
+  ...props
+}: React.ComponentProps<"input"> & { suffix?: React.ReactNode }) {
   return (
     <span className="relative block">
       <Input
@@ -60,19 +109,39 @@ export function NumberInput({ suffix, className, onFocus, ...props }: React.Comp
         }}
         {...props}
       />
-      {suffix && <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-muted-foreground">{suffix}</span>}
+      {suffix && (
+        <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-muted-foreground">
+          {suffix}
+        </span>
+      )}
     </span>
   );
 }
 
-export function PasswordField<V extends FieldValues, T>({ form, name, label, hint, className, ...input }: BoundProps<V, T> & InputProps) {
+export function PasswordField<V extends FieldValues, T>({
+  form,
+  name,
+  label,
+  hint,
+  className,
+  ...input
+}: BoundProps<V, T> & InputProps) {
   const [visible, setVisible] = useState(false);
   const Icon = visible ? EyeOff : Eye;
   return (
     <Field label={label} hint={hint} required error={errorOf(form, name)} className={className}>
       {(control) => (
         <span className="relative block">
-          <Input {...control} {...input} type={visible ? "text" : "password"} className="pr-12" autoCapitalize="none" autoCorrect="off" spellCheck={false} {...form.register(name)} />
+          <Input
+            {...control}
+            {...input}
+            type={visible ? "text" : "password"}
+            className="pr-12"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            {...form.register(name)}
+          />
           <button
             type="button"
             onClick={() => setVisible(!visible)}
@@ -89,20 +158,53 @@ export function PasswordField<V extends FieldValues, T>({ form, name, label, hin
 }
 
 export function TextareaField<V extends FieldValues, T>({
-  form, name, label, hint, required, optional, hideLabel, className, ...input
+  form,
+  name,
+  label,
+  hint,
+  required,
+  optional,
+  hideLabel,
+  className,
+  ...input
 }: BoundProps<V, T> & Omit<React.ComponentProps<"textarea">, "form" | "name" | "className">) {
   return (
-    <Field label={label} hint={hint} required={required} optional={optional} hideLabel={hideLabel} error={errorOf(form, name)} className={className}>
+    <Field
+      label={label}
+      hint={hint}
+      required={required}
+      optional={optional}
+      hideLabel={hideLabel}
+      error={errorOf(form, name)}
+      className={className}
+    >
       {(control) => <Textarea {...control} {...form.register(name)} {...input} />}
     </Field>
   );
 }
 
 export function SelectField<V extends FieldValues, T>({
-  form, name, label, hint, required, optional, hideLabel, className, children, ...input
+  form,
+  name,
+  label,
+  hint,
+  required,
+  optional,
+  hideLabel,
+  className,
+  children,
+  ...input
 }: BoundProps<V, T> & Omit<React.ComponentProps<"select">, "form" | "name" | "className">) {
   return (
-    <Field label={label} hint={hint} required={required} optional={optional} hideLabel={hideLabel} error={errorOf(form, name)} className={className}>
+    <Field
+      label={label}
+      hint={hint}
+      required={required}
+      optional={optional}
+      hideLabel={hideLabel}
+      error={errorOf(form, name)}
+      className={className}
+    >
       {(control) => (
         <Select {...control} {...form.register(name)} {...input}>
           {children}
@@ -114,10 +216,24 @@ export function SelectField<V extends FieldValues, T>({
 
 /** Рядок із перемикачем: підпис і пояснення ліворуч, стан праворуч. */
 export function SwitchRow({
-  label, hint, checked, onCheckedChange, disabled, className,
-}: { label: string; hint?: React.ReactNode; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean; className?: string }) {
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+  disabled,
+  className,
+}: {
+  label: string;
+  hint?: React.ReactNode;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
   return (
-    <label className={cn("flex min-h-12 items-center justify-between gap-4 py-2.5", disabled && "opacity-60", className)}>
+    <label
+      className={cn("flex min-h-12 items-center justify-between gap-4 py-2.5", disabled && "opacity-60", className)}
+    >
       <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>
         {hint && <span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{hint}</span>}
@@ -127,12 +243,26 @@ export function SwitchRow({
   );
 }
 
-export function SwitchField<V extends FieldValues, T>({ form, name, label, hint, className }: Omit<BoundProps<V, T>, "label"> & { label: string }) {
+export function SwitchField<V extends FieldValues, T>({
+  form,
+  name,
+  label,
+  hint,
+  className,
+}: Omit<BoundProps<V, T>, "label"> & { label: string }) {
   return (
     <Controller
       control={form.control}
       name={name}
-      render={({ field }) => <SwitchRow label={label} hint={hint} checked={Boolean(field.value)} onCheckedChange={field.onChange} className={className} />}
+      render={({ field }) => (
+        <SwitchRow
+          label={label}
+          hint={hint}
+          checked={Boolean(field.value)}
+          onCheckedChange={field.onChange}
+          className={className}
+        />
+      )}
     />
   );
 }

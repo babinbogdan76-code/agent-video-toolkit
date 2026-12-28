@@ -54,7 +54,10 @@ export function calculateCart(lines: readonly CartLine[], cartDiscount?: Discoun
   });
   const net = sum(priced.map((line) => line.net));
   const cartDiscountTotal = discountAmount(cartDiscount, net);
-  const shares = allocate(cartDiscountTotal, priced.map((line) => line.net));
+  const shares = allocate(
+    cartDiscountTotal,
+    priced.map((line) => line.net),
+  );
 
   return {
     lines: priced.map((line, index) => ({
@@ -71,4 +74,5 @@ export function calculateCart(lines: readonly CartLine[], cartDiscount?: Discoun
 }
 
 /** Ціна продажу в гривні: товар із ціною у валюті продається за поточним курсом організації. */
-export const salePriceBase = (price: Numeric, currency: Currency, rates: RateTable): Dec => roundMoney(dec(price).times(rateOf(rates, currency)));
+export const salePriceBase = (price: Numeric, currency: Currency, rates: RateTable): Dec =>
+  roundMoney(dec(price).times(rateOf(rates, currency)));

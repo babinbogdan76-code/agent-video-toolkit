@@ -20,7 +20,11 @@ export function StartInventoryButton({ wide, ...props }: StartInventoryProps & {
   const [open, setOpen] = useAddParam();
   return (
     <>
-      <Button onClick={() => setOpen(true)} className={wide ? undefined : "max-lg:size-11 max-lg:px-0"} aria-label="Почати інвентаризацію">
+      <Button
+        onClick={() => setOpen(true)}
+        className={wide ? undefined : "max-lg:size-11 max-lg:px-0"}
+        aria-label="Почати інвентаризацію"
+      >
         <ClipboardList /> <span className={wide ? undefined : "max-lg:hidden"}>Почати інвентаризацію</span>
       </Button>
       {open && <StartInventoryDialog {...props} onClose={() => setOpen(false)} />}
@@ -30,7 +34,11 @@ export function StartInventoryButton({ wide, ...props }: StartInventoryProps & {
 
 function StartInventoryDialog({ warehouses, categories, onClose }: StartInventoryProps & { onClose: () => void }) {
   const router = useRouter();
-  const form = useSchemaForm(inventoryStartSchema, { warehouseId: warehouses.find((warehouse) => warehouse.isDefault)?.id ?? warehouses[0]?.id ?? "", categoryId: "", comment: "" });
+  const form = useSchemaForm(inventoryStartSchema, {
+    warehouseId: warehouses.find((warehouse) => warehouse.isDefault)?.id ?? warehouses[0]?.id ?? "",
+    categoryId: "",
+    comment: "",
+  });
   const action = useAction<typeof POST>("POST", "/api/inventory", {
     idempotent: true,
     refresh: false,

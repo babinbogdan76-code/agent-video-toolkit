@@ -18,7 +18,12 @@ export interface Draft<T extends object> {
  * Зберігає незавершену форму на пристрої та повертає її після перезавантаження сторінки.
  * `editing`: форма змінює наявний запис. Якщо його тим часом змінив хтось інший, чернетка вже не діє.
  */
-export function useDraft<T extends object>(name: string, initial: T, apply: (value: T) => void, editing = false): Draft<T> {
+export function useDraft<T extends object>(
+  name: string,
+  initial: T,
+  apply: (value: T) => void,
+  editing = false,
+): Draft<T> {
   const { tenantId, userId } = useSession();
   const [store] = useState(() => createDraftStore(draftKey(userId, tenantId, name), initial, editing));
   const restored = useSyncExternalStore(store.subscribe, store.restored, () => null);
@@ -33,17 +38,29 @@ export function useDraft<T extends object>(name: string, initial: T, apply: (val
   const startOver = useCallback(() => {
     const before = store.startOver();
     latest.current(store.initial);
-    if (before) toast("Форму очищено", { duration: 10_000, action: { label: "Повернути", onClick: () => latest.current(before) } });
+    if (before)
+      toast("Форму очищено", {
+        duration: 10_000,
+        action: { label: "Повернути", onClick: () => latest.current(before) },
+      });
   }, [store]);
 
   return { restoredAt: restored && new Date(restored.savedAt), save: store.save, startOver, close: store.close };
 }
 
 /** Те саме для форм React Hook Form. */
-export function useFormDraft<V extends FieldValues, T>(form: UseFormReturn<V, unknown, T>, name: string, initial: V, editing = false): Draft<V> {
+export function useFormDraft<V extends FieldValues, T>(
+  form: UseFormReturn<V, unknown, T>,
+  name: string,
+  initial: V,
+  editing = false,
+): Draft<V> {
   const { reset, subscribe } = form;
   const draft = useDraft<V>(name, initial, (value) => reset(value, { keepDefaultValues: true }), editing);
   const { save } = draft;
-  useEffect(() => subscribe({ formState: { values: true }, callback: ({ values }) => save(values) }), [subscribe, save]);
+  useEffect(
+    () => subscribe({ formState: { values: true }, callback: ({ values }) => save(values) }),
+    [subscribe, save],
+  );
   return draft;
 }

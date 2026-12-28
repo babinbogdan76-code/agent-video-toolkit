@@ -23,7 +23,9 @@ export async function parseTable(file: Uint8Array): Promise<ParsedTable> {
   const data = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
   let table: string[][];
   if (data.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) {
-    throw invalid("Старий формат .xls і файли Excel із паролем не підтримуються. Збережіть таблицю як .xlsx або .csv без пароля.");
+    throw invalid(
+      "Старий формат .xls і файли Excel із паролем не підтримуються. Збережіть таблицю як .xlsx або .csv без пароля.",
+    );
   } else if (data.subarray(0, 2).toString("latin1") === "PK") {
     table = await parseXlsx(data);
   } else {
@@ -32,8 +34,14 @@ export async function parseTable(file: Uint8Array): Promise<ParsedTable> {
 
   const start = table.findIndex((row) => row.filter((cell) => cell !== "").length > 0);
   if (start < 0) throw invalid("У файлі немає даних.");
-  const width = Math.min(MAX_COLUMNS, table.reduce((widest, row) => Math.max(widest, row.length), 0));
-  const columns = Array.from({ length: width }, (_, index) => table[start]?.[index]?.slice(0, 120) || `Стовпець ${index + 1}`);
+  const width = Math.min(
+    MAX_COLUMNS,
+    table.reduce((widest, row) => Math.max(widest, row.length), 0),
+  );
+  const columns = Array.from(
+    { length: width },
+    (_, index) => table[start]?.[index]?.slice(0, 120) || `Стовпець ${index + 1}`,
+  );
   const rows = table.slice(start + 1).filter((row) => row.some((cell) => cell !== ""));
   if (rows.length === 0) throw invalid("У файлі лише заголовок, рядків із товарами немає.");
   if (rows.length > IMPORT_MAX_ROWS) {
@@ -66,7 +74,11 @@ export function decodeText(data: Buffer): string {
 function parseCsv(data: Buffer): string[][] {
   const text = decodeText(data);
   if (text.includes("\u0000")) throw invalid("Це не таблиця. Підходять файли .csv та .xlsx.");
-  const result = Papa.parse<string[]>(text, { delimitersToGuess: [";", ",", "\t", "|"], skipEmptyLines: "greedy", preview: MAX_SHEET_ROWS + 1 });
+  const result = Papa.parse<string[]>(text, {
+    delimitersToGuess: [";", ",", "\t", "|"],
+    skipEmptyLines: "greedy",
+    preview: MAX_SHEET_ROWS + 1,
+  });
   if (result.meta.truncated) throw invalid(`${tooManyRows} ${SPLIT_FILE}`);
   const broken = result.errors.find((error) => error.type === "Quotes");
   if (broken) throw invalid(`Файл пошкоджено: незакриті лапки в рядку ${(broken.row ?? 0) + 1}.`);

@@ -31,7 +31,15 @@ const METHODS = [
 ] as const;
 
 /** Нова витрата або зміна наявної. */
-export function ExpenseDialog({ expense, options, onClose }: { expense?: ExpenseListItem; options: ExpenseOptions; onClose: () => void }) {
+export function ExpenseDialog({
+  expense,
+  options,
+  onClose,
+}: {
+  expense?: ExpenseListItem;
+  options: ExpenseOptions;
+  onClose: () => void;
+}) {
   const { rates, today, timezone } = options;
   const rateFor = (currency: Currency): string => (currency === "UAH" ? "1" : inputNumber(rates[currency] ?? ""));
   const form = useSchemaForm(expenseSchema, {
@@ -42,12 +50,29 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
     expenseDate: expense?.expense_date.slice(0, 10) ?? today,
     description: expense?.description ?? "",
     supplierId: expense?.supplier_id ?? "",
-    payment: expense ? (expense.method && expense.paid_at ? { method: expense.method, paidAt: localDate(expense.paid_at, timezone) } : null) : { method: "CASH", paidAt: today },
+    payment: expense
+      ? expense.method && expense.paid_at
+        ? { method: expense.method, paidAt: localDate(expense.paid_at, timezone) }
+        : null
+      : { method: "CASH", paidAt: today },
   });
-  const [categoryId, currency, amount, rate, date, payment] = useWatch({ control: form.control, name: ["categoryId", "currency", "amount", "exchangeRate", "expenseDate", "payment"] });
-  const shared = { onSuccess: onClose, onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error) };
-  const create = useAction<typeof POST>("POST", "/api/expenses", { ...shared, idempotent: true, success: "Витрату додано" });
-  const update = useAction<typeof PUT>("PUT", `/api/expenses/${expense?.id}`, { ...shared, success: "Витрату змінено" });
+  const [categoryId, currency, amount, rate, date, payment] = useWatch({
+    control: form.control,
+    name: ["categoryId", "currency", "amount", "exchangeRate", "expenseDate", "payment"],
+  });
+  const shared = {
+    onSuccess: onClose,
+    onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error),
+  };
+  const create = useAction<typeof POST>("POST", "/api/expenses", {
+    ...shared,
+    idempotent: true,
+    success: "Витрату додано",
+  });
+  const update = useAction<typeof PUT>("PUT", `/api/expenses/${expense?.id}`, {
+    ...shared,
+    success: "Витрату змінено",
+  });
   const category = options.categories.find((item) => item.id === categoryId);
   const base = typedNumber(amount)?.times(typedNumber(rate) ?? 0);
 
@@ -63,7 +88,13 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
       onSubmit={(values) => void (expense ? update : create).run(values)}
     >
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-        <NumberField form={form} name="amount" label="Сума" suffix={CURRENCY_SYMBOL[currency ?? "UAH"]} autoFocus={!expense} />
+        <NumberField
+          form={form}
+          name="amount"
+          label="Сума"
+          suffix={CURRENCY_SYMBOL[currency ?? "UAH"]}
+          autoFocus={!expense}
+        />
         <SelectField
           form={form}
           name="currency"
@@ -81,12 +112,23 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
           ))}
         </SelectField>
       </div>
-      {currency !== "UAH" && <NumberField form={form} name="exchangeRate" label={`Курс, грн за 1 ${currency}`} hint={base ? `Разом ${formatMoney(base)}` : undefined} />}
+      {currency !== "UAH" && (
+        <NumberField
+          form={form}
+          name="exchangeRate"
+          label={`Курс, грн за 1 ${currency}`}
+          hint={base ? `Разом ${formatMoney(base)}` : undefined}
+        />
+      )}
       <SelectField
         form={form}
         name="categoryId"
         label="Категорія"
-        hint={category && !category.isOperating ? "На прибуток не впливає: закуплений товар уже враховано через собівартість продажів." : undefined}
+        hint={
+          category && !category.isOperating
+            ? "На прибуток не впливає: закуплений товар уже враховано через собівартість продажів."
+            : undefined
+        }
       >
         <option value="">Оберіть категорію</option>
         {options.categories.map((item) => (
@@ -95,8 +137,20 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
           </option>
         ))}
       </SelectField>
-      <TextField form={form} name="description" label="Опис" optional autoComplete="off" placeholder="За що заплатили" />
-      <DateField form={form} name="expenseDate" label="Дата витрати" hint="До якого дня віднести витрату у звіті про прибуток" />
+      <TextField
+        form={form}
+        name="description"
+        label="Опис"
+        optional
+        autoComplete="off"
+        placeholder="За що заплатили"
+      />
+      <DateField
+        form={form}
+        name="expenseDate"
+        label="Дата витрати"
+        hint="До якого дня віднести витрату у звіті про прибуток"
+      />
       {options.suppliers.length > 0 && (
         <SelectField form={form} name="supplierId" label="Постачальник" optional>
           <option value="">Без постачальника</option>
@@ -112,11 +166,20 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
           label="Оплачено"
           hint={payment ? undefined : "Витрата потрапить у непогашені платежі"}
           checked={Boolean(payment)}
-          onCheckedChange={(paid) => form.setValue("payment", paid ? { method: "CASH", paidAt: date && date <= today ? date : today } : null, { shouldDirty: true })}
+          onCheckedChange={(paid) =>
+            form.setValue("payment", paid ? { method: "CASH", paidAt: date && date <= today ? date : today } : null, {
+              shouldDirty: true,
+            })
+          }
         />
         {payment && (
           <div className="grid gap-3 border-t py-3.5">
-            <Segmented label="Спосіб оплати" value={payment.method} options={[...METHODS]} onValueChange={(method) => form.setValue("payment.method", method, { shouldDirty: true })} />
+            <Segmented
+              label="Спосіб оплати"
+              value={payment.method}
+              options={[...METHODS]}
+              onValueChange={(method) => form.setValue("payment.method", method, { shouldDirty: true })}
+            />
             <DateField form={form} name="payment.paidAt" label="Дата оплати" max={today} />
           </div>
         )}
@@ -126,7 +189,15 @@ export function ExpenseDialog({ expense, options, onClose }: { expense?: Expense
 }
 
 /** Оплата раніше записаної витрати. */
-export function ExpensePaymentDialog({ expense, today, onClose }: { expense: ExpenseListItem; today: string; onClose: () => void }) {
+export function ExpensePaymentDialog({
+  expense,
+  today,
+  onClose,
+}: {
+  expense: ExpenseListItem;
+  today: string;
+  onClose: () => void;
+}) {
   const form = useSchemaForm(expensePaymentSchema, { method: "CASHLESS", paidAt: today });
   const method = useWatch({ control: form.control, name: "method" });
   const action = useAction<typeof PayRoute>("POST", `/api/expenses/${expense.id}/pay`, {
@@ -147,7 +218,12 @@ export function ExpensePaymentDialog({ expense, today, onClose }: { expense: Exp
       submitLabel="Зберегти оплату"
       onSubmit={(values) => void action.run(values)}
     >
-      <Segmented label="Спосіб оплати" value={method} options={[...METHODS]} onValueChange={(value) => form.setValue("method", value, { shouldDirty: true })} />
+      <Segmented
+        label="Спосіб оплати"
+        value={method}
+        options={[...METHODS]}
+        onValueChange={(value) => form.setValue("method", value, { shouldDirty: true })}
+      />
       <DateField form={form} name="paidAt" label="Дата оплати" max={today} />
     </FormDialog>
   );

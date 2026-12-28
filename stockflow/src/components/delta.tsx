@@ -18,7 +18,11 @@ export function Delta({ current, previous, good = "up", className }: DeltaProps)
   const difference = dec(current).minus(dec(previous));
   const percent = change(current, previous);
   if (percent === null || difference.isZero()) {
-    return <span className={cn("block text-xs whitespace-nowrap text-muted-foreground", className)}>{difference.isZero() ? "без змін" : "було 0"}</span>;
+    return (
+      <span className={cn("block text-xs whitespace-nowrap text-muted-foreground", className)}>
+        {difference.isZero() ? "без змін" : "було 0"}
+      </span>
+    );
   }
   const up = difference.isPositive();
   const Icon = up ? ArrowUp : ArrowDown;

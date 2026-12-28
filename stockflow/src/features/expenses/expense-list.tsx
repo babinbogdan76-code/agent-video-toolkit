@@ -7,7 +7,13 @@ import type { DELETE } from "@/app/api/expenses/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExpenseDialog, type ExpenseOptions, ExpensePaymentDialog } from "@/features/expenses/expense-dialog";
 import { useAddParam } from "@/hooks/use-add-param";
@@ -21,7 +27,11 @@ export function AddExpenseButton({ options, wide }: { options: ExpenseOptions; w
   const [open, setOpen] = useAddParam();
   return (
     <>
-      <Button onClick={() => setOpen(true)} className={wide ? undefined : "max-lg:size-11 max-lg:px-0"} aria-label="Додати витрату">
+      <Button
+        onClick={() => setOpen(true)}
+        className={wide ? undefined : "max-lg:size-11 max-lg:px-0"}
+        aria-label="Додати витрату"
+      >
         <Plus /> <span className={wide ? undefined : "max-lg:hidden"}>Додати витрату</span>
       </Button>
       {open && <ExpenseDialog options={options} onClose={() => setOpen(false)} />}
@@ -43,11 +53,21 @@ const PaymentState = ({ expense }: { expense: ExpenseListItem }) => {
 const Amount = ({ expense }: { expense: ExpenseListItem }) => (
   <>
     {formatMoney(expense.amount, expense.currency)}
-    {expense.currency !== "UAH" && <span className="block text-xs font-normal text-muted-foreground">{formatMoney(expense.amount_base)}</span>}
+    {expense.currency !== "UAH" && (
+      <span className="block text-xs font-normal text-muted-foreground">{formatMoney(expense.amount_base)}</span>
+    )}
   </>
 );
 
-export function ExpenseList({ items, options, manage }: { items: ExpenseListItem[]; options: ExpenseOptions; manage: boolean }) {
+export function ExpenseList({
+  items,
+  options,
+  manage,
+}: {
+  items: ExpenseListItem[];
+  options: ExpenseOptions;
+  manage: boolean;
+}) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = (): void => setDialog(null);
 
@@ -56,7 +76,11 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Дії з витратою: ${expense.category_name}, ${formatMoney(expense.amount, expense.currency)}`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Дії з витратою: ${expense.category_name}, ${formatMoney(expense.amount, expense.currency)}`}
+          >
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
@@ -79,7 +103,11 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
   };
   const origin = (expense: ExpenseListItem) =>
     expense.purchase_id && (
-      <Link href={`/purchases/${expense.purchase_id}`} prefetch={false} className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground">
+      <Link
+        href={`/purchases/${expense.purchase_id}`}
+        prefetch={false}
+        className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground"
+      >
         Відкрити закупівлю
       </Link>
     );
@@ -92,7 +120,9 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
             <div className="min-w-0 flex-1">
               <p className="font-medium break-words">{expense.category_name}</p>
               {(expense.description || expense.supplier_name) && (
-                <p className="mt-0.5 text-xs break-words text-muted-foreground">{[expense.description, expense.supplier_name].filter(Boolean).join(", ")}</p>
+                <p className="mt-0.5 text-xs break-words text-muted-foreground">
+                  {[expense.description, expense.supplier_name].filter(Boolean).join(", ")}
+                </p>
               )}
               <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{formatDate(expense.expense_date)}</p>
               {expense.purchase_id && <p className="mt-1 text-xs">{origin(expense)}</p>}
@@ -129,11 +159,15 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
           <TableBody>
             {items.map((expense) => (
               <TableRow key={expense.id}>
-                <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{formatDate(expense.expense_date)}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                  {formatDate(expense.expense_date)}
+                </TableCell>
                 <TableCell className="font-medium whitespace-nowrap">{expense.category_name}</TableCell>
                 <TableCell className="min-w-56">
                   {expense.description ?? ""}
-                  {expense.supplier_name && <span className="block text-xs text-muted-foreground">{expense.supplier_name}</span>}
+                  {expense.supplier_name && (
+                    <span className="block text-xs text-muted-foreground">{expense.supplier_name}</span>
+                  )}
                   {expense.purchase_id && <span className="block text-xs">{origin(expense)}</span>}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">
@@ -150,7 +184,9 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
         </Table>
       </div>
       {dialog?.kind === "edit" && <ExpenseDialog expense={dialog.expense} options={options} onClose={close} />}
-      {dialog?.kind === "pay" && <ExpensePaymentDialog expense={dialog.expense} today={options.today} onClose={close} />}
+      {dialog?.kind === "pay" && (
+        <ExpensePaymentDialog expense={dialog.expense} today={options.today} onClose={close} />
+      )}
       {dialog?.kind === "delete" && (
         <ConfirmAction<typeof DELETE>
           open
@@ -158,7 +194,11 @@ export function ExpenseList({ items, options, manage }: { items: ExpenseListItem
           method="DELETE"
           url={`/api/expenses/${dialog.expense.id}`}
           title={`Видалити витрату на ${formatMoney(dialog.expense.amount, dialog.expense.currency)}?`}
-          description={dialog.expense.method ? "Витрата зникне зі звітів, а її платіж буде анульовано." : "Витрата зникне зі звітів."}
+          description={
+            dialog.expense.method
+              ? "Витрата зникне зі звітів, а її платіж буде анульовано."
+              : "Витрата зникне зі звітів."
+          }
           confirmLabel="Видалити"
           destructive
           success="Витрату видалено"

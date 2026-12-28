@@ -18,8 +18,12 @@ export const metadata: Metadata = { title: "Звіт за категоріями
 export default async function CategoryReportPage({ searchParams }: PageProps<"/reports/categories">) {
   const ctx = await requirePage("finance.view");
   const params = await searchParams;
-  const text = (value: string | string[] | undefined): string | undefined => (typeof value === "string" ? value : undefined);
-  const period = resolvePeriod({ period: text(params.period), from: text(params.from), to: text(params.to) }, ctx.settings.timezone);
+  const text = (value: string | string[] | undefined): string | undefined =>
+    typeof value === "string" ? value : undefined;
+  const period = resolvePeriod(
+    { period: text(params.period), from: text(params.from), to: text(params.to) },
+    ctx.settings.timezone,
+  );
   const rows = await withTenant(ctx.tenantId, (tx) => categoryProfit(tx, ctx, period));
   const revenue = sum(rows.map((row) => row.revenue));
   const cost = sum(rows.map((row) => row.cost));
@@ -30,10 +34,20 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
       <ReportHeader active="categories" period={period} canExport={can(ctx, "data.export")} />
       {rows.length > 0 ? (
         <div className="grid gap-5">
-          <Section title="Валовий прибуток за категоріями" description="Підкатегорії входять до своєї основної категорії" className="lg:max-w-3xl">
+          <Section
+            title="Валовий прибуток за категоріями"
+            description="Підкатегорії входять до своєї основної категорії"
+            className="lg:max-w-3xl"
+          >
             <RankedBars
               color="var(--chart-2)"
-              items={byProfit.map((row) => ({ id: row.id ?? "none", name: row.name, value: row.profit, text: formatMoney(row.profit), detail: `маржа ${formatPercent(row.margin)}` }))}
+              items={byProfit.map((row) => ({
+                id: row.id ?? "none",
+                name: row.name,
+                value: row.profit,
+                text: formatMoney(row.profit),
+                detail: `маржа ${formatPercent(row.margin)}`,
+              }))}
             />
           </Section>
           <div className="grid gap-3 lg:hidden">
@@ -73,7 +87,9 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
                   <TableRow key={row.id ?? "none"}>
                     <TableCell className="font-medium">{row.name}</TableCell>
                     <TableCell numeric>{formatMoney(row.revenue)}</TableCell>
-                    <TableCell numeric>{revenue.greaterThan(0) ? formatPercent(dec(row.revenue).div(revenue).times(100)) : "–"}</TableCell>
+                    <TableCell numeric>
+                      {revenue.greaterThan(0) ? formatPercent(dec(row.revenue).div(revenue).times(100)) : "–"}
+                    </TableCell>
                     <TableCell numeric>{formatMoney(row.cost)}</TableCell>
                     <TableCell numeric>{formatPercent(row.markup)}</TableCell>
                     <TableCell numeric>{formatPercent(row.margin)}</TableCell>
@@ -98,7 +114,11 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
           </div>
         </div>
       ) : (
-        <EmptyState icon={ChartColumn} title="За цей період продажів не було" description="Оберіть інший період: звіт рахується за проведеними чеками мінус повернення." />
+        <EmptyState
+          icon={ChartColumn}
+          title="За цей період продажів не було"
+          description="Оберіть інший період: звіт рахується за проведеними чеками мінус повернення."
+        />
       )}
     </>
   );

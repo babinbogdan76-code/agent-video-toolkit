@@ -12,7 +12,9 @@ export async function createResetLink(userId: string): Promise<string> {
   const token = randomBytes(24).toString("base64url");
   const context = await auth().$context;
   await context.internalAdapter.createVerificationValue({
-    identifier: `reset-password:${token}`, value: userId, expiresAt: new Date(Date.now() + RESET_LINK_MINUTES * 60_000),
+    identifier: `reset-password:${token}`,
+    value: userId,
+    expiresAt: new Date(Date.now() + RESET_LINK_MINUTES * 60_000),
   });
   return resetPasswordUrl(token);
 }
@@ -22,6 +24,13 @@ export async function createResetLink(userId: string): Promise<string> {
  * організацій: інакше через спільний обліковий запис він отримав би доступ до чужих даних.
  */
 export async function assertSoleTenantMember(userId: string, tenantId: string): Promise<void> {
-  const foreign = await db().membership.findFirst({ where: { userId, tenantId: { not: tenantId } }, select: { id: true } });
-  if (foreign) throw new AppError("CONFLICT", "Користувач працює і в іншій організації, тому пароль може відновити лише сам через пошту.");
+  const foreign = await db().membership.findFirst({
+    where: { userId, tenantId: { not: tenantId } },
+    select: { id: true },
+  });
+  if (foreign)
+    throw new AppError(
+      "CONFLICT",
+      "Користувач працює і в іншій організації, тому пароль може відновити лише сам через пошту.",
+    );
 }

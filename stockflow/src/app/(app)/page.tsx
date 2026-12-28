@@ -29,8 +29,14 @@ export const metadata: Metadata = { title: "Головна" };
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const ctx = await requirePage();
   const params = await searchParams;
-  const text = (value: string | string[] | undefined): string | undefined => (typeof value === "string" ? value : undefined);
-  const period = resolvePeriod({ period: text(params.period), from: text(params.from), to: text(params.to) }, ctx.settings.timezone, new Date(), "today");
+  const text = (value: string | string[] | undefined): string | undefined =>
+    typeof value === "string" ? value : undefined;
+  const period = resolvePeriod(
+    { period: text(params.period), from: text(params.from), to: text(params.to) },
+    ctx.settings.timezone,
+    new Date(),
+    "today",
+  );
   const dashboard = can(ctx, "dashboard.view");
   const analytics = dashboard && can(ctx, "sales.viewAll");
   const [data, setup] = await Promise.all([dashboard ? loadDashboard(ctx, period) : null, loadSetup(ctx)]);
@@ -43,7 +49,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       <Stack>
         {!setup.sales && <FirstSteps setup={setup} permissions={ctx.permissions} />}
         {!analytics && <OwnSales ctx={ctx} />}
-        {data?.current && setup.sales && <ProfitSummary current={data.current} previous={data.previous} comparison={comparisonLabel(period)} />}
+        {data?.current && setup.sales && (
+          <ProfitSummary current={data.current} previous={data.previous} comparison={comparisonLabel(period)} />
+        )}
         {analytics && <QuickActions permissions={ctx.permissions} className="lg:hidden" />}
         {data?.stock && setup.products && (
           <Section title="Склад зараз" flush className="[&>div]:border-0">
@@ -61,7 +69,11 @@ function Analytics({ data, period, timezone }: { data: DashboardData; period: Pe
   const finance = data.current?.profit !== null;
   const hourly = period.granularity === "hour";
   const by = { hour: "за годинами", day: "за днями", month: "за місяцями" }[period.granularity];
-  const params = { period: period.key === "30d" ? undefined : period.key, from: period.key === "custom" ? period.from : undefined, to: period.key === "custom" ? period.to : undefined };
+  const params = {
+    period: period.key === "30d" ? undefined : period.key,
+    from: period.key === "custom" ? period.from : undefined,
+    to: period.key === "custom" ? period.to : undefined,
+  };
   const report = (path: string, sort?: string) => (
     <Button asChild variant="ghost" size="sm">
       <Link href={withParams(path, { ...params, sort })}>
@@ -76,26 +88,46 @@ function Analytics({ data, period, timezone }: { data: DashboardData; period: Pe
       {finance && (
         // Витрати мають дату без години, тому погодинно показуємо лише валовий прибуток.
         <ChartCard
-          title={hourly ? `Валовий прибуток ${by}` : `Прибуток ${by}`} points={points} series={hourly ? ["grossProfit"] : ["grossProfit", "netProfit"]} kind="line"
+          title={hourly ? `Валовий прибуток ${by}` : `Прибуток ${by}`}
+          points={points}
+          series={hourly ? ["grossProfit"] : ["grossProfit", "netProfit"]}
+          kind="line"
           empty="За цей період не було ні продажів, ні витрат."
         />
       )}
       <ChartCard title={`Кількість чеків ${by}`} points={points} series={["sales"]} kind="bar" empty={nothing} />
-      <Section title="Виручка за категоріями" actions={finance && data.categories.length > 0 && report("/reports/categories")}>
+      <Section
+        title="Виручка за категоріями"
+        actions={finance && data.categories.length > 0 && report("/reports/categories")}
+      >
         {data.categories.length > 0 ? (
           <RankedBars
-            items={data.categories.slice(0, 6).map((item) => ({ id: item.id ?? "none", name: item.name, value: item.revenue, text: formatMoney(item.revenue), detail: share(item.revenue, data.categories) }))}
+            items={data.categories.slice(0, 6).map((item) => ({
+              id: item.id ?? "none",
+              name: item.name,
+              value: item.revenue,
+              text: formatMoney(item.revenue),
+              detail: share(item.revenue, data.categories),
+            }))}
           />
         ) : (
           <Nothing>{nothing}</Nothing>
         )}
       </Section>
-      <Section title="Найпопулярніші товари" actions={finance && data.popular.length > 0 && report("/reports", "quantity")}>
+      <Section
+        title="Найпопулярніші товари"
+        actions={finance && data.popular.length > 0 && report("/reports", "quantity")}
+      >
         {data.popular.length > 0 ? (
           <RankedBars
             color="var(--foreground)"
             items={data.popular.map((item) => ({
-              id: item.id, href: `/products/${item.id}`, name: item.name, value: item.quantity, text: formatQuantity(item.quantity, item.unit), detail: formatMoney(item.revenue),
+              id: item.id,
+              href: `/products/${item.id}`,
+              name: item.name,
+              value: item.quantity,
+              text: formatQuantity(item.quantity, item.unit),
+              detail: formatMoney(item.revenue),
               leading: <ProductThumb id={item.thumb_id} alt="" className="size-10" />,
             }))}
           />
@@ -109,7 +141,12 @@ function Analytics({ data, period, timezone }: { data: DashboardData; period: Pe
             <RankedBars
               color="var(--chart-2)"
               items={data.profitable.map((item) => ({
-                id: item.id, href: `/products/${item.id}`, name: item.name, value: item.profit, text: formatMoney(item.profit), detail: item.margin === null ? undefined : `маржа ${formatPercent(item.margin, { max: 0 })}`,
+                id: item.id,
+                href: `/products/${item.id}`,
+                name: item.name,
+                value: item.profit,
+                text: formatMoney(item.profit),
+                detail: item.margin === null ? undefined : `маржа ${formatPercent(item.margin, { max: 0 })}`,
                 leading: <ProductThumb id={item.thumb_id} alt="" className="size-10" />,
               }))}
             />
@@ -122,7 +159,9 @@ function Analytics({ data, period, timezone }: { data: DashboardData; period: Pe
   );
 }
 
-const Nothing = ({ children }: { children: React.ReactNode }) => <p className="py-6 text-center text-xs text-muted-foreground">{children}</p>;
+const Nothing = ({ children }: { children: React.ReactNode }) => (
+  <p className="py-6 text-center text-xs text-muted-foreground">{children}</p>
+);
 
 function share(value: string, items: { revenue: string }[]): string {
   const total = items.reduce((sum, item) => sum + Number(item.revenue), 0);
@@ -134,14 +173,20 @@ async function OwnSales({ ctx }: { ctx: RequestContext }) {
   const { timezone } = ctx.settings;
   const today = resolvePeriod({ period: "today" }, timezone);
   const sells = can(ctx, "sales.create");
-  const list = sells ? await withTenant(ctx.tenantId, (tx) => listSales(tx, ctx, { q: "", page: 1, start: today.start, end: today.end }, 5)) : null;
+  const list = sells
+    ? await withTenant(ctx.tenantId, (tx) =>
+        listSales(tx, ctx, { q: "", page: 1, start: today.start, end: today.end }, 5),
+      )
+    : null;
   return (
     <>
       <QuickActions permissions={ctx.permissions} sell />
       {list && (
         <Section
           title="Ваші продажі сьогодні"
-          description={list.count > 0 ? `${formatCount(list.count, SALES_FORMS)} на ${formatMoney(list.total)}` : undefined}
+          description={
+            list.count > 0 ? `${formatCount(list.count, SALES_FORMS)} на ${formatMoney(list.total)}` : undefined
+          }
           actions={
             <Button asChild variant="ghost" size="sm">
               <Link href="/sales">
@@ -157,7 +202,9 @@ async function OwnSales({ ctx }: { ctx: RequestContext }) {
                 <Row
                   key={sale.id}
                   href={`/sales/${sale.id}`}
-                  title={sale.items > 1 ? `${sale.first_item} та ще ${sale.items - 1}` : (sale.first_item ?? sale.number)}
+                  title={
+                    sale.items > 1 ? `${sale.first_item} та ще ${sale.items - 1}` : (sale.first_item ?? sale.number)
+                  }
                   subtitle={`${formatTime(sale.sold_at, timezone)}, ${sale.number}`}
                   value={formatMoney(sale.total)}
                   detail={methodsLabel(sale.methods)}

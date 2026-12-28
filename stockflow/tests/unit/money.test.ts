@@ -53,12 +53,19 @@ describe("сума чека", () => {
   it("допускає повну знижку і не допускає більшої", () => {
     expect(calculateCart([{ quantity: 1, unitPrice: 10 }], { type: "PERCENT", value: 100 }).total.toNumber()).toBe(0);
     expect(() => calculateCart([{ quantity: 1, unitPrice: 10 }], { type: "AMOUNT", value: 11 })).toThrow(/більша/);
-    expect(() => calculateCart([{ quantity: 1, unitPrice: 10, discount: { type: "PERCENT", value: 101 } }])).toThrow(/100/);
+    expect(() => calculateCart([{ quantity: 1, unitPrice: 10, discount: { type: "PERCENT", value: 101 } }])).toThrow(
+      /100/,
+    );
     expect(() => calculateCart([{ quantity: 1, unitPrice: 10, discount: { type: "AMOUNT", value: -1 } }])).toThrow();
   });
 
   it("рахує ваговий товар без похибки з рухомою комою", () => {
-    expect(calculateCart([{ quantity: "0.1", unitPrice: "0.2" }, { quantity: "0.2", unitPrice: "0.35" }]).total.toNumber()).toBe(0.09);
+    expect(
+      calculateCart([
+        { quantity: "0.1", unitPrice: "0.2" },
+        { quantity: "0.2", unitPrice: "0.35" },
+      ]).total.toNumber(),
+    ).toBe(0.09);
   });
 });
 
@@ -126,7 +133,9 @@ describe("собівартість закупівлі", () => {
   });
 
   it("вимагає вагу для розподілу за вагою", () => {
-    expect(() => calculatePurchase([{ quantity: 1, unitPrice: 1 }], costs, { exchangeRate: 1, allocation: "BY_WEIGHT" })).toThrow(/вагу/);
+    expect(() =>
+      calculatePurchase([{ quantity: 1, unitPrice: 1 }], costs, { exchangeRate: 1, allocation: "BY_WEIGHT" }),
+    ).toThrow(/вагу/);
     expect(() => calculatePurchase(lines, costs, { exchangeRate: 0, allocation: "BY_VALUE" })).toThrow(/Курс/);
   });
 
@@ -187,7 +196,9 @@ describe("калькулятор імпорту", () => {
   });
 
   it("просить курс лише для валют, які використано", () => {
-    expect(calculateImport({ ...input, deliveryCurrency: "UAH", commissionFixed: 0, rates: { UAH: 1, CNY: 6 } }).totalUsd).toBeNull();
+    expect(
+      calculateImport({ ...input, deliveryCurrency: "UAH", commissionFixed: 0, rates: { UAH: 1, CNY: 6 } }).totalUsd,
+    ).toBeNull();
     expect(() => calculateImport({ ...input, rates: { UAH: 1, USD: 42 } })).toThrow(/CNY/);
     expect(() => calculateImport({ ...input, quantity: 0 })).toThrow();
   });

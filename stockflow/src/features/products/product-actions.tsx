@@ -7,7 +7,13 @@ import { useState } from "react";
 import type { POST as DuplicateRoute } from "@/app/api/products/[id]/duplicate/route";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BulkDialog } from "@/features/products/product-list";
 import { useAction } from "@/hooks/use-action";
 
@@ -17,7 +23,9 @@ export function ProductActions({ id, archived }: { id: string; archived: boolean
   const { can } = useSession();
   const [dialog, setDialog] = useState<"archive" | "restore" | "delete" | null>(null);
   const duplicate = useAction<typeof DuplicateRoute>("POST", `/api/products/${id}/duplicate`, {
-    idempotent: true, refresh: false, success: "Копію створено: перевірте назву та ціни",
+    idempotent: true,
+    refresh: false,
+    success: "Копію створено: перевірте назву та ціни",
     onSuccess: (created) => router.push(`/products/${created.id}/edit`),
   });
   if (!can("products.manage")) return null;

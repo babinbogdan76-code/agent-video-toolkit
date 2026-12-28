@@ -47,7 +47,9 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
   const query = querySchema.parse(await searchParams);
   const { timezone } = ctx.settings;
   const period = query.period ? resolvePeriod(query, timezone) : null;
-  const list = await withTenant(ctx.tenantId, (tx) => listReturns(tx, ctx, { ...query, start: period?.start, end: period?.end }));
+  const list = await withTenant(ctx.tenantId, (tx) =>
+    listReturns(tx, ctx, { ...query, start: period?.start, end: period?.end }),
+  );
   const filtered = Boolean(query.q || query.reason || period);
   const showCosts = can(ctx, "costs.view");
 
@@ -56,7 +58,17 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
       <PageHeader title="Повернення">
         <div className="flex gap-2 lg:flex-wrap lg:items-center">
           <SearchField placeholder="Номер або товар" className="lg:max-w-md lg:min-w-72" />
-          <Filters fields={[{ name: "reason", label: "Причина", all: "Усі причини", options: returnReasons.map((reason) => ({ value: reason, label: RETURN_REASON_LABELS[reason] })) }]} period={period} />
+          <Filters
+            fields={[
+              {
+                name: "reason",
+                label: "Причина",
+                all: "Усі причини",
+                options: returnReasons.map((reason) => ({ value: reason, label: RETURN_REASON_LABELS[reason] })),
+              },
+            ]}
+            period={period}
+          />
         </div>
       </PageHeader>
       {list.items.length > 0 ? (
@@ -80,7 +92,11 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                   </>
                 }
                 value={formatMoney(entry.total)}
-                detail={entry.loss && !dec(entry.loss).isZero() ? <span className="font-medium text-destructive">збиток {formatMoney(entry.loss)}</span> : undefined}
+                detail={
+                  entry.loss && !dec(entry.loss).isZero() ? (
+                    <span className="font-medium text-destructive">збиток {formatMoney(entry.loss)}</span>
+                  ) : undefined
+                }
                 className="items-start"
               />
             ))}
@@ -104,9 +120,15 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                 {list.items.map((entry) => (
                   <TableRow key={entry.id}>
                     <TableCell className="font-medium whitespace-nowrap">{entry.number}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{formatDateTime(entry.returned_at, timezone)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                      {formatDateTime(entry.returned_at, timezone)}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <Link href={`/sales/${entry.sale_id}`} prefetch={false} className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground">
+                      <Link
+                        href={`/sales/${entry.sale_id}`}
+                        prefetch={false}
+                        className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground"
+                      >
                         {entry.sale_number}
                       </Link>
                     </TableCell>
@@ -117,9 +139,19 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                       {RETURN_REASON_LABELS[entry.reason]}
                       {entry.comment && <span className="block text-xs break-words">{entry.comment}</span>}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{entry.settlement === "EXCHANGE" ? "Обмін" : "Гроші"}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {entry.settlement === "EXCHANGE" ? "Обмін" : "Гроші"}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{entry.user_name}</TableCell>
-                    {showCosts && <TableCell numeric>{entry.loss && !dec(entry.loss).isZero() ? <span className="font-medium text-destructive">{formatMoney(entry.loss)}</span> : "–"}</TableCell>}
+                    {showCosts && (
+                      <TableCell numeric>
+                        {entry.loss && !dec(entry.loss).isZero() ? (
+                          <span className="font-medium text-destructive">{formatMoney(entry.loss)}</span>
+                        ) : (
+                          "–"
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell numeric className="font-semibold">
                       {formatMoney(entry.total)}
                     </TableCell>
@@ -128,16 +160,30 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
               </TableBody>
             </Table>
           </div>
-          <Pagination pathname="/returns" params={{ q: query.q, reason: query.reason, period: query.period, from: query.from, to: query.to }} page={query.page} pageSize={RETURNS_PAGE_SIZE} total={list.total} />
+          <Pagination
+            pathname="/returns"
+            params={{ q: query.q, reason: query.reason, period: query.period, from: query.from, to: query.to }}
+            page={query.page}
+            pageSize={RETURNS_PAGE_SIZE}
+            total={list.total}
+          />
         </>
       ) : filtered || query.page > 1 ? (
-        <EmptyState icon={SearchX} title="Повернень не знайдено" description="Змініть період, пошук або приберіть причину.">
+        <EmptyState
+          icon={SearchX}
+          title="Повернень не знайдено"
+          description="Змініть період, пошук або приберіть причину."
+        >
           <Button asChild variant="secondary">
             <Link href="/returns">Показати всі</Link>
           </Button>
         </EmptyState>
       ) : (
-        <EmptyState icon={Undo2} title="Повернень ще не було" description="Повернення оформлюють із чека: відкрийте його в історії та натисніть «Повернення».">
+        <EmptyState
+          icon={Undo2}
+          title="Повернень ще не було"
+          description="Повернення оформлюють із чека: відкрийте його в історії та натисніть «Повернення»."
+        >
           <Button asChild variant="secondary">
             <Link href="/sales">Знайти чек</Link>
           </Button>

@@ -34,15 +34,27 @@ export function InviteButton({ roles }: { roles: RoleOption[] }) {
         />
       )}
       {created && (
-        <ResponsiveDialog open onOpenChange={(next) => !next && setCreated(null)} title={created.sent ? "Запрошення надіслано" : "Передайте це посилання"}>
+        <ResponsiveDialog
+          open
+          onOpenChange={(next) => !next && setCreated(null)}
+          title={created.sent ? "Запрошення надіслано" : "Передайте це посилання"}
+        >
           <div className="grid gap-4">
             {created.sent ? (
-              <p className="text-sm text-pretty">Лист надійшов на {created.email}. Якщо його довго немає, передайте посилання самі.</p>
+              <p className="text-sm text-pretty">
+                Лист надійшов на {created.email}. Якщо його довго немає, передайте посилання самі.
+              </p>
             ) : (
-              <Notice kind="warning">Лист не надіслано: пошту ще не підключено або вона не відповіла. Надішліть посилання на {created.email} у зручному месенджері.</Notice>
+              <Notice kind="warning">
+                Лист не надіслано: пошту ще не підключено або вона не відповіла. Надішліть посилання на {created.email}{" "}
+                у зручному месенджері.
+              </Notice>
             )}
             <CopyLink url={created.url} label="Посилання-запрошення" title="Запрошення до StockFlow" />
-            <p className="text-xs text-pretty text-muted-foreground">Діє 7 днів і лише для цієї адреси. Не публікуйте його: за ним створюється обліковий запис. Після закриття вікна показати посилання вдруге не можна.</p>
+            <p className="text-xs text-pretty text-muted-foreground">
+              Діє 7 днів і лише для цієї адреси. Не публікуйте його: за ним створюється обліковий запис. Після закриття
+              вікна показати посилання вдруге не можна.
+            </p>
           </div>
         </ResponsiveDialog>
       )}
@@ -50,7 +62,15 @@ export function InviteButton({ roles }: { roles: RoleOption[] }) {
   );
 }
 
-function InviteDialog({ roles, onClose, onCreated }: { roles: RoleOption[]; onClose: () => void; onCreated: (invitation: { email: string; url: string; sent: boolean }) => void }) {
+function InviteDialog({
+  roles,
+  onClose,
+  onCreated,
+}: {
+  roles: RoleOption[];
+  onClose: () => void;
+  onCreated: (invitation: { email: string; url: string; sent: boolean }) => void;
+}) {
   const form = useSchemaForm(invitationSchema, { email: "", roleId: roles.at(-1)?.id ?? "" });
   const roleId = useWatch({ control: form.control, name: "roleId" });
   const action = useAction<typeof POST>("POST", "/api/users/invitations", {
@@ -58,8 +78,27 @@ function InviteDialog({ roles, onClose, onCreated }: { roles: RoleOption[]; onCl
     onProblem: (error) => applyFieldErrors(form, error),
   });
   return (
-    <FormDialog open onOpenChange={(next) => !next && onClose()} title="Запросити працівника" form={form} action={action} submitLabel="Запросити" onSubmit={(values) => void action.run(values)}>
-      <TextField form={form} name="email" label="Email" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus />
+    <FormDialog
+      open
+      onOpenChange={(next) => !next && onClose()}
+      title="Запросити працівника"
+      form={form}
+      action={action}
+      submitLabel="Запросити"
+      onSubmit={(values) => void action.run(values)}
+    >
+      <TextField
+        form={form}
+        name="email"
+        label="Email"
+        type="email"
+        inputMode="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoFocus
+      />
       <SelectField form={form} name="roleId" label="Роль" hint={roles.find((role) => role.id === roleId)?.description}>
         {roles.map((role) => (
           <option key={role.id} value={role.id}>

@@ -92,7 +92,11 @@ export async function applyStock(
       operationId,
       userId: ctx.userId,
     };
-    const push = (type: StockMovementType, change: { quantity: Dec; unitCost: Dec; totalCost: Dec; before: StockState; after: StockState }, reason = base.reason) =>
+    const push = (
+      type: StockMovementType,
+      change: { quantity: Dec; unitCost: Dec; totalCost: Dec; before: StockState; after: StockState },
+      reason = base.reason,
+    ) =>
       movements.push({
         ...base,
         type,
@@ -115,16 +119,28 @@ export async function applyStock(
       if (correction) push("ADJUSTMENT", correction, "Уточнення собівартості товару, проданого до надходження");
       Object.assign(position, { state: result.state, layers: result.layers, layersChanged: true });
       applied.push({
-        warehouseId: line.warehouseId, variantId: line.variantId, quantity, unitCost: main!.unitCost, cost: main!.totalCost,
-        pieces: [{ quantity, cost: main!.totalCost }], quantityBefore: before.quantity, quantityAfter: result.state.quantity,
+        warehouseId: line.warehouseId,
+        variantId: line.variantId,
+        quantity,
+        unitCost: main!.unitCost,
+        cost: main!.totalCost,
+        pieces: [{ quantity, cost: main!.totalCost }],
+        quantityBefore: before.quantity,
+        quantityAfter: result.state.quantity,
       });
     } else if (quantity.lessThan(0)) {
       const result = issue(method, before, position.layers, quantity.abs(), fallback.get(line.variantId) ?? 0);
       push(line.type, result.change);
       Object.assign(position, { state: result.state, layers: result.layers, layersChanged: true });
       applied.push({
-        warehouseId: line.warehouseId, variantId: line.variantId, quantity, unitCost: result.change.unitCost,
-        cost: result.change.totalCost.abs(), pieces: result.pieces, quantityBefore: before.quantity, quantityAfter: result.state.quantity,
+        warehouseId: line.warehouseId,
+        variantId: line.variantId,
+        quantity,
+        unitCost: result.change.unitCost,
+        cost: result.change.totalCost.abs(),
+        pieces: result.pieces,
+        quantityBefore: before.quantity,
+        quantityAfter: result.state.quantity,
       });
     }
   }
@@ -156,9 +172,15 @@ async function lockPolicy(tx: Tx, ctx: RequestContext): Promise<StockPolicy> {
  * Блокує рядки залишків у сталому порядку, тому дві операції з тими самими товарами чекають одна на одну,
  * а не блокують одна одну навхрест. До кінця транзакції ніхто інший не змінить ці залишки.
  */
-async function lockPositions(tx: Tx, ctx: RequestContext, lines: readonly StockKey[]): Promise<{ positions: Map<string, Position>; policy: StockPolicy }> {
+async function lockPositions(
+  tx: Tx,
+  ctx: RequestContext,
+  lines: readonly StockKey[],
+): Promise<{ positions: Map<string, Position>; policy: StockPolicy }> {
   const policy = await lockPolicy(tx, ctx);
-  const keys = [...new Map(lines.map((line) => [keyOf(line), line])).values()].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
+  const keys = [...new Map(lines.map((line) => [keyOf(line), line])).values()].sort((a, b) =>
+    keyOf(a) < keyOf(b) ? -1 : 1,
+  );
   const warehouses = keys.map((line) => line.warehouseId);
   const variants = keys.map((line) => line.variantId);
   await tx.$executeRaw`
@@ -168,7 +190,9 @@ async function lockPositions(tx: Tx, ctx: RequestContext, lines: readonly StockK
     JOIN warehouses w ON w.id = k.w JOIN product_variants v ON v.id = k.v
     ORDER BY k.w, k.v
     ON CONFLICT (warehouse_id, variant_id) DO NOTHING`;
-  const rows = await tx.$queryRaw<{ warehouse_id: string; variant_id: string; quantity: Prisma.Decimal; total_cost: Prisma.Decimal }[]>`
+  const rows = await tx.$queryRaw<
+    { warehouse_id: string; variant_id: string; quantity: Prisma.Decimal; total_cost: Prisma.Decimal }[]
+  >`
     SELECT b.warehouse_id, b.variant_id, b.quantity, b.total_cost
     FROM stock_balances b
     JOIN unnest(${warehouses}::uuid[], ${variants}::uuid[]) AS k(w, v) ON b.warehouse_id = k.w AND b.variant_id = k.v
@@ -184,7 +208,12 @@ async function lockPositions(tx: Tx, ctx: RequestContext, lines: readonly StockK
   );
   if (policy.costingMethod === "FIFO") {
     const layers = await tx.costLayer.findMany({
-      where: { tenantId: ctx.tenantId, remaining: { gt: 0 }, warehouseId: { in: warehouses }, variantId: { in: variants } },
+      where: {
+        tenantId: ctx.tenantId,
+        remaining: { gt: 0 },
+        warehouseId: { in: warehouses },
+        variantId: { in: variants },
+      },
       orderBy: { seq: "asc" },
     });
     for (const layer of layers) {
@@ -227,7 +256,14 @@ async function assertAvailable(tx: Tx, positions: Map<string, Position>, lines: 
 
   const variants = await tx.productVariant.findMany({
     where: { id: { in: short.map((item) => item.variantId) } },
-    select: { id: true, color: true, size: true, model: true, configuration: true, product: { select: { name: true, unit: true } } },
+    select: {
+      id: true,
+      color: true,
+      size: true,
+      model: true,
+      configuration: true,
+      product: { select: { name: true, unit: true } },
+    },
   });
   const details = short.map((item): Shortage & { text: string } => {
     const variant = variants.find((v) => v.id === item.variantId);
@@ -242,9 +278,13 @@ async function assertAvailable(tx: Tx, positions: Map<string, Position>, lines: 
       text: `«${name}»: є ${formatQuantity(available, variant?.product.unit)}, потрібно ${formatQuantity(item.requested, variant?.product.unit)}`,
     };
   });
-  throw new AppError("INSUFFICIENT_STOCK", sentence(`Недостатньо товару на складі. ${details.map((d) => d.text).join("; ")}`), {
-    details: details.map(({ text: _text, ...rest }) => rest),
-  });
+  throw new AppError(
+    "INSUFFICIENT_STOCK",
+    sentence(`Недостатньо товару на складі. ${details.map((d) => d.text).join("; ")}`),
+    {
+      details: details.map(({ text: _text, ...rest }) => rest),
+    },
+  );
 }
 
 /** Остання відома собівартість, коли залишку немає: з журналу, а якщо рухів ще не було, закупівельна ціна картки. */
@@ -260,7 +300,9 @@ async function fallbackUnitCosts(
       lines
         .filter((line) => {
           const { quantity } = positions.get(keyOf(line))!.state;
-          return dec(line.quantity).greaterThan(0) ? quantity.isZero() && (line.cost === null || line.cost === undefined) : negativeAllowed;
+          return dec(line.quantity).greaterThan(0)
+            ? quantity.isZero() && (line.cost === null || line.cost === undefined)
+            : negativeAllowed;
         })
         .map((line) => line.variantId),
     ),
@@ -269,7 +311,14 @@ async function fallbackUnitCosts(
 }
 
 export async function lastKnownUnitCosts(tx: Tx, ctx: RequestContext, variantIds: string[]): Promise<Map<string, Dec>> {
-  const rows = await tx.$queryRaw<{ id: string; unit_cost: Prisma.Decimal | null; purchase_price: Prisma.Decimal | null; purchase_currency: Currency }[]>`
+  const rows = await tx.$queryRaw<
+    {
+      id: string;
+      unit_cost: Prisma.Decimal | null;
+      purchase_price: Prisma.Decimal | null;
+      purchase_currency: Currency;
+    }[]
+  >`
     SELECT v.id, last.unit_cost, v.purchase_price, v.purchase_currency::text AS purchase_currency
     FROM product_variants v
     LEFT JOIN LATERAL (
@@ -278,12 +327,15 @@ export async function lastKnownUnitCosts(tx: Tx, ctx: RequestContext, variantIds
       ORDER BY m.seq DESC LIMIT 1
     ) last ON true
     WHERE v.id = ANY(${variantIds}::uuid[])`;
-  const rates = rows.some((row) => row.unit_cost === null && row.purchase_price !== null) ? await loadRates(tx, ctx) : {};
+  const rates = rows.some((row) => row.unit_cost === null && row.purchase_price !== null)
+    ? await loadRates(tx, ctx)
+    : {};
   return new Map(
     rows.map((row) => {
       if (row.unit_cost !== null) return [row.id, dec(row.unit_cost)];
       if (row.purchase_price === null) return [row.id, new Dec(0)];
-      const known = row.purchase_currency === ctx.settings.baseCurrency || dec(rates[row.purchase_currency]).greaterThan(0);
+      const known =
+        row.purchase_currency === ctx.settings.baseCurrency || dec(rates[row.purchase_currency]).greaterThan(0);
       return [row.id, known ? dec(row.purchase_price).times(rateOf(rates, row.purchase_currency)) : new Dec(0)];
     }),
   );
@@ -307,11 +359,19 @@ async function saveLayers(tx: Tx, ctx: RequestContext, positions: Map<string, Po
     if (!layersChanged) continue;
     const [warehouseId, variantId] = key.split(":") as [string, string];
     for (const layer of layers) {
-      if (layer.id) updates.push(Prisma.sql`(${layer.id}::uuid, ${toPlain(layer.remaining)}::numeric, ${toPlain(layer.remainingCost)}::numeric)`);
+      if (layer.id)
+        updates.push(
+          Prisma.sql`(${layer.id}::uuid, ${toPlain(layer.remaining)}::numeric, ${toPlain(layer.remainingCost)}::numeric)`,
+        );
       else {
         created.push({
-          tenantId: ctx.tenantId, warehouseId, variantId, quantity: layer.quantity.toFixed(), remaining: layer.remaining.toFixed(),
-          remainingCost: layer.remainingCost.toFixed(), unitCost: layer.unitCost.toFixed(),
+          tenantId: ctx.tenantId,
+          warehouseId,
+          variantId,
+          quantity: layer.quantity.toFixed(),
+          remaining: layer.remaining.toFixed(),
+          remainingCost: layer.remainingCost.toFixed(),
+          unitCost: layer.unitCost.toFixed(),
         });
       }
     }
@@ -362,13 +422,24 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
       let summary: string;
       if (input.type === "ADJUSTMENT") {
         const { positions: current } = await lockPositions(
-          tx, ctx, input.items.map((item) => ({ warehouseId: warehouse.id, variantId: item.variantId })),
+          tx,
+          ctx,
+          input.items.map((item) => ({ warehouseId: warehouse.id, variantId: item.variantId })),
         );
         for (const item of input.items) {
           const variant = variantOf(item.variantId);
           assertQuantityFitsUnit(item.actualQuantity, variant.product.unit, variant.product.name);
-          const difference = dec(item.actualQuantity).minus(current.get(`${warehouse.id}:${item.variantId}`)!.state.quantity);
-          if (!difference.isZero()) lines.push({ warehouseId: warehouse.id, variantId: item.variantId, type: "ADJUSTMENT", quantity: difference, reason: input.reason });
+          const difference = dec(item.actualQuantity).minus(
+            current.get(`${warehouse.id}:${item.variantId}`)!.state.quantity,
+          );
+          if (!difference.isZero())
+            lines.push({
+              warehouseId: warehouse.id,
+              variantId: item.variantId,
+              type: "ADJUSTMENT",
+              quantity: difference,
+              reason: input.reason,
+            });
         }
         if (lines.length === 0) throw invalid("Кількість уже збігається з обліковою, коригувати нічого.");
         summary = `Коригування залишків, склад «${warehouse.name}»: ${input.reason}`;
@@ -380,14 +451,24 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
         if (input.type === "RECEIPT") {
           for (const item of input.items) {
             lines.push({
-              warehouseId: warehouse.id, variantId: item.variantId, type: "RECEIPT", quantity: item.quantity, reason: input.reason,
+              warehouseId: warehouse.id,
+              variantId: item.variantId,
+              type: "RECEIPT",
+              quantity: item.quantity,
+              reason: input.reason,
               cost: item.unitCost === null ? null : roundCost(dec(item.unitCost).times(dec(item.quantity))),
             });
           }
           summary = `Надходження без закупівлі, склад «${warehouse.name}»: ${input.reason}`;
         } else if (input.type === "WRITE_OFF") {
           for (const item of input.items) {
-            lines.push({ warehouseId: warehouse.id, variantId: item.variantId, type: "WRITE_OFF", quantity: dec(item.quantity).negated(), reason: input.reason });
+            lines.push({
+              warehouseId: warehouse.id,
+              variantId: item.variantId,
+              type: "WRITE_OFF",
+              quantity: dec(item.quantity).negated(),
+              reason: input.reason,
+            });
           }
           summary = `Списання, склад «${warehouse.name}»: ${input.reason}`;
         } else {
@@ -397,9 +478,14 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
 
       const applied = await applyStock(tx, ctx, { referenceType: "MANUAL", operationId: operationKey }, lines);
       await audit(tx, ctx, {
-        action: `stock.${input.type.toLowerCase()}`, entityType: "stock_operation", entityId: operationKey, summary,
+        action: `stock.${input.type.toLowerCase()}`,
+        entityType: "stock_operation",
+        entityId: operationKey,
+        summary,
         changes: applied.map((line) => ({
-          sku: variantOf(line.variantId).sku, before: line.quantityBefore.toFixed(), after: line.quantityAfter.toFixed(),
+          sku: variantOf(line.variantId).sku,
+          before: line.quantityBefore.toFixed(),
+          after: line.quantityAfter.toFixed(),
         })),
       });
       return { operationId: operationKey, lines: applied.length };
@@ -416,19 +502,43 @@ async function transfer(
 ) {
   const to = await assertWarehouse(tx, input.toWarehouseId);
   // Залишки обох складів блокуються одразу, тому зустрічне переміщення не створить взаємного блокування.
-  await lockStock(tx, ctx, input.items.flatMap((item) => [from, to].map((w) => ({ warehouseId: w.id, variantId: item.variantId }))));
+  await lockStock(
+    tx,
+    ctx,
+    input.items.flatMap((item) => [from, to].map((w) => ({ warehouseId: w.id, variantId: item.variantId }))),
+  );
   const reason = input.reason ?? REASON_DEFAULT.TRANSFER;
   const reference: StockOperation = { referenceType: "TRANSFER", referenceId: operationId, operationId };
   const issued = await applyStock(
-    tx, ctx, reference,
-    input.items.map((item) => ({ warehouseId: from.id, variantId: item.variantId, type: "TRANSFER", quantity: dec(item.quantity).negated(), reason: `${reason}: до «${to.name}»` })),
+    tx,
+    ctx,
+    reference,
+    input.items.map((item) => ({
+      warehouseId: from.id,
+      variantId: item.variantId,
+      type: "TRANSFER",
+      quantity: dec(item.quantity).negated(),
+      reason: `${reason}: до «${to.name}»`,
+    })),
   );
   await applyStock(
-    tx, ctx, reference,
-    issued.map((line) => ({ warehouseId: to.id, variantId: line.variantId, type: "TRANSFER", quantity: line.quantity.abs(), cost: line.cost, pieces: line.pieces, reason: `${reason}: з «${from.name}»` })),
+    tx,
+    ctx,
+    reference,
+    issued.map((line) => ({
+      warehouseId: to.id,
+      variantId: line.variantId,
+      type: "TRANSFER",
+      quantity: line.quantity.abs(),
+      cost: line.cost,
+      pieces: line.pieces,
+      reason: `${reason}: з «${from.name}»`,
+    })),
   );
   await audit(tx, ctx, {
-    action: "stock.transfer", entityType: "stock_operation", entityId: operationId,
+    action: "stock.transfer",
+    entityType: "stock_operation",
+    entityId: operationId,
     summary: `Переміщення зі складу «${from.name}» до «${to.name}»: позицій ${input.items.length}`,
   });
   return { operationId, lines: input.items.length };

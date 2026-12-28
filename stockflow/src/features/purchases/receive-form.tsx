@@ -97,7 +97,11 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
       const found = known ? null : await findByCode(code);
       const item = known ?? items.find((candidate) => candidate.variantId === found?.id);
       if (!item) {
-        setStatus({ kind: "danger", text: found ? `«${found.product_name}» немає в цій закупівлі` : `Товару з кодом ${code} немає в каталозі`, stamp: Date.now() });
+        setStatus({
+          kind: "danger",
+          text: found ? `«${found.product_name}» немає в цій закупівлі` : `Товару з кодом ${code} немає в каталозі`,
+          stamp: Date.now(),
+        });
         return;
       }
       const base = counting ? quantities : Object.fromEntries(items.map((candidate) => [candidate.id, "0"]));
@@ -114,9 +118,16 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
   };
 
   const submit = (): void => {
-    const parsed = receiveSchema.safeParse({ warehouseId, comment, items: lines.map((item) => ({ itemId: item.id, quantity: quantities[item.id] })) });
+    const parsed = receiveSchema.safeParse({
+      warehouseId,
+      comment,
+      items: lines.map((item) => ({ itemId: item.id, quantity: quantities[item.id] })),
+    });
     if (!parsed.success) setProblem(parsed.error.issues[0]?.message ?? "Перевірте кількість.");
-    else if (overs.length > 0) setProblem(`Отримано більше, ніж замовлено: ${overs.map((item) => item.name).join(", ")}. Зайве проведіть окремим надходженням.`);
+    else if (overs.length > 0)
+      setProblem(
+        `Отримано більше, ніж замовлено: ${overs.map((item) => item.name).join(", ")}. Зайве проведіть окремим надходженням.`,
+      );
     else void action.run(parsed.data);
   };
 
@@ -134,11 +145,24 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => change(complete ? { counting: true, quantities: Object.fromEntries(items.map((item) => [item.id, "0"])) } : { counting: false, quantities: full })}
+                onClick={() =>
+                  change(
+                    complete
+                      ? { counting: true, quantities: Object.fromEntries(items.map((item) => [item.id, "0"])) }
+                      : { counting: false, quantities: full },
+                  )
+                }
               >
                 {complete ? "Обнулити" : "Усе приїхало"}
               </Button>
-              <ScanButton variant="secondary" size="icon-sm" continuous status={status} hint="Скануйте кожну одиницю товару" onCode={(code) => void scan(code)} />
+              <ScanButton
+                variant="secondary"
+                size="icon-sm"
+                continuous
+                status={status}
+                hint="Скануйте кожну одиницю товару"
+                onCode={(code) => void scan(code)}
+              />
             </span>
           }
         >
@@ -152,11 +176,22 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
                     <p className="text-sm font-medium break-words">{item.name}</p>
                     <p className="text-xs text-muted-foreground">{[item.label, item.sku].filter(Boolean).join(", ")}</p>
                     <p className={over ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>
-                      {over ? "Більше, ніж замовлено: " : dec(item.received).greaterThan(0) ? "Залишилося отримати " : "Замовлено "}
+                      {over
+                        ? "Більше, ніж замовлено: "
+                        : dec(item.received).greaterThan(0)
+                          ? "Залишилося отримати "
+                          : "Замовлено "}
                       {formatQuantity(item.remaining, item.unit)}
                     </p>
                   </div>
-                  <QuantityStepper value={quantities[item.id] ?? "0"} onChange={(value) => set(item.id, value)} label={`Отримано: ${item.name}`} fractional={UNIT_INFO[item.unit].fractional} invalid={over} className="ml-auto" />
+                  <QuantityStepper
+                    value={quantities[item.id] ?? "0"}
+                    onChange={(value) => set(item.id, value)}
+                    label={`Отримано: ${item.name}`}
+                    fractional={UNIT_INFO[item.unit].fractional}
+                    invalid={over}
+                    className="ml-auto"
+                  />
                 </li>
               );
             })}
@@ -167,7 +202,11 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
             {warehouses.length > 1 && (
               <Field label="На який склад">
                 {(control) => (
-                  <Select {...control} value={warehouseId} onChange={(event) => change({ warehouseId: event.target.value })}>
+                  <Select
+                    {...control}
+                    value={warehouseId}
+                    onChange={(event) => change({ warehouseId: event.target.value })}
+                  >
                     {warehouses.map((warehouse) => (
                       <option key={warehouse.id} value={warehouse.id}>
                         {warehouse.name}
@@ -178,7 +217,15 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
               </Field>
             )}
             <Field label="Коментар" optional className={warehouses.length > 1 ? undefined : "sm:col-span-2"}>
-              {(control) => <Input {...control} value={comment} maxLength={500} placeholder="Номер накладної, стан упаковки" onChange={(event) => change({ comment: event.target.value })} />}
+              {(control) => (
+                <Input
+                  {...control}
+                  value={comment}
+                  maxLength={500}
+                  placeholder="Номер накладної, стан упаковки"
+                  onChange={(event) => change({ comment: event.target.value })}
+                />
+              )}
             </Field>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">

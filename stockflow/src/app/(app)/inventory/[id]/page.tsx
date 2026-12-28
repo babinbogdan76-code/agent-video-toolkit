@@ -20,7 +20,12 @@ import { INVENTORY_PAGE_SIZE, getInventory, listInventoryItems } from "@/server/
 
 export const metadata: Metadata = { title: "Інвентаризація" };
 
-const EMPTY = { all: "Товарів не знайдено", pending: "Усе пораховано", counted: "Ще нічого не пораховано", different: "Розбіжностей немає" } as const;
+const EMPTY = {
+  all: "Товарів не знайдено",
+  pending: "Усе пораховано",
+  counted: "Ще нічого не пораховано",
+  different: "Розбіжностей немає",
+} as const;
 
 export default async function InventoryPage({ params, searchParams }: PageProps<"/inventory/[id]">) {
   const ctx = await requirePage("stock.view");
@@ -29,7 +34,12 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
     withTenant(ctx.tenantId, async (tx) => {
       const details = await getInventory(tx, ctx, id);
       // У завершеній інвентаризації насамперед цікавлять розбіжності.
-      const parsed = inventoryItemsSchema.parse({ ...search, filter: search.filter ?? (details.status === "COMPLETED" && details.summary.different > 0 && !search.q ? "different" : "all") });
+      const parsed = inventoryItemsSchema.parse({
+        ...search,
+        filter:
+          search.filter ??
+          (details.status === "COMPLETED" && details.summary.different > 0 && !search.q ? "different" : "all"),
+      });
       return { count: details, query: parsed, list: await listInventoryItems(tx, ctx, id, parsed) };
     }),
   );
@@ -43,14 +53,23 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
     ...(active ? [{ key: "pending", label: "Не пораховано", count: summary.items - summary.counted }] : []),
     { key: "counted", label: "Пораховано", count: summary.counted },
     { key: "different", label: "Розбіжності", count: summary.different },
-  ].map((item) => ({ ...item, href: withParams(pathname, { q: query.q, filter: item.key === "all" && active ? undefined : item.key }), active: item.key === query.filter }));
+  ].map((item) => ({
+    ...item,
+    href: withParams(pathname, { q: query.q, filter: item.key === "all" && active ? undefined : item.key }),
+    active: item.key === query.filter,
+  }));
 
   const items = (
     <div className="grid min-w-0 content-start gap-3 *:min-w-0">
       <SearchField placeholder="Назва, артикул або штрихкод" className="lg:max-w-md" />
       <LinkPills label="Які товари показати" items={filters} />
       {list.items.length === 0 && (
-        <EmptyState icon={SearchX} title={query.q ? "Нічого не знайдено" : EMPTY[query.filter]} description={query.q ? "Перевірте назву, артикул або штрихкод." : undefined} className="py-10">
+        <EmptyState
+          icon={SearchX}
+          title={query.q ? "Нічого не знайдено" : EMPTY[query.filter]}
+          description={query.q ? "Перевірте назву, артикул або штрихкод." : undefined}
+          className="py-10"
+        >
           {(query.q || query.filter !== "all") && (
             <Button asChild variant="secondary">
               <Link href={withParams(pathname, { filter: active ? undefined : "all" })}>Показати всі</Link>
@@ -59,13 +78,23 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
         </EmptyState>
       )}
       <CountList countId={id} warehouseId={count.warehouse.id} items={list.items} editable={editable} />
-      <Pagination pathname={pathname} params={{ q: query.q, filter: query.filter }} page={query.page} pageSize={INVENTORY_PAGE_SIZE} total={list.total} />
+      <Pagination
+        pathname={pathname}
+        params={{ q: query.q, filter: query.filter }}
+        page={query.page}
+        pageSize={INVENTORY_PAGE_SIZE}
+        total={list.total}
+      />
     </div>
   );
 
   return (
     <>
-      <PageHeader title={count.number} back={{ href: "/inventory", label: "Інвентаризація" }} actions={active ? editable && <CancelInventory countId={id} /> : <InventoryStatusBadge status={count.status} />}>
+      <PageHeader
+        title={count.number}
+        back={{ href: "/inventory", label: "Інвентаризація" }}
+        actions={active ? editable && <CancelInventory countId={id} /> : <InventoryStatusBadge status={count.status} />}
+      >
         {active && (
           <div className="grid gap-2">
             <p className="text-sm text-muted-foreground">
@@ -91,12 +120,16 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
                 <Fact label="Товари">{count.category?.name ?? "Усі"}</Fact>
                 <Fact label="Розпочато">
                   {formatDateTime(count.startedAt, timezone)}
-                  {count.startedBy && <span className="block text-xs text-muted-foreground">{count.startedBy.name}</span>}
+                  {count.startedBy && (
+                    <span className="block text-xs text-muted-foreground">{count.startedBy.name}</span>
+                  )}
                 </Fact>
                 {count.completedAt && (
                   <Fact label="Завершено">
                     {formatDateTime(count.completedAt, timezone)}
-                    {count.completedBy && <span className="block text-xs text-muted-foreground">{count.completedBy.name}</span>}
+                    {count.completedBy && (
+                      <span className="block text-xs text-muted-foreground">{count.completedBy.name}</span>
+                    )}
                   </Fact>
                 )}
                 {count.cancelledAt && <Fact label="Скасовано">{formatDateTime(count.cancelledAt, timezone)}</Fact>}

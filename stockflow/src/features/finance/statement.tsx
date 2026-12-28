@@ -36,14 +36,16 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
             </span>
             <span className="min-w-0">
               {line.label}
-              {line.hint && <span className="mt-0.5 block text-xs font-normal text-pretty text-muted-foreground">{line.hint}</span>}
+              {line.hint && (
+                <span className="mt-0.5 block text-xs font-normal text-pretty text-muted-foreground">{line.hint}</span>
+              )}
             </span>
           </dt>
           <dd className="text-right">
             <span
               className={cn(
                 "block whitespace-nowrap tabular-nums",
-                line.level === "result" ? "font-display text-xl" : line.level ? "font-semibold" : undefined,
+                line.level === "result" ? "text-xl font-display" : line.level ? "font-semibold" : undefined,
                 line.level && dec(line.value).isNegative() && "text-destructive",
               )}
             >
@@ -75,7 +77,7 @@ export function Ratio({ label, value, hint }: { label: string; value: string; hi
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd>
-        <span className="font-display text-xl whitespace-nowrap tabular-nums">{value}</span>
+        <span className="text-xl font-display whitespace-nowrap tabular-nums">{value}</span>
         <span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{hint}</span>
       </dd>
     </div>

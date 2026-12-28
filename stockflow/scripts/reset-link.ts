@@ -22,8 +22,13 @@ async function main(): Promise<number> {
     console.error(email ? "Не вказано DATABASE_URL." : "Вкажіть email: npm run auth:reset-link -- адреса@example.com");
     return 1;
   }
-  const origin = APP_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT ?? 3000}`);
-  const client = new pg.Client({ connectionString: DATABASE_URL, connectionTimeoutMillis: 10_000, application_name: "stockflow-reset-link" });
+  const origin =
+    APP_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT ?? 3000}`);
+  const client = new pg.Client({
+    connectionString: DATABASE_URL,
+    connectionTimeoutMillis: 10_000,
+    application_name: "stockflow-reset-link",
+  });
   await client.connect();
   try {
     const { rows } = await client.query<{ id: string }>("SELECT id FROM users WHERE email = $1", [email]);
@@ -39,7 +44,9 @@ async function main(): Promise<number> {
        VALUES ($1, $2, $3, now() + make_interval(mins => $4), now(), now())`,
       [randomUUID(), identifier, rows[0].id, LINK_MINUTES],
     );
-    console.log(`Відкрийте це посилання протягом ${LINK_MINUTES} хвилин і створіть новий пароль. Усі відкриті сеанси завершаться.\n`);
+    console.log(
+      `Відкрийте це посилання протягом ${LINK_MINUTES} хвилин і створіть новий пароль. Усі відкриті сеанси завершаться.\n`,
+    );
     console.log(`${new URL(origin).origin}/reset-password?token=${encodeURIComponent(token)}`);
     return 0;
   } finally {

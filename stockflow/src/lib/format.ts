@@ -12,7 +12,10 @@ const NO_VALUE = "\u2013";
 
 export const CURRENCY_SYMBOL: Record<Currency, string> = { UAH: "₴", USD: "$", EUR: "€", CNY: "¥" };
 
-export function formatNumber(value: Numeric | null | undefined, options: { min?: number; max?: number; sign?: boolean } = {}): string {
+export function formatNumber(
+  value: Numeric | null | undefined,
+  options: { min?: number; max?: number; sign?: boolean } = {},
+): string {
   if (value === null || value === undefined) return NO_VALUE;
   const { min = 0, max = 2, sign = false } = options;
   const number = dec(value).toDecimalPlaces(max);
@@ -25,7 +28,11 @@ export function formatNumber(value: Numeric | null | undefined, options: { min?:
 }
 
 /** 1 234,50 ₴. Копійки показуються завжди, коли вони є, і ховаються для цілих сум. */
-export function formatMoney(value: Numeric | null | undefined, currency: Currency = "UAH", options: { exact?: boolean; sign?: boolean } = {}): string {
+export function formatMoney(
+  value: Numeric | null | undefined,
+  currency: Currency = "UAH",
+  options: { exact?: boolean; sign?: boolean } = {},
+): string {
   if (value === null || value === undefined) return NO_VALUE;
   const number = dec(value).toDecimalPlaces(2);
   const text = formatNumber(number, { min: options.exact || !number.isInteger() ? 2 : 0, max: 2, sign: options.sign });
@@ -37,23 +44,34 @@ export function formatCompact(value: Numeric): string {
   const number = dec(value);
   const abs = number.abs();
   if (abs.greaterThanOrEqualTo(1_000_000)) return `${formatNumber(number.div(1_000_000), { max: 1 })}${NBSP}млн`;
-  if (abs.greaterThanOrEqualTo(1_000)) return `${formatNumber(number.div(1_000), { max: abs.greaterThanOrEqualTo(10_000) ? 0 : 1 })}${NBSP}тис.`;
+  if (abs.greaterThanOrEqualTo(1_000))
+    return `${formatNumber(number.div(1_000), { max: abs.greaterThanOrEqualTo(10_000) ? 0 : 1 })}${NBSP}тис.`;
   return formatNumber(number, { max: 0 });
 }
 
 /** Число для поля введення: без розділення тисяч, з комою. */
-export const inputNumber = (value: Numeric | null | undefined): string => (value === null || value === undefined || value === "" ? "" : dec(value).toFixed().replace(".", ","));
+export const inputNumber = (value: Numeric | null | undefined): string =>
+  value === null || value === undefined || value === "" ? "" : dec(value).toFixed().replace(".", ",");
 
 /** Закінчує речення крапкою. Скорочення одиниць («шт.», «упак.») уже мають її, і друга була б зайвою. */
 export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
 
-export const formatQuantity = (value: Numeric | null | undefined, unit?: Unit, options: { sign?: boolean } = {}): string =>
+export const formatQuantity = (
+  value: Numeric | null | undefined,
+  unit?: Unit,
+  options: { sign?: boolean } = {},
+): string =>
   value === null || value === undefined
     ? NO_VALUE
     : `${formatNumber(value, { max: 3, sign: options.sign })}${unit ? NBSP + UNIT_INFO[unit].short : ""}`;
 
-export const formatPercent = (value: Numeric | null | undefined, options: { sign?: boolean; max?: number } = {}): string =>
-  value === null || value === undefined ? NO_VALUE : `${formatNumber(value, { max: options.max ?? 1, sign: options.sign })}${NBSP}%`;
+export const formatPercent = (
+  value: Numeric | null | undefined,
+  options: { sign?: boolean; max?: number } = {},
+): string =>
+  value === null || value === undefined
+    ? NO_VALUE
+    : `${formatNumber(value, { max: options.max ?? 1, sign: options.sign })}${NBSP}%`;
 
 /** Форма слова після числа: 1 товар, 2 товари, 5 товарів. */
 export function plural(count: number, [one, few, many]: readonly [string, string, string]): string {
@@ -74,9 +92,35 @@ export const VARIANTS_FORMS = ["варіант", "варіанти", "варіа
 export const POSITIONS_FORMS = ["позиція", "позиції", "позицій"] as const;
 export const DAYS_FORMS = ["день", "дні", "днів"] as const;
 
-const MONTHS = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+const MONTHS = [
+  "січня",
+  "лютого",
+  "березня",
+  "квітня",
+  "травня",
+  "червня",
+  "липня",
+  "серпня",
+  "вересня",
+  "жовтня",
+  "листопада",
+  "грудня",
+];
 const MONTHS_SHORT = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"];
-const MONTH_NAMES = ["Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень"];
+const MONTH_NAMES = [
+  "Січень",
+  "Лютий",
+  "Березень",
+  "Квітень",
+  "Травень",
+  "Червень",
+  "Липень",
+  "Серпень",
+  "Вересень",
+  "Жовтень",
+  "Листопад",
+  "Грудень",
+];
 
 interface LocalParts {
   year: number;
@@ -92,12 +136,19 @@ function partsIn(timezone: string, value: string | Date): LocalParts {
   let formatter = formatters.get(timezone);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+      timeZone: timezone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
     });
     formatters.set(timezone, formatter);
   }
   const parts: Record<string, number> = {};
-  for (const { type, value: text } of formatter.formatToParts(new Date(value))) if (type !== "literal") parts[type] = Number(text);
+  for (const { type, value: text } of formatter.formatToParts(new Date(value)))
+    if (type !== "literal") parts[type] = Number(text);
   return parts as unknown as LocalParts;
 }
 
@@ -110,7 +161,11 @@ export function localDate(value: string | Date, timezone: string): string {
 }
 
 /** 5 березня 2026 або 5 березня, якщо рік поточний. Приймає і повний час, і дату без часу. */
-export function formatDate(value: string | Date | null | undefined, timezone = "UTC", options: { year?: boolean; short?: boolean } = {}): string {
+export function formatDate(
+  value: string | Date | null | undefined,
+  timezone = "UTC",
+  options: { year?: boolean; short?: boolean } = {},
+): string {
   if (!value) return NO_VALUE;
   const plain = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00\.000Z)?$/.exec(value) : null;
   const { year, month, day } = plain
@@ -148,7 +203,8 @@ export function formatDay(value: string | Date, timezone: string, now: Date = ne
 }
 
 /** «Сьогодні, 14:05», «Вчора, 9:30» або звичайна дата з часом. */
-export const formatRelative = (value: string | Date, timezone: string, now: Date = new Date()): string => `${formatDay(value, timezone, now)}, ${formatTime(value, timezone)}`;
+export const formatRelative = (value: string | Date, timezone: string, now: Date = new Date()): string =>
+  `${formatDay(value, timezone, now)}, ${formatTime(value, timezone)}`;
 
 const BYTE_UNITS = ["Б", "КБ", "МБ", "ГБ"];
 

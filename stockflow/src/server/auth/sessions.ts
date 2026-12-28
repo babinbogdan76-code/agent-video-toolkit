@@ -12,8 +12,12 @@ export async function listSessions(user: Pick<SessionUser, "userId" | "sessionId
     select: { id: true, ipAddress: true, userAgent: true, createdAt: true, updatedAt: true },
   });
   return sessions.map((session) => ({
-    id: session.id, ipAddress: session.ipAddress, device: describeDevice(session.userAgent), createdAt: session.createdAt.toISOString(),
-    updatedAt: session.updatedAt.toISOString(), current: session.id === user.sessionId,
+    id: session.id,
+    ipAddress: session.ipAddress,
+    device: describeDevice(session.userAgent),
+    createdAt: session.createdAt.toISOString(),
+    updatedAt: session.updatedAt.toISOString(),
+    current: session.id === user.sessionId,
   }));
 }
 export type SessionItem = Awaited<ReturnType<typeof listSessions>>[number];
@@ -30,11 +34,21 @@ export async function revokeOtherSessions(user: Pick<SessionUser, "userId" | "se
 /** Організації, у яких користувач має активне членство. */
 export const listOrganizations = (userId: string) =>
   db()
-    .membership.findMany({ where: { userId, status: "ACTIVE" }, orderBy: { createdAt: "asc" }, select: { tenantId: true, tenant: { select: { name: true } }, role: { select: { name: true } } } })
+    .membership.findMany({
+      where: { userId, status: "ACTIVE" },
+      orderBy: { createdAt: "asc" },
+      select: { tenantId: true, tenant: { select: { name: true } }, role: { select: { name: true } } },
+    })
     .then((rows) => rows.map((row) => ({ id: row.tenantId, name: row.tenant.name, role: row.role.name })));
 
-export async function switchOrganization(user: Pick<SessionUser, "userId" | "sessionId">, tenantId: string): Promise<void> {
-  const membership = await db().membership.findFirst({ where: { userId: user.userId, tenantId, status: "ACTIVE" }, select: { id: true } });
+export async function switchOrganization(
+  user: Pick<SessionUser, "userId" | "sessionId">,
+  tenantId: string,
+): Promise<void> {
+  const membership = await db().membership.findFirst({
+    where: { userId: user.userId, tenantId, status: "ACTIVE" },
+    select: { id: true },
+  });
   if (!membership) throw new AppError("FORBIDDEN", "У вас немає доступу до цієї організації.");
   await setActiveOrganization(user.sessionId, tenantId);
 }
@@ -45,7 +59,29 @@ export async function updateProfileName(userId: string, name: string): Promise<v
 
 export function describeDevice(userAgent: string | null): string {
   if (!userAgent) return "Невідомий пристрій";
-  const device = /iPhone/.test(userAgent) ? "iPhone" : /iPad/.test(userAgent) ? "iPad" : /Android/.test(userAgent) ? "Android" : /Macintosh/.test(userAgent) ? "Mac" : /Windows/.test(userAgent) ? "Windows" : /Linux/.test(userAgent) ? "Linux" : "Інший пристрій";
-  const browser = /Edg\//.test(userAgent) ? "Edge" : /OPR\//.test(userAgent) ? "Opera" : /CriOS|Chrome\//.test(userAgent) ? "Chrome" : /FxiOS|Firefox\//.test(userAgent) ? "Firefox" : /Safari\//.test(userAgent) ? "Safari" : "";
+  const device = /iPhone/.test(userAgent)
+    ? "iPhone"
+    : /iPad/.test(userAgent)
+      ? "iPad"
+      : /Android/.test(userAgent)
+        ? "Android"
+        : /Macintosh/.test(userAgent)
+          ? "Mac"
+          : /Windows/.test(userAgent)
+            ? "Windows"
+            : /Linux/.test(userAgent)
+              ? "Linux"
+              : "Інший пристрій";
+  const browser = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /OPR\//.test(userAgent)
+      ? "Opera"
+      : /CriOS|Chrome\//.test(userAgent)
+        ? "Chrome"
+        : /FxiOS|Firefox\//.test(userAgent)
+          ? "Firefox"
+          : /Safari\//.test(userAgent)
+            ? "Safari"
+            : "";
   return browser ? `${device}, ${browser}` : device;
 }

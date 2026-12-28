@@ -45,7 +45,8 @@ export function calculateImport(input: ImportCalculatorInput): ImportCalculatorR
   const quantity = dec(input.quantity);
   if (quantity.lessThanOrEqualTo(0)) throw new DomainError("Вкажіть кількість більшу за нуль.", "quantity");
   const { rates } = input;
-  const base = (amount: Dec, currency: Currency): Dec => (amount.isZero() ? amount : roundMoney(amount.times(rateOf(rates, currency))));
+  const base = (amount: Dec, currency: Currency): Dec =>
+    amount.isZero() ? amount : roundMoney(amount.times(rateOf(rates, currency)));
 
   const goodsOriginal = dec(input.unitPrice).times(quantity);
   const totalWeight = dec(input.unitWeight).times(quantity);

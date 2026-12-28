@@ -33,18 +33,18 @@ export function SaleReceipt({ sale, onClose }: { sale: SaleSummary; onClose: () 
         </>
       }
     >
-      <div className="receipt-edge mx-auto max-w-sm bg-muted px-5 pt-5 pb-8">
+      <div className="mx-auto max-w-sm bg-muted px-5 pt-5 pb-8 receipt-edge">
         <p className="flex items-center justify-center gap-2 text-sm font-medium text-success">
           <CircleCheck aria-hidden className="size-5" /> {sale.number}
         </p>
-        <p className="mt-2 text-center font-display text-figure leading-none tabular-nums">{formatMoney(sale.total)}</p>
+        <p className="mt-2 text-center text-figure leading-none font-display tabular-nums">{formatMoney(sale.total)}</p>
         <p className="mt-2 text-center text-xs text-muted-foreground">
           {formatDateTime(sale.soldAt, timezone)}, {formatCount(sale.itemsCount, POSITIONS_FORMS)}
         </p>
         {change?.greaterThan(0) && (
           <p className="mt-4 flex items-baseline justify-between rounded-xl bg-sale px-4 py-3 text-sale-foreground">
             <span className="font-semibold">Решта</span>
-            <span className="font-display text-2xl tabular-nums">{formatMoney(change)}</span>
+            <span className="text-2xl font-display tabular-nums">{formatMoney(change)}</span>
           </p>
         )}
         <Facts className="mt-4 border-t border-dashed border-input pt-4 text-sm">

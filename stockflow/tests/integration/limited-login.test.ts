@@ -17,7 +17,8 @@ const withLogin = (username: string, password: string, database?: string): strin
 
 function migrate(databaseUrl: string) {
   const { status, stdout, stderr } = spawnSync(process.execPath, ["scripts/migrate.ts"], {
-    encoding: "utf8", env: { ...process.env, DATABASE_URL: databaseUrl, MIGRATION_DATABASE_URL: TEST_DATABASE_URL },
+    encoding: "utf8",
+    env: { ...process.env, DATABASE_URL: databaseUrl, MIGRATION_DATABASE_URL: TEST_DATABASE_URL },
   });
   return { status, output: stdout + stderr };
 }
@@ -33,7 +34,10 @@ describe("обмежений обліковий запис бази", () => {
   let limited: pg.Client;
   /** Код помилки PostgreSQL або null, якщо команда виконалася. */
   const refusal = (sql: string): Promise<string | null> =>
-    limited.query(sql).then(() => null, (error: { code?: string }) => error.code ?? "?");
+    limited.query(sql).then(
+      () => null,
+      (error: { code?: string }) => error.code ?? "?",
+    );
 
   beforeAll(async () => {
     mine = await createOrg();
@@ -42,7 +46,10 @@ describe("обмежений обліковий запис бази", () => {
       const { variantId } = await addProduct(ctx, { quantity: "5", price: "20" });
       await sell(ctx, [{ variantId, quantity: "1" }], "20");
     }
-    expect(migrate(withLogin(LOGIN, PASSWORD))).toMatchObject({ status: 0, output: expect.stringContaining("має мінімальні права") });
+    expect(migrate(withLogin(LOGIN, PASSWORD))).toMatchObject({
+      status: 0,
+      output: expect.stringContaining("має мінімальні права"),
+    });
     limited = await connect(withLogin(LOGIN, PASSWORD));
   });
   afterAll(async () => {
@@ -52,15 +59,29 @@ describe("обмежений обліковий запис бази", () => {
   });
 
   it("поза транзакцією організації недоступні ні продажі, ні залишки, ні журнали, ні чужі файли сервера", async () => {
-    const { rows } = await limited.query("SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = current_user");
+    const { rows } = await limited.query(
+      "SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = current_user",
+    );
     expect(rows).toEqual([{ rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolbypassrls: false }]);
     const { rows: tables } = await limited.query<{ name: string }>(
       `SELECT relname AS name FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
          AND (has_table_privilege(oid, 'SELECT') OR has_any_column_privilege(oid, 'SELECT, INSERT, UPDATE')) ORDER BY 1`,
     );
     expect(tables.map(({ name }) => name)).toEqual([
-      "_prisma_migrations", "accounts", "backups", "categories", "invitations", "memberships", "organizations", "rate_limits",
-      "role_permissions", "roles", "sessions", "settings", "users", "verifications",
+      "_prisma_migrations",
+      "accounts",
+      "backups",
+      "categories",
+      "invitations",
+      "memberships",
+      "organizations",
+      "rate_limits",
+      "role_permissions",
+      "roles",
+      "sessions",
+      "settings",
+      "users",
+      "verifications",
     ]);
     expect(await refusal("SELECT * FROM sales")).toBe("42501");
     expect(await refusal("SELECT * FROM products")).toBe("42501");
@@ -74,7 +95,9 @@ describe("обмежений обліковий запис бази", () => {
 
   it("у транзакції організації видно лише її дані, а журнали та чеки не змінити і після повернення до початкової ролі", async () => {
     await limited.query("BEGIN");
-    await limited.query("SELECT set_config('role', 'stockflow_app', true), set_config('app.tenant_id', $1, true)", [mine.tenantId]);
+    await limited.query("SELECT set_config('role', 'stockflow_app', true), set_config('app.tenant_id', $1, true)", [
+      mine.tenantId,
+    ]);
     const { rows } = await limited.query<{ tenant_id: string }>("SELECT DISTINCT tenant_id FROM sales");
     expect(rows).toEqual([{ tenant_id: mine.tenantId }]);
     await limited.query("SAVEPOINT s");
@@ -95,7 +118,10 @@ describe("обмежений обліковий запис бази", () => {
     const admin = await connect(TEST_DATABASE_URL);
     try {
       await admin.query(`ALTER ROLE ${LOGIN} CREATEDB`);
-      expect(migrate(withLogin(LOGIN, "inshyi-parol"))).toMatchObject({ status: 1, output: expect.stringContaining("права адміністратора") });
+      expect(migrate(withLogin(LOGIN, "inshyi-parol"))).toMatchObject({
+        status: 1,
+        output: expect.stringContaining("права адміністратора"),
+      });
       await admin.query(`ALTER ROLE ${LOGIN} NOCREATEDB`);
     } finally {
       await admin.end();
@@ -104,6 +130,9 @@ describe("обмежений обліковий запис бази", () => {
     expect(other).toMatchObject({ status: 1, output: expect.stringContaining("вказують на різні бази") });
     expect(other.output).not.toContain("novyi-parol");
     // Той самий логін в обох змінних: окремий обліковий запис не потрібен, нічого не змінюється.
-    expect(migrate(TEST_DATABASE_URL)).toMatchObject({ status: 0, output: expect.not.stringContaining("мінімальні права") });
+    expect(migrate(TEST_DATABASE_URL)).toMatchObject({
+      status: 0,
+      output: expect.not.stringContaining("мінімальні права"),
+    });
   });
 });

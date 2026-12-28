@@ -1,5 +1,15 @@
 import { z } from "zod";
-import { decimal, id, money, optionalDecimal, optionalId, optionalText, page, positiveMoney, quantity } from "@/lib/schemas/common";
+import {
+  decimal,
+  id,
+  money,
+  optionalDecimal,
+  optionalId,
+  optionalText,
+  page,
+  positiveMoney,
+  quantity,
+} from "@/lib/schemas/common";
 
 export const discountSchema = z
   .object({ type: z.enum(["PERCENT", "AMOUNT"]), value: decimal({ scale: 2 }) })
@@ -17,7 +27,10 @@ const cart = {
     .array(z.object({ variantId: id("Оберіть товар"), quantity: quantity(), discount: discountSchema.nullish() }))
     .min(1, "Кошик порожній")
     .max(200, "Не більше 200 позицій в одному чеку")
-    .refine((items) => new Set(items.map((i) => i.variantId)).size === items.length, "Товар додано двічі: об'єднайте рядки"),
+    .refine(
+      (items) => new Set(items.map((i) => i.variantId)).size === items.length,
+      "Товар додано двічі: об'єднайте рядки",
+    ),
   discount: discountSchema.nullish(),
 };
 

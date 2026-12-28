@@ -26,7 +26,9 @@ async function main(): Promise<number> {
   const manifest = await createDump(url, file);
   writeFileSync(file.replace(/\.dump$/, ".json"), JSON.stringify(manifest), { mode: 0o600 });
   const rows = Object.values(manifest.tables).reduce((sum, table) => sum + table.rows, 0);
-  console.log(`Копію створено: ${path.relative(process.cwd(), file)}\nТаблиць: ${Object.keys(manifest.tables).length}, рядків: ${rows}, розмір: ${(manifest.size / 1024 ** 2).toFixed(1)} МБ.`);
+  console.log(
+    `Копію створено: ${path.relative(process.cwd(), file)}\nТаблиць: ${Object.keys(manifest.tables).length}, рядків: ${rows}, розмір: ${(manifest.size / 1024 ** 2).toFixed(1)} МБ.`,
+  );
   console.log(`Перевірте, що вона відновлюється: npm run db:restore -- ${path.relative(process.cwd(), file)}`);
   return 0;
 }

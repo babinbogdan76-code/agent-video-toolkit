@@ -15,14 +15,20 @@ export function PurchaseRow({ purchase, showSupplier = true }: { purchase: Purch
       title={showSupplier ? purchase.supplier_name : purchase.number}
       subtitle={
         <>
-          <span className="mb-1.5 block">{[showSupplier && purchase.number, formatDate(purchase.order_date)].filter(Boolean).join(", ")}</span>
+          <span className="mb-1.5 block">
+            {[showSupplier && purchase.number, formatDate(purchase.order_date)].filter(Boolean).join(", ")}
+          </span>
           <PurchaseStatusBadge status={purchase.status} />
         </>
       }
       value={formatMoney(purchase.total, purchase.currency)}
       detail={
         active &&
-        (outstanding.greaterThan(0) ? <span className="font-medium text-warning">не оплачено {formatMoney(outstanding, purchase.currency)}</span> : "оплачено")
+        (outstanding.greaterThan(0) ? (
+          <span className="font-medium text-warning">не оплачено {formatMoney(outstanding, purchase.currency)}</span>
+        ) : (
+          "оплачено"
+        ))
       }
     />
   );

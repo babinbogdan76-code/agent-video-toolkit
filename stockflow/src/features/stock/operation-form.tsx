@@ -61,14 +61,38 @@ interface OperationFormProps {
   backHref: string;
 }
 
-const COPY: Record<OperationType, { submit: string; success: string; reason: string; suggestions: string[]; hint: string }> = {
+const COPY: Record<
+  OperationType,
+  { submit: string; success: string; reason: string; suggestions: string[]; hint: string }
+> = {
   RECEIPT: {
-    submit: "Провести надходження", success: "Надходження проведено", reason: "Звідки товар", hint: "Для товару без оформленої закупівлі. Якщо купуєте в постачальника, створіть закупівлю: вона врахує доставку й борг.",
+    submit: "Провести надходження",
+    success: "Надходження проведено",
+    reason: "Звідки товар",
+    hint: "Для товару без оформленої закупівлі. Якщо купуєте в постачальника, створіть закупівлю: вона врахує доставку й борг.",
     suggestions: ["Початковий залишок", "Знайдено на складі", "Власне виробництво"],
   },
-  WRITE_OFF: { submit: "Списати", success: "Товар списано", reason: "Причина списання", hint: "Собівартість списаного товару потрапить у збитки та зменшить чистий прибуток.", suggestions: ["Бій або пошкодження", "Закінчився термін", "Для власних потреб", "Втрата"] },
-  ADJUSTMENT: { submit: "Виправити залишки", success: "Залишки виправлено", reason: "Причина коригування", hint: "Вкажіть, скільки товару є насправді. Різницю порахуємо самі, а в журналі лишиться запис.", suggestions: ["Помилка обліку", "Пересорт", "Перерахунок"] },
-  TRANSFER: { submit: "Перемістити", success: "Товар переміщено", reason: "Коментар", hint: "Загальна кількість і собівартість товару не зміняться.", suggestions: [] },
+  WRITE_OFF: {
+    submit: "Списати",
+    success: "Товар списано",
+    reason: "Причина списання",
+    hint: "Собівартість списаного товару потрапить у збитки та зменшить чистий прибуток.",
+    suggestions: ["Бій або пошкодження", "Закінчився термін", "Для власних потреб", "Втрата"],
+  },
+  ADJUSTMENT: {
+    submit: "Виправити залишки",
+    success: "Залишки виправлено",
+    reason: "Причина коригування",
+    hint: "Вкажіть, скільки товару є насправді. Різницю порахуємо самі, а в журналі лишиться запис.",
+    suggestions: ["Помилка обліку", "Пересорт", "Перерахунок"],
+  },
+  TRANSFER: {
+    submit: "Перемістити",
+    success: "Товар переміщено",
+    reason: "Коментар",
+    hint: "Загальна кількість і собівартість товару не зміняться.",
+    suggestions: [],
+  },
 };
 
 /** Складські операції без документа постачальника чи покупця. Усі чотири мають спільний список товарів. */
@@ -86,7 +110,8 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
   const [state, setState] = useState(initial);
   const { type, warehouseId, targetId, reason, lines } = state;
   const change = (part: Partial<OperationDraft>): void => setState((all) => ({ ...all, ...part }));
-  const setLines = (update: (lines: Line[]) => Line[]): void => setState((all) => ({ ...all, lines: update(all.lines) }));
+  const setLines = (update: (lines: Line[]) => Line[]): void =>
+    setState((all) => ({ ...all, lines: update(all.lines) }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const draft = useDraft(`operation:${initialType}:${source}`, initial, (value) => {
     setState(value);
@@ -95,8 +120,14 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
   const { save } = draft;
   useEffect(() => save(state.reason || state.lines.some((line) => line.quantity) ? state : null), [save, state]);
 
-  const [picked, setPicked] = useState<ReadonlyMap<string, CatalogItem>>(() => new Map(initialItems.map((item) => [item.id, item])));
-  const { items: fresh, loading } = useCatalogItems(lines.map((line) => line.id), warehouseId || null, Number(online));
+  const [picked, setPicked] = useState<ReadonlyMap<string, CatalogItem>>(
+    () => new Map(initialItems.map((item) => [item.id, item])),
+  );
+  const { items: fresh, loading } = useCatalogItems(
+    lines.map((line) => line.id),
+    warehouseId || null,
+    Number(online),
+  );
   const catalog = useMemo(() => new Map([...fresh, ...picked]), [fresh, picked]);
   const copy = COPY[type];
   const targets = warehouses.filter((warehouse) => warehouse.id !== warehouseId);
@@ -117,7 +148,8 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
     },
   });
 
-  const update = (id: string, part: Partial<Line>): void => setLines((all) => all.map((line) => (line.id === id ? { ...line, ...part } : line)));
+  const update = (id: string, part: Partial<Line>): void =>
+    setLines((all) => all.map((line) => (line.id === id ? { ...line, ...part } : line)));
   const add = (item: CatalogItem): void => {
     setErrors({});
     setPicked((known) => new Map(known).set(item.id, item));
@@ -125,13 +157,25 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
       const existing = all.find((line) => line.id === item.id);
       if (!existing) return [...all, { id: item.id, quantity: type === "ADJUSTMENT" ? "" : "1", unitCost: "" }];
       // Повторне сканування того самого товару додає ще одну одиницю.
-      return all.map((line) => (line === existing && type !== "ADJUSTMENT" ? { ...line, quantity: dec(line.quantity || 0).plus(1).toFixed() } : line));
+      return all.map((line) =>
+        line === existing && type !== "ADJUSTMENT"
+          ? {
+              ...line,
+              quantity: dec(line.quantity || 0)
+                .plus(1)
+                .toFixed(),
+            }
+          : line,
+      );
     });
   };
 
   const submit = (): void => {
     const parsed = stockOperationSchema.safeParse({
-      type, warehouseId, toWarehouseId: targetId, reason,
+      type,
+      warehouseId,
+      toWarehouseId: targetId,
+      reason,
       items: lines.map((line) =>
         type === "ADJUSTMENT"
           ? { variantId: line.id, actualQuantity: line.quantity }
@@ -197,7 +241,12 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
                       <Select
                         {...control}
                         value={warehouseId}
-                        onChange={(event) => change({ warehouseId: event.target.value, ...(event.target.value === targetId && { targetId: "" }) })}
+                        onChange={(event) =>
+                          change({
+                            warehouseId: event.target.value,
+                            ...(event.target.value === targetId && { targetId: "" }),
+                          })
+                        }
                       >
                         {warehouses.map((warehouse) => (
                           <option key={warehouse.id} value={warehouse.id}>
@@ -211,7 +260,11 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
                 {type === "TRANSFER" && (
                   <Field label="Куди" error={errors.toWarehouseId}>
                     {(control) => (
-                      <Select {...control} value={targetId} onChange={(event) => change({ targetId: event.target.value })}>
+                      <Select
+                        {...control}
+                        value={targetId}
+                        onChange={(event) => change({ targetId: event.target.value })}
+                      >
                         <option value="">Оберіть склад</option>
                         {targets.map((warehouse) => (
                           <option key={warehouse.id} value={warehouse.id}>
@@ -227,11 +280,21 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
             <Field label={copy.reason} optional={type === "TRANSFER"} error={errors.reason} className="sm:col-span-2">
               {(control) => (
                 <>
-                  <Input {...control} value={reason} maxLength={300} onChange={(event) => change({ reason: event.target.value })} />
+                  <Input
+                    {...control}
+                    value={reason}
+                    maxLength={300}
+                    onChange={(event) => change({ reason: event.target.value })}
+                  />
                   {copy.suggestions.length > 0 && (
                     <span className="flex flex-wrap gap-2 pt-1">
                       {copy.suggestions.map((suggestion) => (
-                        <Button key={suggestion} variant={reason === suggestion ? "default" : "outline"} size="sm" onClick={() => change({ reason: suggestion })}>
+                        <Button
+                          key={suggestion}
+                          variant={reason === suggestion ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => change({ reason: suggestion })}
+                        >
                           {suggestion}
                         </Button>
                       ))}
@@ -244,14 +307,25 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
         </Section>
 
         <Section title="Товари">
-          <ProductPicker onSelect={add} warehouseId={warehouseId || null} price="none" selected={new Set(lines.map((line) => line.id))} invalid={Boolean(errors.items)} />
+          <ProductPicker
+            onSelect={add}
+            warehouseId={warehouseId || null}
+            price="none"
+            selected={new Set(lines.map((line) => line.id))}
+            invalid={Boolean(errors.items)}
+          />
           {errors.items && (
             <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
               {errors.items}
             </p>
           )}
           {lines.length === 0 ? (
-            <EmptyState icon={PackageSearch} title="Товарів ще не вибрано" description="Знайдіть товар за назвою або відскануйте штрихкод." className="pt-8 pb-4" />
+            <EmptyState
+              icon={PackageSearch}
+              title="Товарів ще не вибрано"
+              description="Знайдіть товар за назвою або відскануйте штрихкод."
+              className="pt-8 pb-4"
+            />
           ) : (
             <ul className="-mx-4 mt-3 -mb-4 divide-y border-t">
               {lines.map((line, index) => {
@@ -261,7 +335,10 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
                 const stock = fresh.get(line.id)?.quantity;
                 const info = UNIT_INFO[item.unit];
                 const field = type === "ADJUSTMENT" ? "actualQuantity" : "quantity";
-                const difference = type === "ADJUSTMENT" && stock !== undefined && line.quantity !== "" ? dec(line.quantity).minus(stock) : null;
+                const difference =
+                  type === "ADJUSTMENT" && stock !== undefined && line.quantity !== ""
+                    ? dec(line.quantity).minus(stock)
+                    : null;
                 return (
                   <LineCard
                     key={line.id}
@@ -275,7 +352,9 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
                         <>
                           За обліком {formatQuantity(stock, item.unit)}
                           {difference && !difference.isZero() && (
-                            <b className="ml-1.5 font-semibold text-foreground">різниця {formatQuantity(difference, item.unit, { sign: true })}</b>
+                            <b className="ml-1.5 font-semibold text-foreground">
+                              різниця {formatQuantity(difference, item.unit, { sign: true })}
+                            </b>
                           )}
                         </>
                       )
@@ -295,7 +374,12 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
                     {type === "RECEIPT" && can("costs.view") && (
                       <Field label="Собівартість одиниці, ₴" error={errors[`items.${index}.unitCost`]} className="w-44">
                         {(control) => (
-                          <NumberInput {...control} value={line.unitCost} placeholder="Поточна" onChange={(event) => update(line.id, { unitCost: event.target.value })} />
+                          <NumberInput
+                            {...control}
+                            value={line.unitCost}
+                            placeholder="Поточна"
+                            onChange={(event) => update(line.id, { unitCost: event.target.value })}
+                          />
                         )}
                       </Field>
                     )}
@@ -317,7 +401,12 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
         >
           Скасувати
         </Button>
-        <Button type="submit" pending={operation.pending} disabled={operation.unconfirmed || lines.length === 0} variant={type === "WRITE_OFF" ? "destructive" : "default"}>
+        <Button
+          type="submit"
+          pending={operation.pending}
+          disabled={operation.unconfirmed || lines.length === 0}
+          variant={type === "WRITE_OFF" ? "destructive" : "default"}
+        >
           {copy.submit}
         </Button>
       </SubmitBar>

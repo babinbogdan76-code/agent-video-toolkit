@@ -13,7 +13,12 @@ import { PriceField } from "@/components/form/price-field";
 import { Columns, Fact, Facts, Section, Stack } from "@/components/layout/page";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { type RateTable } from "@/lib/domain/currency";
@@ -36,17 +41,35 @@ interface CalculatorProps {
 
 /** Збережений розрахунок зберігає числа з крапкою, у полях вони мають бути з комою. */
 const toFields = ({ rates, salePrice, ...input }: Input): Input => ({
-  ...input, unitPrice: inputNumber(input.unitPrice), quantity: inputNumber(input.quantity), unitWeight: inputNumber(input.unitWeight), deliveryPerKg: inputNumber(input.deliveryPerKg),
-  packagingPerUnit: inputNumber(input.packagingPerUnit), commissionPercent: inputNumber(input.commissionPercent), commissionFixed: inputNumber(input.commissionFixed),
-  rates: { USD: inputNumber(rates.USD), EUR: inputNumber(rates.EUR) || null, CNY: inputNumber(rates.CNY) }, salePrice: inputNumber(salePrice),
+  ...input,
+  unitPrice: inputNumber(input.unitPrice),
+  quantity: inputNumber(input.quantity),
+  unitWeight: inputNumber(input.unitWeight),
+  deliveryPerKg: inputNumber(input.deliveryPerKg),
+  packagingPerUnit: inputNumber(input.packagingPerUnit),
+  commissionPercent: inputNumber(input.commissionPercent),
+  commissionFixed: inputNumber(input.commissionFixed),
+  rates: { USD: inputNumber(rates.USD), EUR: inputNumber(rates.EUR) || null, CNY: inputNumber(rates.CNY) },
+  salePrice: inputNumber(salePrice),
 });
 
 /** Калькулятор імпорту рахує на екрані без запитів до сервера. Зберігаються лише вхідні дані та підсумок. */
 export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProps) {
   const { can } = useSession();
   const blank: Input = {
-    unitPrice: "", priceCurrency: "CNY", quantity: "1", unitWeight: "", deliveryPerKg: "", deliveryCurrency: "USD", packagingPerUnit: "0", packagingCurrency: "UAH",
-    commissionPercent: "0", commissionFixed: "0", commissionCurrency: "UAH", rates: { USD: inputNumber(rates.USD), EUR: inputNumber(rates.EUR) || null, CNY: inputNumber(rates.CNY) }, salePrice: "",
+    unitPrice: "",
+    priceCurrency: "CNY",
+    quantity: "1",
+    unitWeight: "",
+    deliveryPerKg: "",
+    deliveryCurrency: "USD",
+    packagingPerUnit: "0",
+    packagingCurrency: "UAH",
+    commissionPercent: "0",
+    commissionFixed: "0",
+    commissionCurrency: "UAH",
+    rates: { USD: inputNumber(rates.USD), EUR: inputNumber(rates.EUR) || null, CNY: inputNumber(rates.CNY) },
+    salePrice: "",
   };
   const form = useSchemaForm(inputSchema, blank);
   const [current, setCurrent] = useState<CalculationItem | null>(null);
@@ -64,7 +87,12 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
       problem = error.message;
     }
   }
-  const usesEuro = [values.priceCurrency, values.deliveryCurrency, values.packagingCurrency, values.commissionCurrency].includes("EUR");
+  const usesEuro = [
+    values.priceCurrency,
+    values.deliveryCurrency,
+    values.packagingCurrency,
+    values.commissionCurrency,
+  ].includes("EUR");
   const open = (item: CalculationItem): void => {
     setCurrent(item);
     form.reset(toFields(item.input));
@@ -74,20 +102,56 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
   return (
     <Columns>
       <Stack className="max-xl:contents">
-        <Section title={current ? current.title : "Новий розрахунок"} actions={current && (
-          <Button variant="ghost" size="sm" onClick={() => { setCurrent(null); form.reset(blank); }}>
-            Почати новий
-          </Button>
-        )}>
+        <Section
+          title={current ? current.title : "Новий розрахунок"}
+          actions={
+            current && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCurrent(null);
+                  form.reset(blank);
+                }}
+              >
+                Почати новий
+              </Button>
+            )
+          }
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <PriceField form={form} name="unitPrice" currencyName="priceCurrency" label="Ціна одиниці" />
             <NumberField form={form} name="quantity" label="Кількість" />
             <NumberField form={form} name="unitWeight" label="Вага одиниці" suffix="кг" />
             <PriceField form={form} name="deliveryPerKg" currencyName="deliveryCurrency" label="Доставка за кілограм" />
-            <PriceField form={form} name="packagingPerUnit" currencyName="packagingCurrency" label="Пакування одиниці" />
-            <NumberField form={form} name="commissionPercent" label="Комісія посередника" suffix="%" hint="Від вартості товару." />
-            <PriceField form={form} name="commissionFixed" currencyName="commissionCurrency" label="Фіксована комісія" hint="За все замовлення: банк, викуп, оформлення." />
-            <NumberField form={form} name="salePrice" label="Ціна продажу" suffix="₴" optional hint="Покаже прибуток і націнку." />
+            <PriceField
+              form={form}
+              name="packagingPerUnit"
+              currencyName="packagingCurrency"
+              label="Пакування одиниці"
+            />
+            <NumberField
+              form={form}
+              name="commissionPercent"
+              label="Комісія посередника"
+              suffix="%"
+              hint="Від вартості товару."
+            />
+            <PriceField
+              form={form}
+              name="commissionFixed"
+              currencyName="commissionCurrency"
+              label="Фіксована комісія"
+              hint="За все замовлення: банк, викуп, оформлення."
+            />
+            <NumberField
+              form={form}
+              name="salePrice"
+              label="Ціна продажу"
+              suffix="₴"
+              optional
+              hint="Покаже прибуток і націнку."
+            />
           </div>
           <fieldset className="mt-5 border-t pt-4">
             <legend className="float-left mb-3 w-full text-sm font-semibold">Курси до гривні</legend>
@@ -96,31 +160,53 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
               <NumberField form={form} name="rates.USD" label="1 долар" suffix="₴" />
               {usesEuro && <NumberField form={form} name="rates.EUR" label="1 євро" suffix="₴" />}
             </div>
-            {result?.cnyToUsd && <p className="mt-2 text-xs text-muted-foreground">За цими курсами 1 ¥ коштує {formatNumber(result.cnyToUsd, { max: 4 })} $.</p>}
+            {result?.cnyToUsd && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                За цими курсами 1 ¥ коштує {formatNumber(result.cnyToUsd, { max: 4 })} $.
+              </p>
+            )}
           </fieldset>
         </Section>
 
         <Section title="Збережені розрахунки" flush className="max-xl:order-2">
           {saved.length === 0 ? (
-            <EmptyState icon={Bookmark} title="Збережених розрахунків немає" description="Збережіть розрахунок, щоб повернутися до нього або порівняти постачальників." className="py-8" />
+            <EmptyState
+              icon={Bookmark}
+              title="Збережених розрахунків немає"
+              description="Збережіть розрахунок, щоб повернутися до нього або порівняти постачальників."
+              className="py-8"
+            />
           ) : (
             <ul className="divide-y">
               {saved.map((item) => (
                 <li key={item.id} className={cn("flex items-center", current?.id === item.id && "bg-accent/60")}>
-                  <button type="button" onClick={() => open(item)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-accent/60 focus-visible:-outline-offset-2">
+                  <button
+                    type="button"
+                    onClick={() => open(item)}
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-accent/60 focus-visible:-outline-offset-2"
+                  >
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-sm font-medium break-words">{item.title}</span>
-                      <span className="block text-xs text-muted-foreground">{[item.supplier?.name, formatDate(item.updatedAt, timezone)].filter(Boolean).join(", ")}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {[item.supplier?.name, formatDate(item.updatedAt, timezone)].filter(Boolean).join(", ")}
+                      </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block text-sm font-semibold tabular-nums">{formatMoney(item.result.unitCost)}</span>
+                      <span className="block text-sm font-semibold tabular-nums">
+                        {formatMoney(item.result.unitCost)}
+                      </span>
                       <span className="block text-xs text-muted-foreground">за одиницю</span>
                     </span>
                   </button>
                   {can("purchases.manage") && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Дії: ${item.title}`} className="mr-1 text-muted-foreground">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Дії: ${item.title}`}
+                          className="mr-1 text-muted-foreground"
+                        >
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
@@ -145,11 +231,17 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
         <Section title="Собівартість">
           <p>
             <span className="block text-xs text-muted-foreground">Повна собівартість одиниці</span>
-            <span className="font-display text-3xl tabular-nums">{result ? formatMoney(result.unitCost) : "–"}</span>
-            {result?.unitCostUsd && <span className="ml-2 text-sm text-muted-foreground tabular-nums">{formatMoney(result.unitCostUsd, "USD")}</span>}
+            <span className="text-3xl font-display tabular-nums">{result ? formatMoney(result.unitCost) : "–"}</span>
+            {result?.unitCostUsd && (
+              <span className="ml-2 text-sm text-muted-foreground tabular-nums">
+                {formatMoney(result.unitCostUsd, "USD")}
+              </span>
+            )}
           </p>
           {problem && <p className="mt-2 text-xs font-medium text-warning">{problem}</p>}
-          {!result && !problem && <p className="mt-2 text-xs text-muted-foreground">Заповніть ціну, вагу, доставку та курси.</p>}
+          {!result && !problem && (
+            <p className="mt-2 text-xs text-muted-foreground">Заповніть ціну, вагу, доставку та курси.</p>
+          )}
           {result && (
             <>
               <Facts className="mt-4 border-t pt-4">
@@ -161,13 +253,19 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
                 <Fact label="Комісії">{formatMoney(result.commission)}</Fact>
                 <Fact label="Усе замовлення" strong className="border-t pt-2.5">
                   {formatMoney(result.total)}
-                  {result.totalUsd && <span className="block text-xs font-normal text-muted-foreground">{formatMoney(result.totalUsd, "USD")}</span>}
+                  {result.totalUsd && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {formatMoney(result.totalUsd, "USD")}
+                    </span>
+                  )}
                 </Fact>
               </Facts>
               {result.profitPerUnit && (
                 <Facts className="mt-4 border-t pt-4">
                   <Fact label="Прибуток з одиниці" strong>
-                    <span className={cn(result.profitPerUnit.isNegative() && "text-destructive")}>{formatMoney(result.profitPerUnit)}</span>
+                    <span className={cn(result.profitPerUnit.isNegative() && "text-destructive")}>
+                      {formatMoney(result.profitPerUnit)}
+                    </span>
                   </Fact>
                   <Fact label="Націнка">{formatPercent(result.markup)}</Fact>
                   <Fact label="Маржинальність">{formatPercent(result.margin)}</Fact>
@@ -176,7 +274,13 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
             </>
           )}
           {can("purchases.manage") && (
-            <Button className="mt-5 w-full" disabled={!result} onClick={() => void form.handleSubmit((input) => setSaving({ ...input, salePrice: input.salePrice ?? null }))()}>
+            <Button
+              className="mt-5 w-full"
+              disabled={!result}
+              onClick={() =>
+                void form.handleSubmit((input) => setSaving({ ...input, salePrice: input.salePrice ?? null }))()
+              }
+            >
               <Save /> {current ? "Зберегти зміни" : "Зберегти розрахунок"}
             </Button>
           )}
@@ -217,10 +321,34 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
   );
 }
 
-function SaveDialog({ input, current, suppliers, onClose, onSaved }: { input: Input; current: CalculationItem | null; suppliers: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
-  const form = useSchemaForm(calculationSchema, { title: current?.title ?? "", supplierId: current?.supplierId ?? "", input });
-  const create = useAction<typeof POST>("POST", "/api/calculations", { success: "Розрахунок збережено", onSuccess: onSaved, onProblem: (error) => applyFieldErrors(form, error) });
-  const update = useAction<typeof PUT>("PUT", `/api/calculations/${current?.id}`, { success: "Розрахунок оновлено", onSuccess: onSaved, onProblem: (error) => applyFieldErrors(form, error) });
+function SaveDialog({
+  input,
+  current,
+  suppliers,
+  onClose,
+  onSaved,
+}: {
+  input: Input;
+  current: CalculationItem | null;
+  suppliers: { id: string; name: string }[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const form = useSchemaForm(calculationSchema, {
+    title: current?.title ?? "",
+    supplierId: current?.supplierId ?? "",
+    input,
+  });
+  const create = useAction<typeof POST>("POST", "/api/calculations", {
+    success: "Розрахунок збережено",
+    onSuccess: onSaved,
+    onProblem: (error) => applyFieldErrors(form, error),
+  });
+  const update = useAction<typeof PUT>("PUT", `/api/calculations/${current?.id}`, {
+    success: "Розрахунок оновлено",
+    onSuccess: onSaved,
+    onProblem: (error) => applyFieldErrors(form, error),
+  });
   return (
     <FormDialog
       open
@@ -231,7 +359,14 @@ function SaveDialog({ input, current, suppliers, onClose, onSaved }: { input: In
       submitLabel="Зберегти"
       onSubmit={(values) => void (current ? update.run(values) : create.run(values))}
     >
-      <TextField form={form} name="title" label="Назва" placeholder="Наприклад, чохли iPhone 16, авіа" autoFocus autoComplete="off" />
+      <TextField
+        form={form}
+        name="title"
+        label="Назва"
+        placeholder="Наприклад, чохли iPhone 16, авіа"
+        autoFocus
+        autoComplete="off"
+      />
       <SelectField form={form} name="supplierId" label="Постачальник" optional>
         <option value="">Не вказано</option>
         {suppliers.map((supplier) => (

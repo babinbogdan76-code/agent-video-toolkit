@@ -230,7 +230,8 @@
 @utility receipt-edge {
   --tooth: 10px;
   mask:
-    conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x,
+    conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / var(--tooth)
+      calc(var(--tooth) / 2) repeat-x,
     linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat;
 }
 

@@ -8,7 +8,10 @@ import type { GET } from "@/app/api/notifications/summary/route";
 import { api, isSessionExpired } from "@/lib/api";
 
 const POLL_MS = 120_000;
-const UnreadContext = createContext<{ unread: number; setUnread: (count: number) => void }>({ unread: 0, setUnread: () => undefined });
+const UnreadContext = createContext<{ unread: number; setUnread: (count: number) => void }>({
+  unread: 0,
+  setUnread: () => undefined,
+});
 
 /**
  * Питає сервер про нові сповіщення, лише коли застосунок на екрані. Цей самий запит подовжує сеанс,
@@ -21,7 +24,8 @@ export function UnreadProvider({ initial, children }: { initial: number; childre
     try {
       setUnread((await api<typeof GET>("GET", "/api/notifications/summary")).unread);
     } catch (error) {
-      if (isSessionExpired(error)) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      if (isSessionExpired(error))
+        window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
   }, []);
 
@@ -48,7 +52,10 @@ export function NotificationsBell({ className }: { className?: string }) {
       <Link href="/notifications" aria-label={unread ? `Сповіщення, непрочитаних: ${unread}` : "Сповіщення"}>
         <Bell className="size-[1.375rem]" />
         {unread > 0 && (
-          <span aria-hidden className="absolute top-1 right-1 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-destructive px-1 text-2xs font-semibold text-destructive-foreground tabular-nums">
+          <span
+            aria-hidden
+            className="absolute top-1 right-1 grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-full bg-destructive px-1 text-2xs font-semibold text-destructive-foreground tabular-nums"
+          >
             {unread > 99 ? "99+" : unread}
           </span>
         )}

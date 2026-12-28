@@ -20,15 +20,21 @@ export function CountSummary({ count }: { count: InventoryDetails }) {
       <Fact label="З розбіжностями">{formatNumber(summary.different)}</Fact>
       <Fact label="Нестача" className="border-t pt-2.5">
         {units(summary.shortage_quantity)}
-        {shortage !== null && dec(shortage).greaterThan(0) && <span className="block text-destructive">{formatMoney(dec(shortage).negated())}</span>}
+        {shortage !== null && dec(shortage).greaterThan(0) && (
+          <span className="block text-destructive">{formatMoney(dec(shortage).negated())}</span>
+        )}
       </Fact>
       <Fact label="Надлишок">
         {units(summary.surplus_quantity)}
-        {surplus !== null && dec(surplus).greaterThan(0) && <span className="block text-warning">{formatMoney(surplus, "UAH", { sign: true })}</span>}
+        {surplus !== null && dec(surplus).greaterThan(0) && (
+          <span className="block text-warning">{formatMoney(surplus, "UAH", { sign: true })}</span>
+        )}
       </Fact>
       {result && (
         <Fact strong label="Фінансова різниця" hint="За собівартістю товару" className="border-t pt-2.5">
-          <span className={cn(result.isNegative() && "text-destructive")}>{formatMoney(result, "UAH", { sign: true })}</span>
+          <span className={cn(result.isNegative() && "text-destructive")}>
+            {formatMoney(result, "UAH", { sign: true })}
+          </span>
         </Fact>
       )}
     </Facts>

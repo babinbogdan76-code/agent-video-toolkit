@@ -21,7 +21,14 @@ interface AuthFormProps<S extends z.ZodType<unknown, FieldValues>, H> {
 }
 
 /** Форма входу, реєстрації та відновлення. Помилку показує над кнопкою, а не спливаючим повідомленням. */
-export function AuthForm<S extends z.ZodType<unknown, FieldValues>, H>({ form, url, submitLabel, body, onSuccess, children }: AuthFormProps<S, H>) {
+export function AuthForm<S extends z.ZodType<unknown, FieldValues>, H>({
+  form,
+  url,
+  submitLabel,
+  body,
+  onSuccess,
+  children,
+}: AuthFormProps<S, H>) {
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -33,7 +40,10 @@ export function AuthForm<S extends z.ZodType<unknown, FieldValues>, H>({ form, u
       onSuccess(await api<H>("POST", url, { body: body ? body(values) : (values as ApiBody<H>) }));
     } catch (error) {
       setPending(false);
-      const shown = error instanceof ApiError && Object.keys(error.fields).some((name) => name in form.getValues()) && applyFieldErrors(form, error);
+      const shown =
+        error instanceof ApiError &&
+        Object.keys(error.fields).some((name) => name in form.getValues()) &&
+        applyFieldErrors(form, error);
       if (!shown) setProblem(messageOf(error));
     }
   });

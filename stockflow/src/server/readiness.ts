@@ -17,7 +17,10 @@ const TIMEOUT_MS = 5_000;
  * Останню міграцію, потрібну цій версії, вписує збірка (next.config.ts). Тому нова версія не почне приймати
  * користувачів зі старою схемою, а попередня лишається готовою, навіть коли міграція наступної не вдалася.
  */
-export async function checkReadiness(client: PrismaClient = db(), required = process.env.REQUIRED_MIGRATION): Promise<Readiness> {
+export async function checkReadiness(
+  client: PrismaClient = db(),
+  required = process.env.REQUIRED_MIGRATION,
+): Promise<Readiness> {
   try {
     const rows = await withTimeout(
       client.$queryRaw<{ applied: boolean }[]>`
@@ -27,7 +30,12 @@ export async function checkReadiness(client: PrismaClient = db(), required = pro
     );
     return { database: "ok", migrations: rows[0]!.applied ? "ok" : "pending" };
   } catch (error) {
-    if (/_prisma_migrations|42P01/.test(error instanceof Error ? `${error.message} ${JSON.stringify((error as { meta?: unknown }).meta)}` : "")) return { database: "ok", migrations: "pending" };
+    if (
+      /_prisma_migrations|42P01/.test(
+        error instanceof Error ? `${error.message} ${JSON.stringify((error as { meta?: unknown }).meta)}` : "",
+      )
+    )
+      return { database: "ok", migrations: "pending" };
     logger.error("Застосунок не готовий: база даних недоступна", error);
     return { database: "unavailable", migrations: "pending" };
   }

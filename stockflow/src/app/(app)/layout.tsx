@@ -8,7 +8,10 @@ import { unreadCount } from "@/server/services/notifications";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePage();
-  const [organizations, unread] = await Promise.all([listOrganizations(ctx.userId), withTenant(ctx.tenantId, (tx) => unreadCount(tx, ctx))]);
+  const [organizations, unread] = await Promise.all([
+    listOrganizations(ctx.userId),
+    withTenant(ctx.tenantId, (tx) => unreadCount(tx, ctx)),
+  ]);
   after(dailyJobs(ctx));
 
   return (

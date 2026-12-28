@@ -23,8 +23,17 @@ export default async function EditPurchasePage({ params }: PageProps<"/purchases
     withTenant(ctx.tenantId, async (tx) => {
       const found = await getPurchase(tx, ctx, id);
       return {
-        purchase: found, suppliers: await supplierOptions(tx), warehouses: await listWarehouses(tx), rates: await loadRates(tx, ctx),
-        items: await catalogByIds(tx, ctx, found.items.map((item) => item.variantId), null, true),
+        purchase: found,
+        suppliers: await supplierOptions(tx),
+        warehouses: await listWarehouses(tx),
+        rates: await loadRates(tx, ctx),
+        items: await catalogByIds(
+          tx,
+          ctx,
+          found.items.map((item) => item.variantId),
+          null,
+          true,
+        ),
       };
     }),
   );
@@ -44,10 +53,26 @@ export default async function EditPurchasePage({ params }: PageProps<"/purchases
         rates={rates}
         items={items}
         initial={{
-          supplierId: purchase.supplierId, warehouseId: purchase.warehouseId, orderDate: day(purchase.orderDate), expectedDate: day(purchase.expectedDate),
-          currency: purchase.currency, exchangeRate: inputNumber(purchase.exchangeRate), allocationMethod: purchase.allocationMethod, comment: purchase.comment ?? "",
-          items: purchase.items.map((item) => ({ variantId: item.variantId, quantity: inputNumber(item.quantity), unitPrice: inputNumber(item.unitPrice) })),
-          costs: purchase.costs.map((cost) => ({ type: cost.type, amount: inputNumber(cost.amount), currency: cost.currency, exchangeRate: inputNumber(cost.exchangeRate), comment: cost.comment ?? "" })),
+          supplierId: purchase.supplierId,
+          warehouseId: purchase.warehouseId,
+          orderDate: day(purchase.orderDate),
+          expectedDate: day(purchase.expectedDate),
+          currency: purchase.currency,
+          exchangeRate: inputNumber(purchase.exchangeRate),
+          allocationMethod: purchase.allocationMethod,
+          comment: purchase.comment ?? "",
+          items: purchase.items.map((item) => ({
+            variantId: item.variantId,
+            quantity: inputNumber(item.quantity),
+            unitPrice: inputNumber(item.unitPrice),
+          })),
+          costs: purchase.costs.map((cost) => ({
+            type: cost.type,
+            amount: inputNumber(cost.amount),
+            currency: cost.currency,
+            exchangeRate: inputNumber(cost.exchangeRate),
+            comment: cost.comment ?? "",
+          })),
           place: purchase.status === "ORDERED",
         }}
       />

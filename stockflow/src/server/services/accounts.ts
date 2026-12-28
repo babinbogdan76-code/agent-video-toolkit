@@ -1,7 +1,13 @@
 import "server-only";
 import { APIError } from "better-auth/api";
 import type { z } from "zod";
-import type { acceptInvitationSchema, changePasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "@/lib/schemas/auth";
+import type {
+  acceptInvitationSchema,
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/schemas/auth";
 import { type RequestInfo, forwardCookies } from "@/server/api/route";
 import { recordAccountEvent } from "@/server/auth/account-events";
 import { auth } from "@/server/auth/auth";
@@ -36,13 +42,26 @@ const sessionHeaders = (request: Request, info: RequestInfo): Headers => {
   return headers;
 };
 
-const codeOf = (error: unknown): string | undefined => (error instanceof APIError ? (error.body as { code?: string } | undefined)?.code : undefined);
+const codeOf = (error: unknown): string | undefined =>
+  error instanceof APIError ? (error.body as { code?: string } | undefined)?.code : undefined;
 
-export async function login(input: z.output<typeof loginSchema>, request: Request, info: RequestInfo, responseHeaders: Headers) {
-  const attempts = [[LIMITS.loginEmail, `${input.email} ${info.ip}`], [LIMITS.loginEmailTotal, input.email]] as const;
+export async function login(
+  input: z.output<typeof loginSchema>,
+  request: Request,
+  info: RequestInfo,
+  responseHeaders: Headers,
+) {
+  const attempts = [
+    [LIMITS.loginEmail, `${input.email} ${info.ip}`],
+    [LIMITS.loginEmailTotal, input.email],
+  ] as const;
   for (const [rule, subject] of attempts) await consumeRateLimit(rule, subject);
   try {
-    const { headers } = await auth().api.signInEmail({ body: { ...input, rememberMe: true }, headers: sessionHeaders(request, info), returnHeaders: true });
+    const { headers } = await auth().api.signInEmail({
+      body: { ...input, rememberMe: true },
+      headers: sessionHeaders(request, info),
+      returnHeaders: true,
+    });
     forwardCookies(headers, responseHeaders);
   } catch (error) {
     // Та сама відповідь для невідомої адреси і неправильного пароля: сторонній не дізнається, хто тут зареєстрований.
@@ -53,21 +72,37 @@ export async function login(input: z.output<typeof loginSchema>, request: Reques
   return { ok: true };
 }
 
-async function signUp(input: { name: string; email: string; password: string }, request: Request, info: RequestInfo, responseHeaders: Headers) {
+async function signUp(
+  input: { name: string; email: string; password: string },
+  request: Request,
+  info: RequestInfo,
+  responseHeaders: Headers,
+) {
   try {
-    const { response, headers } = await auth().api.signUpEmail({ body: input, headers: sessionHeaders(request, info), returnHeaders: true });
+    const { response, headers } = await auth().api.signUpEmail({
+      body: input,
+      headers: sessionHeaders(request, info),
+      returnHeaders: true,
+    });
     forwardCookies(headers, responseHeaders);
     return { userId: response.user.id, token: response.token };
   } catch (error) {
     if (codeOf(error)?.startsWith("USER_ALREADY_EXISTS")) {
-      throw invalid("Користувач із такою адресою вже є. Увійдіть або відновіть пароль.", { email: "Адреса вже зареєстрована" });
+      throw invalid("Користувач із такою адресою вже є. Увійдіть або відновіть пароль.", {
+        email: "Адреса вже зареєстрована",
+      });
     }
     throw error;
   }
 }
 
 /** Реєстрація власника разом з організацією. Доступна, поки це дозволяє REGISTRATION_MODE. */
-export function register(input: z.output<typeof registerSchema>, request: Request, info: RequestInfo, responseHeaders: Headers) {
+export function register(
+  input: z.output<typeof registerSchema>,
+  request: Request,
+  info: RequestInfo,
+  responseHeaders: Headers,
+) {
   return withRegistrationLock(async () => {
     const { userId } = await signUp(input, request, info, responseHeaders);
     await createOrganization({ name: input.organizationName, userId });
@@ -84,7 +119,10 @@ export async function logout(request: Request, responseHeaders: Headers) {
 /** Відповідь однакова для наявної та невідомої адреси. */
 export async function forgotPassword(email: string) {
   if (!isEmailConfigured()) {
-    throw new AppError("NOT_CONFIGURED", "Надсилання листів не налаштоване. Попросіть власника створити посилання для відновлення.");
+    throw new AppError(
+      "NOT_CONFIGURED",
+      "Надсилання листів не налаштоване. Попросіть власника створити посилання для відновлення.",
+    );
   }
   await consumeRateLimit(LIMITS.forgotEmail, email);
   await auth().api.requestPasswordReset({ body: { email } });
@@ -101,15 +139,24 @@ export async function resetPassword(input: z.output<typeof resetPasswordSchema>)
   return { ok: true };
 }
 
-export async function changePassword(user: { userId: string }, input: z.output<typeof changePasswordSchema>, request: Request, info: RequestInfo, responseHeaders: Headers) {
+export async function changePassword(
+  user: { userId: string },
+  input: z.output<typeof changePasswordSchema>,
+  request: Request,
+  info: RequestInfo,
+  responseHeaders: Headers,
+) {
   await consumeRateLimit(LIMITS.password, user.userId);
   try {
     const { headers } = await auth().api.changePassword({
-      body: { currentPassword: input.currentPassword, newPassword: input.newPassword, revokeOtherSessions: true }, headers: request.headers, returnHeaders: true,
+      body: { currentPassword: input.currentPassword, newPassword: input.newPassword, revokeOtherSessions: true },
+      headers: request.headers,
+      returnHeaders: true,
     });
     forwardCookies(headers, responseHeaders);
   } catch (error) {
-    if (error instanceof APIError) throw invalid("Поточний пароль неправильний.", { currentPassword: "Перевірте пароль" });
+    if (error instanceof APIError)
+      throw invalid("Поточний пароль неправильний.", { currentPassword: "Перевірте пароль" });
     throw error;
   }
   await recordAccountEvent(user.userId, "user.password", "Змінено пароль", info);
@@ -130,16 +177,27 @@ export async function acceptInvitation(
   const invitation = await findInvitation(input.token);
   if (user) {
     if (user.email.toLowerCase() !== invitation.email) {
-      throw new AppError("CONFLICT", `Запрошення надіслано на ${invitation.email}, а ви увійшли як ${user.email}. Вийдіть і відкрийте посилання ще раз.`);
+      throw new AppError(
+        "CONFLICT",
+        `Запрошення надіслано на ${invitation.email}, а ви увійшли як ${user.email}. Вийдіть і відкрийте посилання ще раз.`,
+      );
     }
     await acceptMembership(invitation, { userId: user.userId, sessionId: user.sessionId });
     return { ok: true };
   }
   if (await hasAccount(invitation.email)) {
-    throw new AppError("CONFLICT", "Для цієї адреси вже є обліковий запис. Увійдіть, і запрошення відкриється знову.", { details: { login: true } });
+    throw new AppError("CONFLICT", "Для цієї адреси вже є обліковий запис. Увійдіть, і запрошення відкриється знову.", {
+      details: { login: true },
+    });
   }
-  if (!input.name || !input.password) throw invalid("Вкажіть ім'я та пароль.", { name: "Вкажіть ваше ім'я", password: "Створіть пароль" });
-  const { userId } = await signUp({ name: input.name, email: invitation.email, password: input.password }, request, info, responseHeaders);
+  if (!input.name || !input.password)
+    throw invalid("Вкажіть ім'я та пароль.", { name: "Вкажіть ваше ім'я", password: "Створіть пароль" });
+  const { userId } = await signUp(
+    { name: input.name, email: invitation.email, password: input.password },
+    request,
+    info,
+    responseHeaders,
+  );
   await acceptMembership(invitation, { userId });
   return { ok: true };
 }

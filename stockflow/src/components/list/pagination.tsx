@@ -13,7 +13,8 @@ interface PaginationProps {
 
 export const withParams = (pathname: string, params: Record<string, string | number | null | undefined>): string => {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+  for (const [key, value] of Object.entries(params))
+    if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   const text = query.toString();
   return text ? `${pathname}?${text}` : pathname;
 };
@@ -25,7 +26,11 @@ export function Pagination({ pathname, params, page, pageSize, total }: Paginati
   const link = (target: number, label: string, icon: React.ReactNode, enabled: boolean) =>
     enabled ? (
       <Button asChild variant="outline" size="icon">
-        <Link href={withParams(pathname, { ...params, page: target === 1 ? null : target })} aria-label={label} prefetch={false}>
+        <Link
+          href={withParams(pathname, { ...params, page: target === 1 ? null : target })}
+          aria-label={label}
+          prefetch={false}
+        >
           {icon}
         </Link>
       </Button>
@@ -37,7 +42,9 @@ export function Pagination({ pathname, params, page, pageSize, total }: Paginati
   return (
     <nav aria-label="Сторінки" className="mt-4 flex items-center justify-between gap-3 px-1">
       <p className="text-xs text-muted-foreground tabular-nums">
-        {total >= from ? `${formatNumber(from)}–${formatNumber(Math.min(total, page * pageSize))} із ${formatNumber(total)}` : `Усього ${formatNumber(total)}`}
+        {total >= from
+          ? `${formatNumber(from)}–${formatNumber(Math.min(total, page * pageSize))} із ${formatNumber(total)}`
+          : `Усього ${formatNumber(total)}`}
       </p>
       <div className="flex items-center gap-2">
         {link(Math.min(page - 1, pages), "Попередня сторінка", <ChevronLeft />, page > 1)}

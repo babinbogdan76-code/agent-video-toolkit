@@ -8,9 +8,15 @@ const KEY = draftKey("user-1", "tenant-1", "purchase:new");
 /** Сховище браузера: ключі лежать на самому об'єкті, як у справжнього localStorage. */
 function fakeStorage(): Storage {
   const methods = {
-    getItem(this: Record<string, string>, key: string) { return Object.hasOwn(this, key) ? this[key]! : null; },
-    setItem(this: Record<string, string>, key: string, value: string) { this[key] = value; },
-    removeItem(this: Record<string, string>, key: string) { delete this[key]; },
+    getItem(this: Record<string, string>, key: string) {
+      return Object.hasOwn(this, key) ? this[key]! : null;
+    },
+    setItem(this: Record<string, string>, key: string, value: string) {
+      this[key] = value;
+    },
+    removeItem(this: Record<string, string>, key: string) {
+      delete this[key];
+    },
   };
   return Object.create(methods) as Storage;
 }
@@ -75,7 +81,16 @@ describe("чернетка форми на пристрої", () => {
     vi.useFakeTimers({ now: Date.now() + DRAFT_LIFETIME_MS + 1000 });
     expect(restore()).toBeNull();
     vi.useRealTimers();
-    for (const raw of ["", "null", "{", "[]", "7", '{"savedAt":"x","value":{}}', JSON.stringify({ savedAt: Date.now(), base: null, value: { supplier: "s", items: "рядок" } }), JSON.stringify({ savedAt: Date.now(), base: null, value: null })]) {
+    for (const raw of [
+      "",
+      "null",
+      "{",
+      "[]",
+      "7",
+      '{"savedAt":"x","value":{}}',
+      JSON.stringify({ savedAt: Date.now(), base: null, value: { supplier: "s", items: "рядок" } }),
+      JSON.stringify({ savedAt: Date.now(), base: null, value: null }),
+    ]) {
       localStorage.setItem(KEY, raw);
       expect(restore(), raw).toBeNull();
     }
@@ -88,7 +103,10 @@ describe("чернетка форми на пристрої", () => {
     const old = draftKey("user-1", "tenant-1", "product:new");
     createDraftStore(KEY, EMPTY, false).save(FILLED);
     createDraftStore(foreign, EMPTY, false).save(FILLED);
-    localStorage.setItem(old, JSON.stringify({ savedAt: Date.now() - DRAFT_LIFETIME_MS - 1, base: null, value: FILLED }));
+    localStorage.setItem(
+      old,
+      JSON.stringify({ savedAt: Date.now() - DRAFT_LIFETIME_MS - 1, base: null, value: FILLED }),
+    );
     localStorage.setItem("stockflow:cart:tenant-1:user-2", "{}");
     dropStaleDrafts("user-1");
     expect(keys().sort()).toEqual([KEY, "stockflow:cart:tenant-1:user-2"].sort());

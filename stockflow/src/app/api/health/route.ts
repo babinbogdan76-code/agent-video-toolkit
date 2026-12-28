@@ -8,5 +8,8 @@ const hasStarted = startGate(() => checkReadiness());
 export async function GET(): Promise<Response> {
   const started = await hasStarted();
   const version = process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? "local";
-  return Response.json({ status: started ? "ok" : "starting", version }, { status: started ? 200 : 503, headers: { "cache-control": "no-store" } });
+  return Response.json(
+    { status: started ? "ok" : "starting", version },
+    { status: started ? 200 : 503, headers: { "cache-control": "no-store" } },
+  );
 }

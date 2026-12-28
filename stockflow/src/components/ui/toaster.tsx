@@ -32,7 +32,14 @@ export function Toaster() {
         error: <CircleAlert className="size-5 text-destructive" />,
         loading: <Spinner />,
       }}
-      toastOptions={{ closeButtonAriaLabel: "Закрити", classNames: { toast: "pointer-events-auto", title: "text-sm font-medium", description: "text-xs text-muted-foreground" } }}
+      toastOptions={{
+        closeButtonAriaLabel: "Закрити",
+        classNames: {
+          toast: "pointer-events-auto",
+          title: "text-sm font-medium",
+          description: "text-xs text-muted-foreground",
+        },
+      }}
       style={
         {
           "--normal-bg": "var(--popover)",

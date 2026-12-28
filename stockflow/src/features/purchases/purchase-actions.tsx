@@ -14,7 +14,13 @@ import { FormDialog } from "@/components/form/form-dialog";
 import { TextareaField } from "@/components/form/fields";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import type { Currency } from "@/lib/domain/currency";
@@ -23,7 +29,15 @@ import type { PurchaseStatus } from "@/lib/labels";
 import { purchaseNotesSchema } from "@/lib/schemas/purchases";
 
 interface PurchaseActionsProps {
-  purchase: { id: string; number: string; status: PurchaseStatus; currency: Currency; comment: string | null; expectedDate: string; paid: boolean };
+  purchase: {
+    id: string;
+    number: string;
+    status: PurchaseStatus;
+    currency: Currency;
+    comment: string | null;
+    expectedDate: string;
+    paid: boolean;
+  };
   shortage: { total: string; extrasLost: string } | null;
 }
 
@@ -34,13 +48,18 @@ export function PurchaseActions({ purchase, shortage }: PurchaseActionsProps) {
   const router = useRouter();
   const { can } = useSession();
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const place = useAction<typeof PlaceRoute>("POST", `/api/purchases/${purchase.id}/place`, { success: "Закупівлю замовлено" });
+  const place = useAction<typeof PlaceRoute>("POST", `/api/purchases/${purchase.id}/place`, {
+    success: "Закупівлю замовлено",
+  });
   const { status } = purchase;
   const manage = can("purchases.manage");
   const editable = manage && (status === "DRAFT" || status === "ORDERED");
   const receivable = can("purchases.receive") && (status === "ORDERED" || status === "PARTIALLY_RECEIVED");
   const close = (): void => setDialog(null);
-  const dialogProps = (name: Dialog) => ({ open: dialog === name, onOpenChange: (open: boolean) => setDialog(open ? name : null) });
+  const dialogProps = (name: Dialog) => ({
+    open: dialog === name,
+    onOpenChange: (open: boolean) => setDialog(open ? name : null),
+  });
 
   return (
     <>
@@ -136,8 +155,10 @@ export function PurchaseActions({ purchase, shortage }: PurchaseActionsProps) {
           title="Завершити без решти товару?"
           description={
             <>
-              Недоотриманий товар більше не очікуватиметься. Сума до сплати стане {formatMoney(shortage.total, purchase.currency)}.
-              {shortage.extrasLost !== "0" && ` Доставка й комісії, що припадали на недоотримане (${formatMoney(shortage.extrasLost)}), стануть витратою.`}
+              Недоотриманий товар більше не очікуватиметься. Сума до сплати стане{" "}
+              {formatMoney(shortage.total, purchase.currency)}.
+              {shortage.extrasLost !== "0" &&
+                ` Доставка й комісії, що припадали на недоотримане (${formatMoney(shortage.extrasLost)}), стануть витратою.`}
             </>
           }
           confirmLabel="Завершити"
@@ -150,8 +171,15 @@ export function PurchaseActions({ purchase, shortage }: PurchaseActionsProps) {
 }
 
 function NotesDialog({ purchase, onClose }: { purchase: PurchaseActionsProps["purchase"]; onClose: () => void }) {
-  const form = useSchemaForm(purchaseNotesSchema, { comment: purchase.comment ?? "", expectedDate: purchase.expectedDate });
-  const action = useAction<typeof PATCH>("PATCH", `/api/purchases/${purchase.id}`, { success: "Збережено", onSuccess: onClose, onProblem: (error) => applyFieldErrors(form, error) });
+  const form = useSchemaForm(purchaseNotesSchema, {
+    comment: purchase.comment ?? "",
+    expectedDate: purchase.expectedDate,
+  });
+  const action = useAction<typeof PATCH>("PATCH", `/api/purchases/${purchase.id}`, {
+    success: "Збережено",
+    onSuccess: onClose,
+    onProblem: (error) => applyFieldErrors(form, error),
+  });
   return (
     <FormDialog
       open

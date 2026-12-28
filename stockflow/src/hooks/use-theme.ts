@@ -47,7 +47,11 @@ export function subscribeTheme(onChange: () => void): () => void {
 
 export function useTheme(): { theme: Theme; dark: boolean; setTheme: (theme: Theme) => void } {
   const theme = useSyncExternalStore(subscribeTheme, read, () => "system" as const);
-  const dark = useSyncExternalStore(subscribeTheme, () => isDark(read()), () => false);
+  const dark = useSyncExternalStore(
+    subscribeTheme,
+    () => isDark(read()),
+    () => false,
+  );
   const setTheme = useCallback((next: Theme) => {
     try {
       if (next === "system") localStorage.removeItem(THEME_KEY);

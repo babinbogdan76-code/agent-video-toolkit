@@ -31,7 +31,10 @@ export async function audit(tx: Tx, ctx: RequestContext, entry: AuditEntry): Pro
 }
 
 /** Порівнює два знімки і лишає тільки поля, які справді змінилися. */
-export function diffFields(before: Record<string, unknown>, after: Record<string, unknown>): Prisma.InputJsonObject | null {
+export function diffFields(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Prisma.InputJsonObject | null {
   const changes: Record<string, { before: string | null; after: string | null }> = {};
   const text = (value: unknown): string | null => {
     if (value === null || value === undefined || value === "") return null;
@@ -41,7 +44,8 @@ export function diffFields(before: Record<string, unknown>, after: Record<string
   for (const key of Object.keys(after)) {
     const from = text(before[key]);
     const to = text(after[key]);
-    if (from !== to && !(isNumeric(from) && isNumeric(to) && Number(from) === Number(to))) changes[key] = { before: from, after: to };
+    if (from !== to && !(isNumeric(from) && isNumeric(to) && Number(from) === Number(to)))
+      changes[key] = { before: from, after: to };
   }
   return Object.keys(changes).length > 0 ? changes : null;
 }

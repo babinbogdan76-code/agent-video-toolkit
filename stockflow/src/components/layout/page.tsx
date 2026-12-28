@@ -24,7 +24,9 @@ export function PageHeader({ title, back, actions, children }: PageHeaderProps) 
             </Link>
           </Button>
         )}
-        <h1 className="line-clamp-2 min-w-0 flex-1 font-display text-xl leading-[1.15] break-words lg:text-2xl">{title}</h1>
+        <h1 className="line-clamp-2 min-w-0 flex-1 text-xl leading-[1.15] font-display break-words lg:text-2xl">
+          {title}
+        </h1>
         {actions && <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">{actions}</div>}
       </div>
       {children && <div className="pb-2 lg:mt-4 lg:pb-0">{children}</div>}
@@ -63,9 +65,23 @@ export function Section({ title, description, actions, className, children, flus
 }
 
 /** Пари «назва і значення»: реквізити документа, склад суми. */
-export const Facts = ({ className, ...props }: React.ComponentProps<"dl">) => <dl className={cn("grid gap-2.5", className)} {...props} />;
+export const Facts = ({ className, ...props }: React.ComponentProps<"dl">) => (
+  <dl className={cn("grid gap-2.5", className)} {...props} />
+);
 
-export function Fact({ label, children, strong, hint, className }: { label: React.ReactNode; children: React.ReactNode; strong?: boolean; hint?: React.ReactNode; className?: string }) {
+export function Fact({
+  label,
+  children,
+  strong,
+  hint,
+  className,
+}: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+  strong?: boolean;
+  hint?: React.ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn("flex items-baseline justify-between gap-4", strong && "font-semibold", className)}>
       <dt className={cn("min-w-0 flex-1", !strong && "text-muted-foreground")}>
@@ -116,7 +132,14 @@ export function Row({ href, leading, title, subtitle, value, detail, chevron = f
   return (
     <li className="relative">
       {href ? (
-        <Link href={href} prefetch={false} className={cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2")}>
+        <Link
+          href={href}
+          prefetch={false}
+          className={cn(
+            layout,
+            "transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 active:bg-accent",
+          )}
+        >
           {content}
           <LinkPressed />
         </Link>
@@ -133,4 +156,6 @@ export const Columns = ({ className, ...props }: React.ComponentProps<"div">) =>
   <div className={cn("grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]", className)} {...props} />
 );
 
-export const Stack = ({ className, ...props }: React.ComponentProps<"div">) => <div className={cn("grid min-w-0 gap-5", className)} {...props} />;
+export const Stack = ({ className, ...props }: React.ComponentProps<"div">) => (
+  <div className={cn("grid min-w-0 gap-5", className)} {...props} />
+);

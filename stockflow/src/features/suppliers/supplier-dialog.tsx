@@ -29,16 +29,30 @@ interface SupplierDialogProps {
 
 export function SupplierDialog({ onClose, supplier, onSaved }: SupplierDialogProps) {
   const form = useSchemaForm(supplierSchema, {
-    name: supplier?.name ?? "", contactName: supplier?.contactName ?? "", phone: supplier?.phone ?? "", email: supplier?.email ?? "",
-    address: supplier?.address ?? "", currency: supplier?.currency ?? "UAH", notes: supplier?.notes ?? "",
+    name: supplier?.name ?? "",
+    contactName: supplier?.contactName ?? "",
+    phone: supplier?.phone ?? "",
+    email: supplier?.email ?? "",
+    address: supplier?.address ?? "",
+    currency: supplier?.currency ?? "UAH",
+    notes: supplier?.notes ?? "",
   });
   const finish = (id: string): void => {
     onSaved?.({ id, name: form.getValues("name").trim(), currency: form.getValues("currency") ?? "UAH" });
     onClose();
   };
-  const shared = { success: supplier ? "Постачальника змінено" : "Постачальника додано", onProblem: (error) => applyFieldErrors(form, error) } satisfies ActionOptions<unknown>;
-  const create = useAction<typeof POST>("POST", "/api/suppliers", { ...shared, onSuccess: (created) => finish(created.id) });
-  const update = useAction<typeof PUT>("PUT", `/api/suppliers/${supplier?.id}`, { ...shared, onSuccess: () => finish(supplier!.id) });
+  const shared = {
+    success: supplier ? "Постачальника змінено" : "Постачальника додано",
+    onProblem: (error) => applyFieldErrors(form, error),
+  } satisfies ActionOptions<unknown>;
+  const create = useAction<typeof POST>("POST", "/api/suppliers", {
+    ...shared,
+    onSuccess: (created) => finish(created.id),
+  });
+  const update = useAction<typeof PUT>("PUT", `/api/suppliers/${supplier?.id}`, {
+    ...shared,
+    onSuccess: () => finish(supplier!.id),
+  });
 
   return (
     <FormDialog
@@ -61,7 +75,16 @@ export function SupplierDialog({ onClose, supplier, onSaved }: SupplierDialogPro
       <TextField form={form} name="contactName" label="Контактна особа" optional autoComplete="off" />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField form={form} name="phone" label="Телефон" optional type="tel" inputMode="tel" autoComplete="off" />
-        <TextField form={form} name="email" label="Email" optional type="email" inputMode="email" autoCapitalize="none" autoComplete="off" />
+        <TextField
+          form={form}
+          name="email"
+          label="Email"
+          optional
+          type="email"
+          inputMode="email"
+          autoCapitalize="none"
+          autoComplete="off"
+        />
       </div>
       <TextField form={form} name="address" label="Адреса" optional autoComplete="off" />
       <TextareaField form={form} name="notes" label="Примітки" optional rows={2} />

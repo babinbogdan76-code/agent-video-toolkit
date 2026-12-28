@@ -24,7 +24,10 @@ function read(data: Buffer): Promise<Answer> {
   return new Promise((resolve) => {
     // Збирач Next.js дописує до workerData власне поле, тому файл передається всередині об'єкта, а не сам собою.
     const workerData: WorkbookTask = { file: data };
-    const worker = new Worker(new URL("./workbook.worker.ts", import.meta.url), { workerData, resourceLimits: { maxOldGenerationSizeMb: 1024 } });
+    const worker = new Worker(new URL("./workbook.worker.ts", import.meta.url), {
+      workerData,
+      resourceLimits: { maxOldGenerationSizeMb: 1024 },
+    });
     const finish = (answer: Answer): void => {
       clearTimeout(timer);
       resolve(answer);

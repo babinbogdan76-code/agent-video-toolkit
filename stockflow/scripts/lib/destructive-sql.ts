@@ -101,17 +101,28 @@ const RULES: [RegExp, string][] = [
   [/^(WITH\b.*\)\s*)?DELETE\s+FROM\b/i, "видаляє рядки"],
   [/^(WITH\b.*\)\s*)?UPDATE\b(?!.*\bWHERE\b)/i, "змінює всі рядки таблиці"],
   // DROP CONSTRAINT, DEFAULT, NOT NULL та подібні даних не торкаються.
-  [/^ALTER\s+TABLE\b.*\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\s+NULL\b|EXPRESSION\b|IDENTITY\b)/i, "видаляє стовпець із даними"],
-  [/^ALTER\s+TABLE\b.*\bALTER\s+(COLUMN\s+)?("[^"]+"|\S+)\s+(SET\s+DATA\s+)?TYPE\b/i, "змінює тип стовпця: дані можуть втратити точність"],
-  [/^ALTER\s+(TABLE|TYPE|SCHEMA|SEQUENCE)\b.*\bRENAME\b/i, "перейменовує об'єкт: версія, яка ще працює, його не знайде"],
+  [
+    /^ALTER\s+TABLE\b.*\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\s+NULL\b|EXPRESSION\b|IDENTITY\b)/i,
+    "видаляє стовпець із даними",
+  ],
+  [
+    /^ALTER\s+TABLE\b.*\bALTER\s+(COLUMN\s+)?("[^"]+"|\S+)\s+(SET\s+DATA\s+)?TYPE\b/i,
+    "змінює тип стовпця: дані можуть втратити точність",
+  ],
+  [
+    /^ALTER\s+(TABLE|TYPE|SCHEMA|SEQUENCE)\b.*\bRENAME\b/i,
+    "перейменовує об'єкт: версія, яка ще працює, його не знайде",
+  ],
 ];
 
 const IN_BLOCK = /\b(DROP\s+(TABLE|SCHEMA|COLUMN)|TRUNCATE|DELETE\s+FROM)\b/i;
 
-const NOT_TRANSACTIONAL = /^(BEGIN|START\s+TRANSACTION|COMMIT|END|ROLLBACK|VACUUM|REINDEX|(CREATE|DROP)\s+DATABASE|ALTER\s+SYSTEM)\b|\bCONCURRENTLY\b|^ALTER\s+TYPE\b.*\bADD\s+VALUE\b/i;
+const NOT_TRANSACTIONAL =
+  /^(BEGIN|START\s+TRANSACTION|COMMIT|END|ROLLBACK|VACUUM|REINDEX|(CREATE|DROP)\s+DATABASE|ALTER\s+SYSTEM)\b|\bCONCURRENTLY\b|^ALTER\s+TYPE\b.*\bADD\s+VALUE\b/i;
 
 /** Чи можна виконати міграцію в транзакції, яку потім відкотимо. */
-export const isTransactional = (sql: string): boolean => !splitStatements(sql).some(({ text }) => NOT_TRANSACTIONAL.test(text));
+export const isTransactional = (sql: string): boolean =>
+  !splitStatements(sql).some(({ text }) => NOT_TRANSACTIONAL.test(text));
 
 /** Команди, які можуть безповоротно втратити дані або зламати версію, що ще працює під час оновлення. */
 export function destructiveStatements(sql: string): Finding[] {
@@ -119,7 +130,8 @@ export function destructiveStatements(sql: string): Finding[] {
     const statement = text.length > 160 ? `${text.slice(0, 157)}...` : text;
     const outline = outsideParentheses(text);
     const reasons = RULES.filter(([rule]) => rule.test(outline)).map(([, reason]) => reason);
-    if (/^DO\b/i.test(text) && bodies.some((body) => IN_BLOCK.test(body.replace(/--.*$/gm, "")))) reasons.push("видаляє дані у блоці DO");
+    if (/^DO\b/i.test(text) && bodies.some((body) => IN_BLOCK.test(body.replace(/--.*$/gm, ""))))
+      reasons.push("видаляє дані у блоці DO");
     return reasons.map((reason) => ({ reason, statement }));
   });
 }

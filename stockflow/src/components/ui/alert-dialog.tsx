@@ -26,9 +26,20 @@ export function AlertDialogContent({ className, ...props }: React.ComponentProps
 }
 
 export const AlertDialogTitle = ({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) => (
-  <AlertDialogPrimitive.Title data-slot="alert-dialog-title" className={cn("text-lg font-semibold", className)} {...props} />
+  <AlertDialogPrimitive.Title
+    data-slot="alert-dialog-title"
+    className={cn("text-lg font-semibold", className)}
+    {...props}
+  />
 );
 
-export const AlertDialogDescription = ({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Description>) => (
-  <AlertDialogPrimitive.Description data-slot="alert-dialog-description" className={cn("text-sm text-muted-foreground", className)} {...props} />
+export const AlertDialogDescription = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) => (
+  <AlertDialogPrimitive.Description
+    data-slot="alert-dialog-description"
+    className={cn("text-sm text-muted-foreground", className)}
+    {...props}
+  />
 );

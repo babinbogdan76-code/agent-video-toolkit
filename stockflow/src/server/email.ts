@@ -42,6 +42,9 @@ export async function sendEmail(email: Email): Promise<void> {
   if (!response.ok) {
     // Причину («домен не підтверджено») бачить у журналі той, хто налаштовує пошту. Адреси журнал приховує сам.
     const { message } = (await response.json().catch(() => ({}))) as { message?: string };
-    throw new AppError("UNAVAILABLE", `Поштовий сервіс відповів кодом ${response.status}${message ? `: ${message.slice(0, 200)}` : ""}`);
+    throw new AppError(
+      "UNAVAILABLE",
+      `Поштовий сервіс відповів кодом ${response.status}${message ? `: ${message.slice(0, 200)}` : ""}`,
+    );
   }
 }

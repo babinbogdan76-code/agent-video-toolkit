@@ -26,25 +26,41 @@ export interface SettledPayment {
 }
 
 /** Переводить вибір касира в платежі, сума яких точно дорівнює сумі до сплати. */
-export function settlePayment(draft: PaymentDraft, due: Dec, options: { cashReceived: boolean } = { cashReceived: true }): SettledPayment {
+export function settlePayment(
+  draft: PaymentDraft,
+  due: Dec,
+  options: { cashReceived: boolean } = { cashReceived: true },
+): SettledPayment {
   const result: SettledPayment = { payments: [], cashReceived: null, change: null, problem: null };
   if (due.lessThanOrEqualTo(0)) return result;
   if (draft.mode === "MIXED") {
     const cash = typedNumber(draft.cash);
-    if (!cash || cash.isZero() || cash.greaterThanOrEqualTo(due)) return { ...result, problem: `Вкажіть готівкову частину, меншу за ${formatMoney(due)}` };
-    return { ...result, payments: [{ method: "CASH", amount: cash.toFixed() }, { method: "CASHLESS", amount: due.minus(cash).toFixed() }] };
+    if (!cash || cash.isZero() || cash.greaterThanOrEqualTo(due))
+      return { ...result, problem: `Вкажіть готівкову частину, меншу за ${formatMoney(due)}` };
+    return {
+      ...result,
+      payments: [
+        { method: "CASH", amount: cash.toFixed() },
+        { method: "CASHLESS", amount: due.minus(cash).toFixed() },
+      ],
+    };
   }
   const payments = [{ method: draft.mode, amount: due.toFixed() }];
   const received = options.cashReceived && draft.mode === "CASH" ? typedNumber(draft.received) : null;
   if (!received || received.isZero()) return { ...result, payments };
-  if (received.lessThan(due)) return { ...result, payments, problem: `Не вистачає ${formatMoney(due.minus(received))}` };
+  if (received.lessThan(due))
+    return { ...result, payments, problem: `Не вистачає ${formatMoney(due.minus(received))}` };
   return { ...result, payments, cashReceived: received.toDecimalPlaces(2).toFixed(), change: received.minus(due) };
 }
 
 /** Купюри, якими найімовірніше розрахуються: найближчі суми, кратні 50, 100, 200, 500 і 1000 гривень. */
 const suggestions = (due: Dec): Dec[] => {
-  const values = [50, 100, 200, 500, 1000].map((note) => due.div(note).ceil().times(note)).filter((value) => value.greaterThan(due));
-  return [...new Map(values.map((value) => [value.toFixed(), value])).values()].sort((a, b) => a.comparedTo(b)).slice(0, 4);
+  const values = [50, 100, 200, 500, 1000]
+    .map((note) => due.div(note).ceil().times(note))
+    .filter((value) => value.greaterThan(due));
+  return [...new Map(values.map((value) => [value.toFixed(), value])).values()]
+    .sort((a, b) => a.comparedTo(b))
+    .slice(0, 4);
 };
 
 interface PaymentFieldsProps {
@@ -74,11 +90,25 @@ export function PaymentFields({ due, draft, onChange, settled, cashReceived = tr
       {draft.mode === "CASH" && cashReceived && (
         <div>
           <Field label="Отримано готівкою" optional error={settled.problem ?? undefined}>
-            {(control) => <NumberInput {...control} value={draft.received} suffix="₴" placeholder="Без решти" maxLength={12} onChange={(event) => onChange({ ...draft, received: limitScale(event.target.value) })} />}
+            {(control) => (
+              <NumberInput
+                {...control}
+                value={draft.received}
+                suffix="₴"
+                placeholder="Без решти"
+                maxLength={12}
+                onChange={(event) => onChange({ ...draft, received: limitScale(event.target.value) })}
+              />
+            )}
           </Field>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {suggestions(due).map((value) => (
-              <Button key={value.toFixed()} variant={typedNumber(draft.received)?.equals(value) ? "default" : "outline"} size="sm" onClick={() => onChange({ ...draft, received: inputNumber(value) })}>
+              <Button
+                key={value.toFixed()}
+                variant={typedNumber(draft.received)?.equals(value) ? "default" : "outline"}
+                size="sm"
+                onClick={() => onChange({ ...draft, received: inputNumber(value) })}
+              >
                 {formatMoney(value)}
               </Button>
             ))}
@@ -86,7 +116,7 @@ export function PaymentFields({ due, draft, onChange, settled, cashReceived = tr
           {settled.change && (
             <p className="mt-3 flex items-baseline justify-between gap-3" aria-live="polite">
               <span className="text-muted-foreground">Решта</span>
-              <span className="font-display text-xl tabular-nums">{formatMoney(settled.change)}</span>
+              <span className="text-xl font-display tabular-nums">{formatMoney(settled.change)}</span>
             </p>
           )}
         </div>
@@ -94,11 +124,21 @@ export function PaymentFields({ due, draft, onChange, settled, cashReceived = tr
       {draft.mode === "MIXED" && (
         <>
           <Field label="Готівкою" error={draft.cash === "" ? undefined : (settled.problem ?? undefined)}>
-            {(control) => <NumberInput {...control} value={draft.cash} suffix="₴" maxLength={12} onChange={(event) => onChange({ ...draft, cash: limitScale(event.target.value) })} />}
+            {(control) => (
+              <NumberInput
+                {...control}
+                value={draft.cash}
+                suffix="₴"
+                maxLength={12}
+                onChange={(event) => onChange({ ...draft, cash: limitScale(event.target.value) })}
+              />
+            )}
           </Field>
           <p className="flex items-baseline justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Безготівково</span>
-            <span className="font-semibold tabular-nums">{cash && cash.lessThan(due) ? formatMoney(due.minus(dec(cash))) : "–"}</span>
+            <span className="font-semibold tabular-nums">
+              {cash && cash.lessThan(due) ? formatMoney(due.minus(dec(cash))) : "–"}
+            </span>
           </p>
         </>
       )}

@@ -19,12 +19,25 @@ export const PURCHASE_STATUS_LABELS = {
 } as const;
 export type PurchaseStatus = keyof typeof PURCHASE_STATUS_LABELS;
 
-export const PURCHASE_COST_LABELS = { SHIPPING: "Доставка", PACKAGING: "Пакування", COMMISSION: "Комісія", OTHER: "Інші витрати" } as const;
+export const PURCHASE_COST_LABELS = {
+  SHIPPING: "Доставка",
+  PACKAGING: "Пакування",
+  COMMISSION: "Комісія",
+  OTHER: "Інші витрати",
+} as const;
 export type PurchaseCostType = keyof typeof PURCHASE_COST_LABELS;
 
-export const ALLOCATION_LABELS = { BY_VALUE: "За вартістю", BY_QUANTITY: "За кількістю", BY_WEIGHT: "За вагою" } as const;
+export const ALLOCATION_LABELS = {
+  BY_VALUE: "За вартістю",
+  BY_QUANTITY: "За кількістю",
+  BY_WEIGHT: "За вагою",
+} as const;
 
-export const SALE_STATUS_LABELS = { COMPLETED: "Проведено", PARTIALLY_RETURNED: "Частково повернено", RETURNED: "Повернено" } as const;
+export const SALE_STATUS_LABELS = {
+  COMPLETED: "Проведено",
+  PARTIALLY_RETURNED: "Частково повернено",
+  RETURNED: "Повернено",
+} as const;
 export type SaleStatus = keyof typeof SALE_STATUS_LABELS;
 
 export const PAYMENT_METHOD_LABELS = { CASH: "Готівка", CASHLESS: "Безготівка", EXCHANGE: "Залік обміну" } as const;
@@ -48,15 +61,27 @@ export const RETURN_REASON_LABELS = {
 } as const;
 export type ReturnReason = keyof typeof RETURN_REASON_LABELS;
 
-export const RETURN_CONDITION_LABELS = { RESALABLE: "Придатний, на склад", DAMAGED: "Пошкоджений", DEFECTIVE: "Брак" } as const;
+export const RETURN_CONDITION_LABELS = {
+  RESALABLE: "Придатний, на склад",
+  DAMAGED: "Пошкоджений",
+  DEFECTIVE: "Брак",
+} as const;
 export type ReturnCondition = keyof typeof RETURN_CONDITION_LABELS;
 
 export const RETURN_SETTLEMENT_LABELS = { REFUND: "Повернення коштів", EXCHANGE: "Обмін" } as const;
 
-export const INVENTORY_STATUS_LABELS = { IN_PROGRESS: "Триває", COMPLETED: "Завершено", CANCELLED: "Скасовано" } as const;
+export const INVENTORY_STATUS_LABELS = {
+  IN_PROGRESS: "Триває",
+  COMPLETED: "Завершено",
+  CANCELLED: "Скасовано",
+} as const;
 
 export const COSTING_LABELS = { WEIGHTED_AVERAGE: "Середньозважена", FIFO: "FIFO, перша партія першою" } as const;
 
 export const CURRENCY_NAMES = { UAH: "Гривня", USD: "Долар США", EUR: "Євро", CNY: "Юань" } as const;
 
-export const REMINDER_LABELS = { ONCE: "Один раз, коли проблема з'явилася", DAILY: "Нагадувати щодня", WEEKLY: "Нагадувати щотижня" } as const;
+export const REMINDER_LABELS = {
+  ONCE: "Один раз, коли проблема з'явилася",
+  DAILY: "Нагадувати щодня",
+  WEEKLY: "Нагадувати щотижня",
+} as const;

@@ -24,15 +24,33 @@ export const metadata: Metadata = { title: "Закупівлі" };
 export default async function PurchasesPage({ searchParams }: PageProps<"/purchases">) {
   const ctx = await requirePage("purchases.view");
   const query = purchaseListSchema.parse(await searchParams);
-  const { list, suppliers } = await withTenant(ctx.tenantId, async (tx) => ({ list: await listPurchases(tx, ctx, query), suppliers: await supplierOptions(tx) }));
+  const { list, suppliers } = await withTenant(ctx.tenantId, async (tx) => ({
+    list: await listPurchases(tx, ctx, query),
+    suppliers: await supplierOptions(tx),
+  }));
   const filtered = Boolean(query.q || query.status || query.supplier);
   const manage = can(ctx, "purchases.manage");
   const fields: FilterField[] = [
     {
-      name: "status", label: "Стан", all: "Усі закупівлі",
-      options: [{ value: "ACTIVE", label: "У дорозі" }, { value: "UNPAID", label: "Не оплачені повністю" }, ...purchaseStatuses.map((status) => ({ value: status, label: PURCHASE_STATUS_LABELS[status] }))],
+      name: "status",
+      label: "Стан",
+      all: "Усі закупівлі",
+      options: [
+        { value: "ACTIVE", label: "У дорозі" },
+        { value: "UNPAID", label: "Не оплачені повністю" },
+        ...purchaseStatuses.map((status) => ({ value: status, label: PURCHASE_STATUS_LABELS[status] })),
+      ],
     },
-    ...(suppliers.length > 0 ? [{ name: "supplier", label: "Постачальник", all: "Усі постачальники", options: suppliers.map(({ id, name }) => ({ value: id, label: name })) }] : []),
+    ...(suppliers.length > 0
+      ? [
+          {
+            name: "supplier",
+            label: "Постачальник",
+            all: "Усі постачальники",
+            options: suppliers.map(({ id, name }) => ({ value: id, label: name })),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -79,13 +97,21 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                 {list.items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium whitespace-nowrap">
-                      <Link href={`/purchases/${item.id}`} prefetch={false} className="rounded underline-offset-4 hover:underline">
+                      <Link
+                        href={`/purchases/${item.id}`}
+                        prefetch={false}
+                        className="rounded underline-offset-4 hover:underline"
+                      >
                         {item.number}
                       </Link>
                     </TableCell>
                     <TableCell>{item.supplier_name}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(item.order_date)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{item.expected_date ? formatDate(item.expected_date) : "–"}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(item.order_date)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {item.expected_date ? formatDate(item.expected_date) : "–"}
+                    </TableCell>
                     <TableCell>
                       <PurchaseStatusBadge status={item.status} />
                     </TableCell>
@@ -93,22 +119,42 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                       {formatQuantity(item.received)} з {formatQuantity(item.ordered)}
                     </TableCell>
                     <TableCell numeric>{formatMoney(item.total, item.currency)}</TableCell>
-                    <TableCell numeric>{dec(item.outstanding).greaterThan(0) ? <span className="font-medium text-warning">{formatMoney(item.outstanding, item.currency)}</span> : "–"}</TableCell>
+                    <TableCell numeric>
+                      {dec(item.outstanding).greaterThan(0) ? (
+                        <span className="font-medium text-warning">{formatMoney(item.outstanding, item.currency)}</span>
+                      ) : (
+                        "–"
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          <Pagination pathname="/purchases" params={{ q: query.q, status: query.status, supplier: query.supplier }} page={query.page} pageSize={PURCHASES_PAGE_SIZE} total={list.total} />
+          <Pagination
+            pathname="/purchases"
+            params={{ q: query.q, status: query.status, supplier: query.supplier }}
+            page={query.page}
+            pageSize={PURCHASES_PAGE_SIZE}
+            total={list.total}
+          />
         </>
       ) : filtered || query.page > 1 ? (
-        <EmptyState icon={SearchX} title="Закупівель не знайдено" description="Змініть пошук або приберіть частину фільтрів.">
+        <EmptyState
+          icon={SearchX}
+          title="Закупівель не знайдено"
+          description="Змініть пошук або приберіть частину фільтрів."
+        >
           <Button asChild variant="secondary">
             <Link href="/purchases">Показати всі закупівлі</Link>
           </Button>
         </EmptyState>
       ) : (
-        <EmptyState icon={PackagePlus} title="Закупівель ще немає" description="Оформіть замовлення постачальнику: доставка й комісії розподіляться між товарами, а залишки зміняться, коли товар приїде.">
+        <EmptyState
+          icon={PackagePlus}
+          title="Закупівель ще немає"
+          description="Оформіть замовлення постачальнику: доставка й комісії розподіляться між товарами, а залишки зміняться, коли товар приїде."
+        >
           {manage && (
             <Button asChild>
               <Link href="/purchases/new">Нова закупівля</Link>

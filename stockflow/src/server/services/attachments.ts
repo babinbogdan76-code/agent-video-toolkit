@@ -14,7 +14,10 @@ const MAX_PHOTOS = 12;
 export async function addAttachment(ctx: RequestContext, productId: string, file: Uint8Array) {
   assertCan(ctx, "products.manage");
   await withTenant(ctx.tenantId, async (tx) => {
-    const product = await tx.product.findFirst({ where: scoped(ctx, productId), select: { _count: { select: { attachments: true } } } });
+    const product = await tx.product.findFirst({
+      where: scoped(ctx, productId),
+      select: { _count: { select: { attachments: true } } },
+    });
     if (!product) throw notFound("Товар");
     if (product._count.attachments >= MAX_PHOTOS) throw invalid(`У товару може бути не більше ${MAX_PHOTOS} фото.`);
   });
@@ -22,14 +25,24 @@ export async function addAttachment(ctx: RequestContext, productId: string, file
   const image = await processImage(file);
   const base = `tenants/${ctx.tenantId}/products/${productId}/${newId()}`;
   const keys = { storageKey: `${base}.webp`, thumbKey: `${base}-thumb.webp` };
-  await Promise.all([putObject(keys.storageKey, image.full, "image/webp"), putObject(keys.thumbKey, image.thumb, "image/webp")]);
+  await Promise.all([
+    putObject(keys.storageKey, image.full, "image/webp"),
+    putObject(keys.thumbKey, image.thumb, "image/webp"),
+  ]);
   try {
     return await withTenant(ctx.tenantId, async (tx) => {
       const last = await tx.attachment.aggregate({ where: { productId }, _max: { sortOrder: true } });
       const attachment = await tx.attachment.create({
         data: {
-          ...keys, tenantId: ctx.tenantId, productId, mimeType: "image/webp", sizeBytes: image.full.byteLength, width: image.width, height: image.height,
-          sortOrder: (last._max.sortOrder ?? -1) + 1, createdById: ctx.userId,
+          ...keys,
+          tenantId: ctx.tenantId,
+          productId,
+          mimeType: "image/webp",
+          sizeBytes: image.full.byteLength,
+          width: image.width,
+          height: image.height,
+          sortOrder: (last._max.sortOrder ?? -1) + 1,
+          createdById: ctx.userId,
         },
         select: { id: true, width: true, height: true },
       });
@@ -50,11 +63,22 @@ const scoped = (ctx: RequestContext, productId: string) => ({
 export async function removeAttachment(ctx: RequestContext, id: string) {
   assertCan(ctx, "products.manage");
   const orphans = await withTenant(ctx.tenantId, async (tx) => {
-    const attachment = await tx.attachment.findFirst({ where: { id, product: ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : undefined }, include: { product: { select: { name: true } } } });
+    const attachment = await tx.attachment.findFirst({
+      where: { id, product: ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : undefined },
+      include: { product: { select: { name: true } } },
+    });
     if (!attachment) throw notFound("Фото");
     await tx.attachment.delete({ where: { id }, select: { id: true } });
-    await audit(tx, ctx, { action: "product.photo.delete", entityType: "product", entityId: attachment.productId, summary: `Видалено фото товару «${attachment.product.name}»` });
-    const shared = await tx.attachment.findFirst({ where: { storageKey: attachment.storageKey }, select: { id: true } });
+    await audit(tx, ctx, {
+      action: "product.photo.delete",
+      entityType: "product",
+      entityId: attachment.productId,
+      summary: `Видалено фото товару «${attachment.product.name}»`,
+    });
+    const shared = await tx.attachment.findFirst({
+      where: { storageKey: attachment.storageKey },
+      select: { id: true },
+    });
     return shared ? [] : [attachment.storageKey, attachment.thumbKey];
   });
   await deleteStoredFiles(orphans);
@@ -65,9 +89,14 @@ export async function removeAttachment(ctx: RequestContext, id: string) {
 export async function orderAttachments(ctx: RequestContext, productId: string, ids: string[]) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
-    const existing = await tx.attachment.findMany({ where: { productId, product: scoped(ctx, productId) }, select: { id: true } });
-    if (existing.length !== ids.length || !existing.every((a) => ids.includes(a.id))) throw invalid("Список фото змінився. Оновіть сторінку.");
-    for (const [sortOrder, id] of ids.entries()) await tx.attachment.update({ where: { id }, data: { sortOrder }, select: { id: true } });
+    const existing = await tx.attachment.findMany({
+      where: { productId, product: scoped(ctx, productId) },
+      select: { id: true },
+    });
+    if (existing.length !== ids.length || !existing.every((a) => ids.includes(a.id)))
+      throw invalid("Список фото змінився. Оновіть сторінку.");
+    for (const [sortOrder, id] of ids.entries())
+      await tx.attachment.update({ where: { id }, data: { sortOrder }, select: { id: true } });
     return { ok: true };
   });
 }
@@ -97,7 +126,10 @@ export async function readAttachment(ctx: RequestContext, id: string, size: "ful
 export async function deleteStoredFiles(keys: string[]): Promise<void> {
   const results = await Promise.allSettled(keys.map(deleteObject));
   for (const result of results) {
-    if (result.status === "rejected" && !(result.reason instanceof AppError && result.reason.code === "NOT_CONFIGURED")) {
+    if (
+      result.status === "rejected" &&
+      !(result.reason instanceof AppError && result.reason.code === "NOT_CONFIGURED")
+    ) {
       logger.error("Не вдалося видалити файл зі сховища", result.reason);
     }
   }

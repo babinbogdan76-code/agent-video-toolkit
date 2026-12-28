@@ -40,9 +40,12 @@ describe("резервні копії", () => {
   /** Сховище працює в цьому ж процесі, тому чекаємо на сценарій, не блокуючи його. */
   const restore = (source: string): Promise<{ status: number | null; output: string }> =>
     new Promise((resolve) => {
-      const child = spawn(process.execPath, ["scripts/restore.ts", source], { env: { ...process.env, RESTORE_DATABASE_URL: RESTORED_URL, BACKUP_DIR: directory } });
+      const child = spawn(process.execPath, ["scripts/restore.ts", source], {
+        env: { ...process.env, RESTORE_DATABASE_URL: RESTORED_URL, BACKUP_DIR: directory },
+      });
       let output = "";
-      for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
+      for (const stream of [child.stdout, child.stderr])
+        stream.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
       child.on("close", (status) => resolve({ status, output }));
     });
 
@@ -50,16 +53,23 @@ describe("резервні копії", () => {
     bucket = createServer((request, response) => {
       const key = request.url!.replace("/copies/", "");
       if (!available) return void response.writeHead(503).end();
-      if (request.method === "GET") return void (files.has(key) ? response.writeHead(200).end(files.get(key)) : response.writeHead(404).end());
+      if (request.method === "GET")
+        return void (files.has(key) ? response.writeHead(200).end(files.get(key)) : response.writeHead(404).end());
       const chunks: Buffer[] = [];
-      request.on("data", (chunk: Buffer) => chunks.push(chunk)).on("end", () => {
-        files.set(key, Buffer.concat(chunks));
-        response.writeHead(200).end();
-      });
+      request
+        .on("data", (chunk: Buffer) => chunks.push(chunk))
+        .on("end", () => {
+          files.set(key, Buffer.concat(chunks));
+          response.writeHead(200).end();
+        });
     });
     await new Promise<void>((resolve) => bucket.listen(0, "127.0.0.1", resolve));
     Object.assign(process.env, {
-      S3_ENDPOINT: `http://127.0.0.1:${(bucket.address() as AddressInfo).port}`, S3_BUCKET: "copies", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret", S3_FORCE_PATH_STYLE: "true",
+      S3_ENDPOINT: `http://127.0.0.1:${(bucket.address() as AddressInfo).port}`,
+      S3_BUCKET: "copies",
+      S3_ACCESS_KEY_ID: "key",
+      S3_SECRET_ACCESS_KEY: "secret",
+      S3_FORCE_PATH_STYLE: "true",
     });
   });
   beforeEach(async () => {
@@ -77,7 +87,10 @@ describe("резервні копії", () => {
   const firstOrg = async () => {
     const ctx = await createOrg();
     const oldest = (await db().organization.aggregate({ _min: { createdAt: true } }))._min.createdAt!;
-    await db().organization.update({ where: { id: ctx.tenantId }, data: { createdAt: new Date(oldest.getTime() - 1_000) } });
+    await db().organization.update({
+      where: { id: ctx.tenantId },
+      data: { createdAt: new Date(oldest.getTime() - 1_000) },
+    });
     return ctx;
   };
 
@@ -85,24 +98,42 @@ describe("резервні копії", () => {
     const ctx = await firstOrg();
     const { variantId } = await addProduct(ctx, { name: "Чашка «Ранок»", price: "150", cost: "60.5", quantity: "10" });
     const sale = await sell(ctx, [{ variantId, quantity: "3", discount: null }], "450");
-    const session = await db().session.create({ data: { userId: ctx.userId, token: "секретний-сеанс", expiresAt: new Date(Date.now() + 60_000) }, select: { id: true } });
+    const session = await db().session.create({
+      data: { userId: ctx.userId, token: "секретний-сеанс", expiresAt: new Date(Date.now() + 60_000) },
+      select: { id: true },
+    });
 
     await createBackup(await requestBackup(ctx));
     const { last, items } = await listBackups(ctx);
     expect(items).toMatchObject([{ status: "READY", requestedBy: "Власник", error: null }]);
     expect(last).toEqual({ startedAt: items[0]!.startedAt });
-    expect([...files.keys()].sort()).toEqual(["backups/latest.json", "backups/manual/01.dump", "backups/manual/01.json"]);
+    expect([...files.keys()].sort()).toEqual([
+      "backups/latest.json",
+      "backups/manual/01.dump",
+      "backups/manual/01.json",
+    ]);
 
     // Те, що сталося після копіювання, до копії не належить.
     await sell(ctx, [{ variantId, quantity: "1", discount: null }], "150");
-    expect(await restore("latest")).toMatchObject({ status: 0, output: expect.stringContaining("Кожна збігається з оригіналом") });
+    expect(await restore("latest")).toMatchObject({
+      status: 0,
+      output: expect.stringContaining("Кожна збігається з оригіналом"),
+    });
 
     await inRestored(async (client) => {
-      const { rows: sales } = await client.query("SELECT id, total::text, cost_total::text FROM sales WHERE tenant_id = $1", [ctx.tenantId]);
+      const { rows: sales } = await client.query(
+        "SELECT id, total::text, cost_total::text FROM sales WHERE tenant_id = $1",
+        [ctx.tenantId],
+      );
       expect(sales).toEqual([{ id: sale.id, total: "450.00", cost_total: "181.5000" }]);
-      const { rows: balances } = await client.query("SELECT quantity::text FROM stock_balances WHERE variant_id = $1", [variantId]);
+      const { rows: balances } = await client.query("SELECT quantity::text FROM stock_balances WHERE variant_id = $1", [
+        variantId,
+      ]);
       expect(Number(balances[0].quantity)).toBe(7);
-      expect((await client.query("SELECT count(*)::int AS count FROM sessions")).rows[0].count, "сеанси не копіюються").toBe(0);
+      expect(
+        (await client.query("SELECT count(*)::int AS count FROM sessions")).rows[0].count,
+        "сеанси не копіюються",
+      ).toBe(0);
       // Захист бази теж на місці: журнал незмінний, а роль застосунку без організації не бачить нічого.
       await expect(client.query("UPDATE stock_movements SET reason = 'x'")).rejects.toThrow("незмінним журналом");
       await client.query("SET ROLE stockflow_app");
@@ -131,13 +162,17 @@ describe("резервні копії", () => {
 
     await inRestored(async (client) => {
       expect(await compareWithManifest(client, manifest)).toEqual([]);
-      await client.query("UPDATE organizations SET name = 'Підмінено' WHERE id = (SELECT id FROM organizations LIMIT 1)");
+      await client.query(
+        "UPDATE organizations SET name = 'Підмінено' WHERE id = (SELECT id FROM organizations LIMIT 1)",
+      );
       await client.query("DROP TRIGGER audit_logs_immutable ON audit_logs");
       await client.query("DELETE FROM audit_logs WHERE id = (SELECT id FROM audit_logs LIMIT 1)");
       const problems = await compareWithManifest(client, manifest);
       expect(problems).toHaveLength(3);
       expect(problems).toContain("Таблиця organizations: кількість рядків збігається, але вміст відрізняється");
-      expect(problems).toContain(`Таблиця audit_logs: у копії ${manifest.tables.audit_logs!.rows}, відновлено ${manifest.tables.audit_logs!.rows - 1}`);
+      expect(problems).toContain(
+        `Таблиця audit_logs: у копії ${manifest.tables.audit_logs!.rows}, відновлено ${manifest.tables.audit_logs!.rows - 1}`,
+      );
       expect(problems.at(-1)).toContain("(triggers)");
     });
   });
@@ -145,7 +180,8 @@ describe("резервні копії", () => {
   it("щоденна копія одна на добу, перша в місяці зберігається на рік, а невдала повторюється за годину", async () => {
     files.clear();
     const at = (time: string) => new Date(`2031-05-${time}Z`);
-    const attempts = () => db().backup.findMany({ orderBy: { startedAt: "asc" }, select: { storageKey: true, status: true, error: true } });
+    const attempts = () =>
+      db().backup.findMany({ orderBy: { startedAt: "asc" }, select: { storageKey: true, status: true, error: true } });
     // Час початку записує база, тому тест переносить його у потрібний день сам.
     const daily = async (now: Date): Promise<void> => {
       const known = await db().backup.findMany({ select: { id: true } });
@@ -156,13 +192,20 @@ describe("резервні копії", () => {
     await daily(at("07T06:05:00"));
     await daily(at("07T15:00:00"));
     expect(await attempts()).toEqual([{ storageKey: "backups/daily/07", status: "READY", error: null }]);
-    expect([...files.keys()].filter((key) => key.endsWith(".dump")).sort()).toEqual(["backups/daily/07.dump", expect.stringMatching(/^backups\/monthly\/\d\d\.dump$/)]);
+    expect([...files.keys()].filter((key) => key.endsWith(".dump")).sort()).toEqual([
+      "backups/daily/07.dump",
+      expect.stringMatching(/^backups\/monthly\/\d\d\.dump$/),
+    ]);
 
     available = false;
     await daily(at("08T06:00:00"));
     await daily(at("08T06:30:00"));
     expect(await attempts()).toHaveLength(2);
-    expect((await attempts())[1]).toMatchObject({ storageKey: "backups/daily/08", status: "FAILED", error: expect.stringContaining("Сховище файлів недоступне") });
+    expect((await attempts())[1]).toMatchObject({
+      storageKey: "backups/daily/08",
+      status: "FAILED",
+      error: expect.stringContaining("Сховище файлів недоступне"),
+    });
     available = true;
     await daily(at("08T07:30:00"));
     expect((await attempts()).map(({ status }) => status)).toEqual(["READY", "FAILED", "READY"]);
@@ -175,7 +218,10 @@ describe("резервні копії", () => {
     await db().backup.update({ where: { id }, data: { startedAt: new Date(Date.now() - 31 * 60_000) } });
     expect((await listBackups(ctx)).items[0]).toMatchObject({ status: "FAILED" });
     await requestBackup(ctx);
-    expect(await db().backup.findUnique({ where: { id }, select: { status: true, error: true } })).toEqual({ status: "FAILED", error: "Копіювання перервав перезапуск сервера." });
+    expect(await db().backup.findUnique({ where: { id }, select: { status: true, error: true } })).toEqual({
+      status: "FAILED",
+      error: "Копіювання перервав перезапуск сервера.",
+    });
   });
 
   it("копіями керує лише власник найпершої організації, бо вони містять дані всіх", async () => {

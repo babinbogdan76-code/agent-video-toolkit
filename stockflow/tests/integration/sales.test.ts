@@ -33,7 +33,14 @@ describe("продаж", () => {
         { variantId: b.variantId, quantity: "1" },
       ],
       "219.99", // 180 + 49,99 - 10
-      { discount: { type: "AMOUNT", value: "10" }, payments: [{ method: "CASH", amount: "100" }, { method: "CASHLESS", amount: "119.99" }], cashReceived: "200" },
+      {
+        discount: { type: "AMOUNT", value: "10" },
+        payments: [
+          { method: "CASH", amount: "100" },
+          { method: "CASHLESS", amount: "119.99" },
+        ],
+        cashReceived: "200",
+      },
     );
     expect(sale).toMatchObject({ total: "219.99", discount: "30", change: "100", profit: "89.99" });
     const report = await checkIntegrity(ctx);
@@ -44,28 +51,39 @@ describe("продаж", () => {
     const ctx = await createOrg();
     const { variantId } = await addProduct(ctx, { quantity: "5" });
     const operationKey = key();
-    const attempts = await Promise.all(Array.from({ length: 6 }, () => sell(ctx, [{ variantId, quantity: "1" }], "100", { key: operationKey })));
+    const attempts = await Promise.all(
+      Array.from({ length: 6 }, () => sell(ctx, [{ variantId, quantity: "1" }], "100", { key: operationKey })),
+    );
     expect(new Set(attempts.map((sale) => sale.number)).size).toBe(1);
     expect((await stockOf(ctx, variantId)).quantity).toBe("4");
     expect(await db().sale.count({ where: { tenantId: ctx.tenantId } })).toBe(1);
     // Той самий ключ з іншим вмістом є помилкою, а не повтором.
-    await expect(sell(ctx, [{ variantId, quantity: "2" }], "200", { key: operationKey })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(sell(ctx, [{ variantId, quantity: "2" }], "200", { key: operationKey })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
   });
 
   it("двоє не продадуть одну останню одиницю", async () => {
     const ctx = await createOrg();
     const { variantId } = await addProduct(ctx, { quantity: "1" });
-    const results = await Promise.allSettled(Array.from({ length: 8 }, () => sell(ctx, [{ variantId, quantity: "1" }], "100")));
+    const results = await Promise.allSettled(
+      Array.from({ length: 8 }, () => sell(ctx, [{ variantId, quantity: "1" }], "100")),
+    );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    for (const result of results) if (result.status === "rejected") expect(result.reason).toMatchObject({ code: "INSUFFICIENT_STOCK" });
+    for (const result of results)
+      if (result.status === "rejected") expect(result.reason).toMatchObject({ code: "INSUFFICIENT_STOCK" });
     expect(await stockOf(ctx, variantId)).toEqual({ quantity: "0", cost: "0" });
   });
 
   it("паралельні чеки з тими самими товарами в різному порядку проходять усі, номери без пропусків", async () => {
     const ctx = await createOrg();
-    const products = await Promise.all(Array.from({ length: 3 }, () => addProduct(ctx, { quantity: "100", price: "10", cost: "4" })));
+    const products = await Promise.all(
+      Array.from({ length: 3 }, () => addProduct(ctx, { quantity: "100", price: "10", cost: "4" })),
+    );
     const items = products.map((p) => ({ variantId: p.variantId, quantity: "1" }));
-    const sales = await Promise.all(Array.from({ length: 20 }, (_, i) => sell(ctx, i % 2 ? items : [...items].reverse(), "30")));
+    const sales = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => sell(ctx, i % 2 ? items : [...items].reverse(), "30")),
+    );
     const numbers = sales.map((sale) => Number(sale.number.slice(2))).sort((a, b) => a - b);
     expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const product of products) expect((await stockOf(ctx, product.variantId)).quantity).toBe("80");
@@ -75,10 +93,17 @@ describe("продаж", () => {
   it("відхиляє нестачу товару, неправильну оплату та застарілу ціну, нічого не змінюючи", async () => {
     const ctx = await createOrg();
     const { variantId } = await addProduct(ctx, { quantity: "2", price: "100" });
-    await expect(sell(ctx, [{ variantId, quantity: "3" }], "300")).rejects.toMatchObject({ code: "INSUFFICIENT_STOCK", extra: { details: [{ variantId, available: "2", requested: "3" }] } });
-    await expect(sell(ctx, [{ variantId, quantity: "1" }], "100", { payments: [{ method: "CASH", amount: "90" }] })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(sell(ctx, [{ variantId, quantity: "3" }], "300")).rejects.toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      extra: { details: [{ variantId, available: "2", requested: "3" }] },
+    });
+    await expect(
+      sell(ctx, [{ variantId, quantity: "1" }], "100", { payments: [{ method: "CASH", amount: "90" }] }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
     await expect(sell(ctx, [{ variantId, quantity: "1" }], "80")).rejects.toMatchObject({ code: "PRICE_CHANGED" });
-    await expect(sell(ctx, [{ variantId, quantity: "1" }], "100", { cashReceived: "50" })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(sell(ctx, [{ variantId, quantity: "1" }], "100", { cashReceived: "50" })).rejects.toMatchObject({
+      code: "VALIDATION",
+    });
     await expect(sell(ctx, [{ variantId: key(), quantity: "1" }], "100")).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await stockOf(ctx, variantId)).quantity).toBe("2");
     expect(await db().sale.count({ where: { tenantId: ctx.tenantId } })).toBe(0);
@@ -100,7 +125,9 @@ describe("продаж", () => {
     expect(sale.profit).toBe("120");
     // База не пропустить мінус, якщо режим вимкнено.
     await db().settings.update({ where: { tenantId: ctx.tenantId }, data: { allowNegativeStock: false } });
-    await expect(sell(ctx, [{ variantId, quantity: "1" }], "100")).rejects.toMatchObject({ code: "INSUFFICIENT_STOCK" });
+    await expect(sell(ctx, [{ variantId, quantity: "1" }], "100")).rejects.toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+    });
   });
 
   it("працівник без дозволів не бачить собівартості й чужих чеків і не дає знижок", async () => {
@@ -110,11 +137,15 @@ describe("продаж", () => {
     const foreign = await sell(owner, [{ variantId, quantity: "1" }], "100");
     const own = await sell(employee, [{ variantId, quantity: "1" }], "100");
     expect(own.profit).toBeNull();
-    await expect(sell(employee, [{ variantId, quantity: "1" }], "90", { discount: { type: "PERCENT", value: "10" } })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      sell(employee, [{ variantId, quantity: "1" }], "90", { discount: { type: "PERCENT", value: "10" } }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     const list = await inTenant(employee, (tx) => listSales(tx, employee, { q: "", page: 1 }));
     expect(list.items.map((sale) => sale.id)).toEqual([own.id]);
     expect(list.items[0]!.profit).toBeNull();
-    await expect(inTenant(employee, (tx) => getSale(tx, employee, foreign.id))).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(inTenant(employee, (tx) => getSale(tx, employee, foreign.id))).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
     const details = await inTenant(employee, (tx) => getSale(tx, employee, own.id));
     expect(details).toMatchObject({ costTotal: null, profit: null });
     expect(details.items[0]).toMatchObject({ unitCost: null, costTotal: null });
@@ -124,8 +155,16 @@ describe("продаж", () => {
     const ctx = await createOrg();
     const { variantId } = await addProduct(ctx, { name: "Силіконовий чохол", sku: "АВ-12", quantity: "10" });
     const cash = await sell(ctx, [{ variantId, quantity: "1" }], "100", { comment: "Під'їзд 4, дзвонити  Олені" });
-    const mixed = await sell(ctx, [{ variantId, quantity: "2" }], "200", { payments: [{ method: "CASH", amount: "50" }, { method: "CASHLESS", amount: "150" }] });
-    const find = (query: object) => inTenant(ctx, async (tx) => (await listSales(tx, ctx, { q: "", page: 1, ...query })).items.map((sale) => sale.id));
+    const mixed = await sell(ctx, [{ variantId, quantity: "2" }], "200", {
+      payments: [
+        { method: "CASH", amount: "50" },
+        { method: "CASHLESS", amount: "150" },
+      ],
+    });
+    const find = (query: object) =>
+      inTenant(ctx, async (tx) =>
+        (await listSales(tx, ctx, { q: "", page: 1, ...query })).items.map((sale) => sale.id),
+      );
     expect(await find({})).toEqual([mixed.id, cash.id]);
     expect(await find({ q: cash.number })).toEqual([cash.id]);
     expect(await find({ q: "СИЛІКОН" })).toHaveLength(2);

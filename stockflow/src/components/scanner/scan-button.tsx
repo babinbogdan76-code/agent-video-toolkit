@@ -18,11 +18,26 @@ type ScanButtonProps = Omit<React.ComponentProps<typeof Button>, "onClick" | "ti
   };
 
 /** Кнопка, яка відкриває камеру. Код сканера завантажується лише після натискання. */
-export function ScanButton({ onCode, status, hint, scannerTitle, continuous, scannerContent, children, ...button }: ScanButtonProps) {
+export function ScanButton({
+  onCode,
+  status,
+  hint,
+  scannerTitle,
+  continuous,
+  scannerContent,
+  children,
+  ...button
+}: ScanButtonProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="ghost" size="icon" aria-label={children ? undefined : "Сканувати штрихкод"} {...button} onClick={() => setOpen(true)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={children ? undefined : "Сканувати штрихкод"}
+        {...button}
+        onClick={() => setOpen(true)}
+      >
         {children ?? <ScanBarcode className="size-[1.375rem]" />}
       </Button>
       {open && (

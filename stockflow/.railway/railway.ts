@@ -19,7 +19,10 @@ const LIMITED_LOGIN = process.env.STOCKFLOW_LIMITED_LOGIN === "true";
 
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
-  const database = postgres("Postgres", VOLUME_BACKUPS && production ? { volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } } : {});
+  const database = postgres(
+    "Postgres",
+    VOLUME_BACKUPS && production ? { volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } } : {},
+  );
   const photos = bucket("photos", { region: "ams" });
 
   const web = service("StockFlow Web", {
@@ -29,7 +32,11 @@ export default defineRailway((ctx) => {
       // Wait for CI: версія з помилкою в тестах не розгортається.
       checkSuites: true,
     }),
-    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile", watchPatterns: [`${DIRECTORY ? `/${DIRECTORY}` : ""}/**`] },
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "Dockerfile",
+      watchPatterns: [`${DIRECTORY ? `/${DIRECTORY}` : ""}/**`],
+    },
     deploy: {
       preDeployCommand: ["node migrate/scripts/migrate.ts"],
       preDeployTimeoutSeconds: 600,

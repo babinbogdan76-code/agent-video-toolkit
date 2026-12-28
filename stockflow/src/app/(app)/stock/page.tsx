@@ -1,4 +1,14 @@
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Boxes, ClipboardCheck, History, Plus, SearchX, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  Boxes,
+  ClipboardCheck,
+  History,
+  Plus,
+  SearchX,
+  SlidersHorizontal,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -8,7 +18,12 @@ import { Pagination } from "@/components/list/pagination";
 import { SearchField } from "@/components/list/search-field";
 import { ProductThumb } from "@/components/product-thumb";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FindByCode } from "@/features/products/find-by-code";
 import { StockLevel } from "@/features/products/stock-level";
@@ -19,12 +34,19 @@ import { stockListSchema } from "@/lib/schemas/stock";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { isStorageConfigured } from "@/server/env";
-import { STOCK_PAGE_SIZE, type StockListItem, listStock, listWarehouses, stockTotals } from "@/server/repositories/stock";
+import {
+  STOCK_PAGE_SIZE,
+  type StockListItem,
+  listStock,
+  listWarehouses,
+  stockTotals,
+} from "@/server/repositories/stock";
 import { categoryOptions } from "@/server/services/categories";
 
 export const metadata: Metadata = { title: "Склад" };
 
-const isLow = (item: StockListItem): boolean => dec(item.min_stock).greaterThan(0) && dec(item.quantity).lessThanOrEqualTo(item.min_stock);
+const isLow = (item: StockListItem): boolean =>
+  dec(item.min_stock).greaterThan(0) && dec(item.quantity).lessThanOrEqualTo(item.min_stock);
 
 export default async function StockPage({ searchParams }: PageProps<"/stock">) {
   const ctx = await requirePage("stock.view");
@@ -39,23 +61,50 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
   const adjust = can(ctx, "stock.adjust");
   const transfer = can(ctx, "stock.transfer") && warehouses.length > 1;
   const filtered = Boolean(query.q || query.category || query.stock !== "all");
-  const params = { q: query.q, warehouse: query.warehouse, category: query.category, stock: query.stock === "all" ? undefined : query.stock, sort: query.sort === "name" ? undefined : query.sort };
+  const params = {
+    q: query.q,
+    warehouse: query.warehouse,
+    category: query.category,
+    stock: query.stock === "all" ? undefined : query.stock,
+    sort: query.sort === "name" ? undefined : query.sort,
+  };
 
   const fields: FilterField[] = [
-    ...(warehouses.length > 1 ? [{ name: "warehouse", label: "Склад", all: "Усі склади", options: warehouses.map(({ id, name }) => ({ value: id, label: name })) }] : []),
+    ...(warehouses.length > 1
+      ? [
+          {
+            name: "warehouse",
+            label: "Склад",
+            all: "Усі склади",
+            options: warehouses.map(({ id, name }) => ({ value: id, label: name })),
+          },
+        ]
+      : []),
     {
-      name: "stock", label: "Наявність",
+      name: "stock",
+      label: "Наявність",
       options: [
-        { value: "all", label: "Будь-який залишок" }, { value: "in", label: "Є в наявності" }, { value: "low", label: "Закінчується" }, { value: "out", label: "Немає" },
+        { value: "all", label: "Будь-який залишок" },
+        { value: "in", label: "Є в наявності" },
+        { value: "low", label: "Закінчується" },
+        { value: "out", label: "Немає" },
         { value: "slow", label: "Довго не продається" },
         ...(totals.negative > 0 ? [{ value: "negative", label: "Від'ємний" }] : []),
       ],
     },
-    { name: "category", label: "Категорія", all: "Усі категорії", options: categories.map(({ id, name }) => ({ value: id, label: name })) },
     {
-      name: "sort", label: "Порядок",
+      name: "category",
+      label: "Категорія",
+      all: "Усі категорії",
+      options: categories.map(({ id, name }) => ({ value: id, label: name })),
+    },
+    {
+      name: "sort",
+      label: "Порядок",
       options: [
-        { value: "name", label: "За назвою" }, { value: "quantity", label: "Спочатку малий залишок" }, { value: "quantityDesc", label: "Спочатку великий залишок" },
+        { value: "name", label: "За назвою" },
+        { value: "quantity", label: "Спочатку малий залишок" },
+        { value: "quantityDesc", label: "Спочатку великий залишок" },
         ...(showCosts ? [{ value: "costDesc", label: "Спочатку найдорожчі запаси" }] : []),
       ],
     },
@@ -110,7 +159,9 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
         </div>
       </PageHeader>
 
-      {!filtered && query.page === 1 && totals.products > 0 && <StockSummary totals={totals} warehouse={query.warehouse} className="mb-5" />}
+      {!filtered && query.page === 1 && totals.products > 0 && (
+        <StockSummary totals={totals} warehouse={query.warehouse} className="mb-5" />
+      )}
 
       {list.items.length > 0 ? (
         <>
@@ -126,7 +177,9 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                   <>
                     <span className="block truncate">{variantLabel(item) || item.sku}</span>
                     {item.storage_location && <span className="block truncate">{item.storage_location}</span>}
-                    {item.idle_days !== null && <span className="block truncate">{formatCount(item.idle_days, DAYS_FORMS)} без продажів</span>}
+                    {item.idle_days !== null && (
+                      <span className="block truncate">{formatCount(item.idle_days, DAYS_FORMS)} без продажів</span>
+                    )}
                   </>
                 }
                 value={<StockLevel quantity={item.quantity} unit={item.unit} low={isLow(item)} />}
@@ -154,39 +207,67 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                 {list.items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <Link href={`/products/${item.product_id}`} prefetch={false} className="flex items-center gap-3 rounded-lg">
+                      <Link
+                        href={`/products/${item.product_id}`}
+                        prefetch={false}
+                        className="flex items-center gap-3 rounded-lg"
+                      >
                         <ProductThumb id={item.thumb_id} className="size-10" />
                         <span className="min-w-0">
                           <span className="line-clamp-2 font-medium">{item.product_name}</span>
-                          {variantLabel(item) && <span className="block text-xs text-muted-foreground">{variantLabel(item)}</span>}
+                          {variantLabel(item) && (
+                            <span className="block text-xs text-muted-foreground">{variantLabel(item)}</span>
+                          )}
                         </span>
                       </Link>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.sku}</TableCell>
                     <TableCell className="text-muted-foreground">{item.category_name ?? "Без категорії"}</TableCell>
                     <TableCell className="text-muted-foreground">{item.storage_location}</TableCell>
-                    {item.idle_days !== null && <TableCell numeric>{formatCount(item.idle_days, DAYS_FORMS)}</TableCell>}
-                    <TableCell numeric className="text-muted-foreground">{dec(item.min_stock).isZero() ? "–" : formatQuantity(item.min_stock)}</TableCell>
+                    {item.idle_days !== null && (
+                      <TableCell numeric>{formatCount(item.idle_days, DAYS_FORMS)}</TableCell>
+                    )}
+                    <TableCell numeric className="text-muted-foreground">
+                      {dec(item.min_stock).isZero() ? "–" : formatQuantity(item.min_stock)}
+                    </TableCell>
                     <TableCell numeric>
                       <StockLevel quantity={item.quantity} unit={item.unit} low={isLow(item)} />
                     </TableCell>
-                    {showCosts && <TableCell numeric className="text-muted-foreground">{dec(item.quantity).greaterThan(0) ? formatMoney(dec(item.cost).div(item.quantity)) : "–"}</TableCell>}
+                    {showCosts && (
+                      <TableCell numeric className="text-muted-foreground">
+                        {dec(item.quantity).greaterThan(0) ? formatMoney(dec(item.cost).div(item.quantity)) : "–"}
+                      </TableCell>
+                    )}
                     {showCosts && <TableCell numeric>{formatMoney(item.cost)}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          <Pagination pathname="/stock" params={params} page={query.page} pageSize={STOCK_PAGE_SIZE} total={list.total} />
+          <Pagination
+            pathname="/stock"
+            params={params}
+            page={query.page}
+            pageSize={STOCK_PAGE_SIZE}
+            total={list.total}
+          />
         </>
       ) : filtered || query.page > 1 ? (
-        <EmptyState icon={SearchX} title="Нічого не знайдено" description="Спробуйте іншу назву або приберіть частину фільтрів.">
+        <EmptyState
+          icon={SearchX}
+          title="Нічого не знайдено"
+          description="Спробуйте іншу назву або приберіть частину фільтрів."
+        >
           <Button asChild variant="secondary">
             <Link href="/stock">Скинути пошук і фільтри</Link>
           </Button>
         </EmptyState>
       ) : (
-        <EmptyState icon={Boxes} title="На складі ще порожньо" description="Спершу додайте товари в каталог, потім оформіть закупівлю або надходження.">
+        <EmptyState
+          icon={Boxes}
+          title="На складі ще порожньо"
+          description="Спершу додайте товари в каталог, потім оформіть закупівлю або надходження."
+        >
           <Button asChild>
             <Link href="/products">До каталогу</Link>
           </Button>

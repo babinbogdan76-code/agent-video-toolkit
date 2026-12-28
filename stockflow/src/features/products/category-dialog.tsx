@@ -18,14 +18,23 @@ interface CategoryDialogProps {
 }
 
 export function CategoryDialog({ onClose, parents, category, initialParentId = "", onSaved }: CategoryDialogProps) {
-  const form = useSchemaForm(categorySchema, { name: category?.name ?? "", parentId: category?.parentId ?? initialParentId });
+  const form = useSchemaForm(categorySchema, {
+    name: category?.name ?? "",
+    parentId: category?.parentId ?? initialParentId,
+  });
   const finish = (saved: { id: string }): void => {
     onSaved?.({ id: saved.id, name: form.getValues("name").trim(), parentId: form.getValues("parentId") || null });
     onClose();
   };
-  const options = { success: category ? "Категорію змінено" : "Категорію додано", onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error) };
+  const options = {
+    success: category ? "Категорію змінено" : "Категорію додано",
+    onProblem: (error: Parameters<typeof applyFieldErrors>[1]) => applyFieldErrors(form, error),
+  };
   const create = useAction<typeof POST>("POST", "/api/categories", { ...options, onSuccess: finish });
-  const update = useAction<typeof PUT>("PUT", `/api/categories/${category?.id}`, { ...options, onSuccess: () => finish({ id: category!.id }) });
+  const update = useAction<typeof PUT>("PUT", `/api/categories/${category?.id}`, {
+    ...options,
+    onSuccess: () => finish({ id: category!.id }),
+  });
 
   return (
     <FormDialog
@@ -39,7 +48,12 @@ export function CategoryDialog({ onClose, parents, category, initialParentId = "
     >
       <TextField form={form} name="name" label="Назва" autoFocus />
       {!category?.hasChildren && (
-        <SelectField form={form} name="parentId" label="Входить до категорії" hint="Залиште порожнім для категорії верхнього рівня.">
+        <SelectField
+          form={form}
+          name="parentId"
+          label="Входить до категорії"
+          hint="Залиште порожнім для категорії верхнього рівня."
+        >
           <option value="">Верхній рівень</option>
           {parents
             .filter((parent) => parent.id !== category?.id)

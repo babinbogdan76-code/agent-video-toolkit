@@ -10,7 +10,11 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
   const { token } = await searchParams;
   return (
     <AuthScreen title="Новий пароль" footer={<Link href="/login">Повернутися до входу</Link>}>
-      {typeof token === "string" && token ? <ResetPasswordForm token={token} /> : <Notice kind="danger">Посилання неповне. Відкрийте його з листа ще раз або запросіть нове.</Notice>}
+      {typeof token === "string" && token ? (
+        <ResetPasswordForm token={token} />
+      ) : (
+        <Notice kind="danger">Посилання неповне. Відкрийте його з листа ще раз або запросіть нове.</Notice>
+      )}
     </AuthScreen>
   );
 }

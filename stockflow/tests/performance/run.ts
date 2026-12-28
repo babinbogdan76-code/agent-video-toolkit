@@ -48,12 +48,23 @@ const value = async (text: string): Promise<string> => (await sql<{ value: strin
 class Person {
   private cookie = "";
 
-  async call(method: string, address: string, body?: object | string, headers: Record<string, string> = {}): Promise<{ status: number; ms: number; size: number; text: string }> {
+  async call(
+    method: string,
+    address: string,
+    body?: object | string,
+    headers: Record<string, string> = {},
+  ): Promise<{ status: number; ms: number; size: number; text: string }> {
     const started = performance.now();
     const response = await fetch(BASE + address, {
       method,
       redirect: "manual",
-      headers: { origin: BASE, cookie: this.cookie, "content-type": "application/json", "idempotency-key": randomUUID(), ...headers },
+      headers: {
+        origin: BASE,
+        cookie: this.cookie,
+        "content-type": "application/json",
+        "idempotency-key": randomUUID(),
+        ...headers,
+      },
       body: typeof body === "object" ? JSON.stringify(body) : body,
     });
     const text = await response.text();
@@ -70,18 +81,29 @@ class Person {
   static async signIn(email: string, organizationName: string): Promise<Person> {
     const person = new Person();
     const exists = (await sql(DATABASE_URL, "SELECT 1 FROM users WHERE email = $1", [email])).length > 0;
-    await person.call("POST", `/api/auth/${exists ? "login" : "register"}`, { name: "Вимірювання", organizationName, email, password: PASSWORD });
+    await person.call("POST", `/api/auth/${exists ? "login" : "register"}`, {
+      name: "Вимірювання",
+      organizationName,
+      email,
+      password: PASSWORD,
+    });
     return person;
   }
 }
 
 async function fill(): Promise<void> {
-  const [owner] = await sql<{ tenant: string; user: string }>(DATABASE_URL, "SELECT tenant_id AS tenant, user_id AS user FROM memberships LIMIT 1");
+  const [owner] = await sql<{ tenant: string; user: string }>(
+    DATABASE_URL,
+    "SELECT tenant_id AS tenant, user_id AS user FROM memberships LIMIT 1",
+  );
   const client = new pg.Client({ connectionString: DATABASE_URL });
   await client.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT set_config('perf.tenant', $1, true), set_config('perf.user', $2, true)", [owner!.tenant, owner!.user]);
+    await client.query("SELECT set_config('perf.tenant', $1, true), set_config('perf.user', $2, true)", [
+      owner!.tenant,
+      owner!.user,
+    ]);
     await client.query(readFileSync(path.join(import.meta.dirname, "fill.sql"), "utf8"));
     await client.query("COMMIT");
     await client.query("VACUUM ANALYZE");
@@ -109,7 +131,11 @@ async function sellable(): Promise<{ id: string; price: string; barcode: string 
 
 const saleBody = (items: { id: string; price: string }[]) => (): object => {
   const total = items.reduce((sum, { price }) => sum + Number(price), 0).toFixed(2);
-  return { items: items.map(({ id }) => ({ variantId: id, quantity: "1" })), expectedTotal: total, payments: [{ method: "CASH", amount: total }] };
+  return {
+    items: items.map(({ id }) => ({ variantId: id, quantity: "1" })),
+    expectedTotal: total,
+    payments: [{ method: "CASH", amount: total }],
+  };
 };
 
 async function probes(): Promise<Probe[]> {
@@ -120,7 +146,9 @@ async function probes(): Promise<Probe[]> {
   const sale = await value("SELECT id AS value FROM sales ORDER BY sold_at DESC LIMIT 1");
   const purchase = await value("SELECT id AS value FROM purchases ORDER BY order_date DESC LIMIT 1");
   const supplier = await value("SELECT id AS value FROM suppliers ORDER BY name LIMIT 1");
-  const category = await value("SELECT id AS value FROM categories WHERE parent_id IS NULL ORDER BY sort_order LIMIT 1");
+  const category = await value(
+    "SELECT id AS value FROM categories WHERE parent_id IS NULL ORDER BY sort_order LIMIT 1",
+  );
   const all = await periodAll();
   return [
     { name: "Головна, 30 днів", address: "/?period=30d" },
@@ -171,7 +199,9 @@ async function probes(): Promise<Probe[]> {
 
 function report(name: string, times: number[], limit: number, size: number): boolean {
   const slow = median(times) > limit;
-  console.log(`${slow ? "✘" : "✓"} ${name.padEnd(36)}${ms(median(times))}   найгірше ${ms(Math.max(...times))}   межа ${ms(limit)}   ${(size / 1024).toFixed(0).padStart(5)} КБ`);
+  console.log(
+    `${slow ? "✘" : "✓"} ${name.padEnd(36)}${ms(median(times))}   найгірше ${ms(Math.max(...times))}   межа ${ms(limit)}   ${(size / 1024).toFixed(0).padStart(5)} КБ`,
+  );
   return !slow;
 }
 
@@ -191,17 +221,31 @@ async function measure(person: Person, { name, address, limit = PAGE_LIMIT_MS, b
 async function measureImport(person: Person): Promise<boolean> {
   const mark = Date.now().toString(36);
   const cents = 10 + (Date.now() % 90);
-  const existing = await sql<{ sku: string; name: string }>(DATABASE_URL, "SELECT v.sku, p.name FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.color IS NULL ORDER BY v.sku LIMIT 1000");
+  const existing = await sql<{ sku: string; name: string }>(
+    DATABASE_URL,
+    "SELECT v.sku, p.name FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.color IS NULL ORDER BY v.sku LIMIT 1000",
+  );
   const lines = ["Назва;Артикул;Категорія;Закупівельна ціна;Ціна продажу;Кількість"];
   for (const [index, item] of existing.entries()) lines.push(`${item.name};${item.sku};;;${100 + index},${cents};`);
-  for (let index = 0; index < 4_000; index++) lines.push(`Імпортований товар ${mark}-${index};IMP-${mark}-${index};Імпорт ${mark} ${index % 20};${20 + (index % 50)};${50 + (index % 90)};${1 + (index % 9)}`);
+  for (let index = 0; index < 4_000; index++)
+    lines.push(
+      `Імпортований товар ${mark}-${index};IMP-${mark}-${index};Імпорт ${mark} ${index % 20};${20 + (index % 50)};${50 + (index % 90)};${1 + (index % 9)}`,
+    );
   const file = lines.join("\r\n");
-  const upload = await person.call("POST", "/api/import", file, { "content-type": "application/octet-stream", "x-file-name": q("товари.csv") });
+  const upload = await person.call("POST", "/api/import", file, {
+    "content-type": "application/octet-stream",
+    "x-file-name": q("товари.csv"),
+  });
   const { id, mapping } = JSON.parse(upload.text) as { id: string; mapping: object };
   const preview = await person.call("POST", `/api/import/${id}/preview`, { mapping });
-  const { counts } = JSON.parse(preview.text) as { counts: { created: number; variants: number; updated: number; errors: number } };
+  const { counts } = JSON.parse(preview.text) as {
+    counts: { created: number; variants: number; updated: number; errors: number };
+  };
   const { created, variants, updated, errors } = counts;
-  const commit = await person.call("POST", `/api/import/${id}/commit`, { existing: "update", expected: { created, variants, updated, errors } });
+  const commit = await person.call("POST", `/api/import/${id}/commit`, {
+    existing: "update",
+    expected: { created, variants, updated, errors },
+  });
   const expected = created === 4_000 && updated === 1_000 && errors === 0;
   if (!expected) console.log(`✘ Імпорт: створено ${created}, оновлено ${updated}, помилок ${errors}`);
   return [
@@ -214,8 +258,13 @@ async function measureImport(person: Person): Promise<boolean> {
 
 /** Інвентаризація п'яти тисяч позицій, з яких кожна п'ята має різницю, і зміна методу собівартості для всього складу. */
 async function measureWarehouse(person: Person): Promise<boolean> {
-  const warehouseId = await value("SELECT w.id AS value FROM warehouses w JOIN sales s ON s.tenant_id = w.tenant_id WHERE w.is_default LIMIT 1");
-  await sql(DATABASE_URL, "UPDATE inventory_counts SET status = 'CANCELLED', cancelled_at = now() WHERE status = 'IN_PROGRESS'");
+  const warehouseId = await value(
+    "SELECT w.id AS value FROM warehouses w JOIN sales s ON s.tenant_id = w.tenant_id WHERE w.is_default LIMIT 1",
+  );
+  await sql(
+    DATABASE_URL,
+    "UPDATE inventory_counts SET status = 'CANCELLED', cancelled_at = now() WHERE status = 'IN_PROGRESS'",
+  );
   const start = await person.call("POST", "/api/inventory", { warehouseId, categoryId: null, comment: null });
   const { id } = JSON.parse(start.text) as { id: string };
   // Підрахунок веде людина, тож він записаний одразу, а міряється те, що робить сервер.
@@ -235,7 +284,8 @@ async function measureWarehouse(person: Person): Promise<boolean> {
   const review = await person.call("GET", `/inventory/${id}/review`);
   const apply = await person.call("POST", `/api/inventory/${id}/apply`);
   const costing: number[] = [];
-  for (const method of ["FIFO", "WEIGHTED_AVERAGE"]) costing.push((await person.call("POST", "/api/settings/costing", { method, confirmation: "ЗМІНИТИ" })).ms);
+  for (const method of ["FIFO", "WEIGHTED_AVERAGE"])
+    costing.push((await person.call("POST", "/api/settings/costing", { method, confirmation: "ЗМІНИТИ" })).ms);
   return [
     report("Інвентаризація: початок", [start.ms], 3_000, start.size),
     report("Інвентаризація: підсумок", [review.ms], PAGE_LIMIT_MS, review.size),
@@ -249,15 +299,26 @@ async function measureTogether(person: Person): Promise<boolean> {
   const items = await sellable();
   const work = [
     ...Array.from({ length: 4 }, () => async () => (await person.call("POST", "/api/sales", saleBody(items)())).ms),
-    ...["/?period=30d", "/products", "/stock", "/sales", "/reports?period=30d", "/finance?period=30d"].map((address) => async () => (await person.call("GET", address)).ms),
+    ...["/?period=30d", "/products", "/stock", "/sales", "/reports?period=30d", "/finance?period=30d"].map(
+      (address) => async () => (await person.call("GET", address)).ms,
+    ),
   ];
-  const times = (await Promise.all(work.map(async (step) => [await step(), await step(), await step(), await step(), await step()]))).flat();
+  const times = (
+    await Promise.all(work.map(async (step) => [await step(), await step(), await step(), await step(), await step()]))
+  ).flat();
   return report("Десять людей одночасно", times, 1_500, 0);
 }
 
 async function main(): Promise<boolean> {
   const env = {
-    ...process.env, DATABASE_URL, PORT: String(PORT), APP_URL: BASE, NODE_ENV: "production" as const, REGISTRATION_MODE: "open", BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), S3_ENDPOINT: "",
+    ...process.env,
+    DATABASE_URL,
+    PORT: String(PORT),
+    APP_URL: BASE,
+    NODE_ENV: "production" as const,
+    REGISTRATION_MODE: "open",
+    BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+    S3_ENDPOINT: "",
   };
   if (!keep) {
     const admin = DATABASE_URL.replace(/\/[^/?]+_perf/, "/postgres");
@@ -266,9 +327,20 @@ async function main(): Promise<boolean> {
   }
   const migrated = spawnSync(process.execPath, ["scripts/migrate.ts"], { cwd: root, env, encoding: "utf8" });
   if (migrated.status !== 0) throw new Error(migrated.stdout + migrated.stderr);
-  const server = spawn(process.execPath, [".next/standalone/server.js"], { cwd: root, env, stdio: ["ignore", "ignore", "inherit"] });
+  const server = spawn(process.execPath, [".next/standalone/server.js"], {
+    cwd: root,
+    env,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   try {
-    for (let attempt = 0; !(await fetch(`${BASE}/api/ready`).then(({ ok }) => ok, () => false)); attempt++) {
+    for (
+      let attempt = 0;
+      !(await fetch(`${BASE}/api/ready`).then(
+        ({ ok }) => ok,
+        () => false,
+      ));
+      attempt++
+    ) {
       if (attempt > 60) throw new Error("Застосунок не став готовим за 30 с.");
       await sleep(500);
     }
@@ -298,9 +370,20 @@ async function main(): Promise<boolean> {
       if (wanted(name)) good = (await measure(neighbour, { name, address, limit: 150 })) && good;
     }
 
-    const audit = await owner.json<{ stock: unknown[]; saleTotals: number; salePayments: number; returnPayments: number; layers: number }>("GET", "/api/settings/integrity");
-    const consistent = audit.stock.length + audit.saleTotals + audit.salePayments + audit.returnPayments + audit.layers === 0;
-    console.log(consistent ? "✓ Облік сходиться: залишки, чеки, оплати й повернення" : `✘ Облік не сходиться: ${JSON.stringify(audit).slice(0, 300)}`);
+    const audit = await owner.json<{
+      stock: unknown[];
+      saleTotals: number;
+      salePayments: number;
+      returnPayments: number;
+      layers: number;
+    }>("GET", "/api/settings/integrity");
+    const consistent =
+      audit.stock.length + audit.saleTotals + audit.salePayments + audit.returnPayments + audit.layers === 0;
+    console.log(
+      consistent
+        ? "✓ Облік сходиться: залишки, чеки, оплати й повернення"
+        : `✘ Облік не сходиться: ${JSON.stringify(audit).slice(0, 300)}`,
+    );
     return good && consistent;
   } finally {
     server.kill();

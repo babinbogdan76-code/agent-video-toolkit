@@ -23,7 +23,12 @@ import type { InventoryItemRow } from "@/server/services/inventory";
 
 const nameOf = (item: InventoryItemRow): string => [item.product_name, variantLabel(item)].filter(Boolean).join(", ");
 const detailOf = (item: InventoryItemRow): string => [item.sku, item.storage_location].filter(Boolean).join(", ");
-const countable = (item: InventoryItemRow): Countable => ({ id: item.variant_id, name: nameOf(item), sku: item.sku, unit: item.unit });
+const countable = (item: InventoryItemRow): Countable => ({
+  id: item.variant_id,
+  name: nameOf(item),
+  sku: item.sku,
+  unit: item.unit,
+});
 
 interface CountListProps {
   countId: string;
@@ -37,7 +42,8 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
   const counting = useCounting(countId, items);
   const showCosts = useSession().can("costs.view");
   const [editing, setEditing] = useState<InventoryItemRow | null>(null);
-  const stateOf = (item: InventoryItemRow): CountState => counting.stateOf(item.variant_id) ?? { expected: item.expected_quantity, counted: item.counted_quantity };
+  const stateOf = (item: InventoryItemRow): CountState =>
+    counting.stateOf(item.variant_id) ?? { expected: item.expected_quantity, counted: item.counted_quantity };
 
   return (
     <>
@@ -45,7 +51,15 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
         <>
           <Rows className="lg:hidden">
             {items.map((item) => (
-              <CountRow key={item.variant_id} item={item} state={stateOf(item)} counting={counting} editable={editable} showCosts={showCosts} onEdit={() => setEditing(item)} />
+              <CountRow
+                key={item.variant_id}
+                item={item}
+                state={stateOf(item)}
+                counting={counting}
+                editable={editable}
+                showCosts={showCosts}
+                onEdit={() => setEditing(item)}
+              />
             ))}
           </Rows>
           <div className="hidden lg:block">
@@ -75,9 +89,21 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                       </TableCell>
                       <TableCell numeric>{formatQuantity(state.expected, item.unit)}</TableCell>
                       <TableCell numeric>
-                        {editable ? <CountCell key={state.counted ?? "none"} item={item} state={state} counting={counting} /> : state.counted === null ? "–" : formatQuantity(state.counted, item.unit)}
+                        {editable ? (
+                          <CountCell key={state.counted ?? "none"} item={item} state={state} counting={counting} />
+                        ) : state.counted === null ? (
+                          "–"
+                        ) : (
+                          formatQuantity(state.counted, item.unit)
+                        )}
                       </TableCell>
-                      <TableCell numeric>{state.counted === null ? "–" : <Difference expected={state.expected} counted={state.counted} unit={item.unit} />}</TableCell>
+                      <TableCell numeric>
+                        {state.counted === null ? (
+                          "–"
+                        ) : (
+                          <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
+                        )}
+                      </TableCell>
                       {showCosts && <TableCell numeric>{costOf(item, state)}</TableCell>}
                     </TableRow>
                   );
@@ -119,7 +145,21 @@ function costOf(item: InventoryItemRow, state: CountState): string {
   return fresh && item.difference_cost !== null ? formatMoney(item.difference_cost, "UAH", { sign: true }) : "…";
 }
 
-function CountRow({ item, state, counting, editable, showCosts, onEdit }: { item: InventoryItemRow; state: CountState; counting: Counting; editable: boolean; showCosts: boolean; onEdit: () => void }) {
+function CountRow({
+  item,
+  state,
+  counting,
+  editable,
+  showCosts,
+  onEdit,
+}: {
+  item: InventoryItemRow;
+  state: CountState;
+  counting: Counting;
+  editable: boolean;
+  showCosts: boolean;
+  onEdit: () => void;
+}) {
   const saving = counting.isSaving(item.variant_id);
   const expected = formatQuantity(state.expected, item.unit);
   const content = (
@@ -132,9 +172,13 @@ function CountRow({ item, state, counting, editable, showCosts, onEdit }: { item
       </span>
       {state.counted !== null && (
         <span className="shrink-0 text-right">
-          <span className="block font-semibold whitespace-nowrap tabular-nums">{formatQuantity(state.counted, item.unit)}</span>
+          <span className="block font-semibold whitespace-nowrap tabular-nums">
+            {formatQuantity(state.counted, item.unit)}
+          </span>
           <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
-          {showCosts && !dec(state.counted).equals(dec(state.expected)) && <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>}
+          {showCosts && !dec(state.counted).equals(dec(state.expected)) && (
+            <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>
+          )}
         </span>
       )}
     </>
@@ -142,12 +186,22 @@ function CountRow({ item, state, counting, editable, showCosts, onEdit }: { item
   if (!editable) return <li className="flex items-center gap-3 px-4 py-3">{content}</li>;
   return (
     <li className="flex items-center">
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left transition-colors last:pr-4 active:bg-accent">
+      <button
+        type="button"
+        onClick={onEdit}
+        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left transition-colors last:pr-4 active:bg-accent"
+      >
         {content}
       </button>
       {state.counted === null && (
         <span className="shrink-0 px-3">
-          <Button variant="outline" size="icon" disabled={saving} aria-label={`${nameOf(item)}: збігається з обліком, ${expected}`} onClick={() => void counting.count(countable(item), dec(state.expected).toFixed())}>
+          <Button
+            variant="outline"
+            size="icon"
+            disabled={saving}
+            aria-label={`${nameOf(item)}: збігається з обліком, ${expected}`}
+            onClick={() => void counting.count(countable(item), dec(state.expected).toFixed())}
+          >
             {saving ? <Spinner /> : <Check />}
           </Button>
         </span>

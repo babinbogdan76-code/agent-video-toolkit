@@ -24,7 +24,12 @@ export default async function InventoryReviewPage({ params, searchParams }: Page
   const ctx = await requirePage("inventory.count");
   const [{ id }, search] = await Promise.all([params, searchParams]);
   const query = inventoryItemsSchema.parse({ page: search.page, filter: "different" });
-  const { count, list } = await orNotFound(id, () => withTenant(ctx.tenantId, async (tx) => ({ count: await getInventory(tx, ctx, id), list: await listInventoryItems(tx, ctx, id, query) })));
+  const { count, list } = await orNotFound(id, () =>
+    withTenant(ctx.tenantId, async (tx) => ({
+      count: await getInventory(tx, ctx, id),
+      list: await listInventoryItems(tx, ctx, id, query),
+    })),
+  );
   if (count.status !== "IN_PROGRESS") redirect(`/inventory/${id}`);
   const { summary } = count;
   const pending = summary.items - summary.counted;
@@ -35,17 +40,32 @@ export default async function InventoryReviewPage({ params, searchParams }: Page
       <PageHeader title="Підсумок" back={{ href: `/inventory/${id}`, label: count.number }} />
       <Columns>
         <Stack className="max-xl:order-2">
-          <Section title="Розбіжності" description={list.total > 0 ? "Саме ці залишки зміняться після застосування" : undefined} flush={list.total > 0} className={list.total > 0 ? "[&>div:last-child]:border-0 [&>div:last-child]:bg-transparent" : undefined}>
+          <Section
+            title="Розбіжності"
+            description={list.total > 0 ? "Саме ці залишки зміняться після застосування" : undefined}
+            flush={list.total > 0}
+            className={list.total > 0 ? "[&>div:last-child]:border-0 [&>div:last-child]:bg-transparent" : undefined}
+          >
             {list.total > 0 ? (
               <>
                 <CountList countId={id} warehouseId={count.warehouse.id} items={list.items} editable={false} />
-                <Pagination pathname={`/inventory/${id}/review`} params={{}} page={query.page} pageSize={INVENTORY_PAGE_SIZE} total={list.total} />
+                <Pagination
+                  pathname={`/inventory/${id}/review`}
+                  params={{}}
+                  page={query.page}
+                  pageSize={INVENTORY_PAGE_SIZE}
+                  total={list.total}
+                />
               </>
             ) : (
               <EmptyState
                 icon={PartyPopper}
                 title={summary.counted > 0 ? "Усе пораховане збіглося з обліком" : "Ще нічого не пораховано"}
-                description={summary.counted > 0 ? "Залишки не зміняться, а інвентаризація збережеться в історії." : "Поверніться до підрахунку та запишіть фактичну кількість."}
+                description={
+                  summary.counted > 0
+                    ? "Залишки не зміняться, а інвентаризація збережеться в історії."
+                    : "Поверніться до підрахунку та запишіть фактичну кількість."
+                }
                 className="py-8"
               />
             )}
@@ -68,7 +88,11 @@ export default async function InventoryReviewPage({ params, searchParams }: Page
               Їхні залишки лишаться без змін.
             </Notice>
           )}
-          {!canApply && <Notice>Застосувати результати може керівник із дозволом на завершення інвентаризації. Пораховане вже збережено.</Notice>}
+          {!canApply && (
+            <Notice>
+              Застосувати результати може керівник із дозволом на завершення інвентаризації. Пораховане вже збережено.
+            </Notice>
+          )}
         </Stack>
       </Columns>
       <ApplyInventory countId={id} canApply={canApply} empty={summary.counted === 0} />

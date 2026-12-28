@@ -56,7 +56,8 @@ function contentSecurityPolicy(nonce: string, request: NextRequest): string {
 export const config = {
   matcher: [
     {
-      source: "/((?!api/|_next/static|_next/image|icons/|sw\\.js|offline\\.html|manifest\\.webmanifest|favicon\\.ico).*)",
+      source:
+        "/((?!api/|_next/static|_next/image|icons/|sw\\.js|offline\\.html|manifest\\.webmanifest|favicon\\.ico).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

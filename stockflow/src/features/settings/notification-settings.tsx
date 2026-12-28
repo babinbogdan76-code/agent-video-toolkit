@@ -10,9 +10,21 @@ import { REMINDER_LABELS } from "@/lib/labels";
 import { type NotificationSettingsInput, notificationSettingsSchema } from "@/lib/schemas/settings";
 
 const TYPES = [
-  { name: "notifyOutOfStock", label: "Товар закінчився", hint: "Залишок на всіх складах разом став нульовим або від'ємним" },
-  { name: "notifyLowStock", label: "Низький залишок", hint: "Залишок опустився до мінімального, вказаного в картці товару" },
-  { name: "notifySlowMoving", label: "Товар довго не продається", hint: "Є на складі, але продажів давно немає. Коли таких товарів багато, прийде одне спільне сповіщення" },
+  {
+    name: "notifyOutOfStock",
+    label: "Товар закінчився",
+    hint: "Залишок на всіх складах разом став нульовим або від'ємним",
+  },
+  {
+    name: "notifyLowStock",
+    label: "Низький залишок",
+    hint: "Залишок опустився до мінімального, вказаного в картці товару",
+  },
+  {
+    name: "notifySlowMoving",
+    label: "Товар довго не продається",
+    hint: "Є на складі, але продажів давно немає. Коли таких товарів багато, прийде одне спільне сповіщення",
+  },
   { name: "notifyPurchases", label: "Закупівлю отримано", hint: undefined },
   { name: "notifyInventory", label: "Інвентаризацію завершено", hint: undefined },
   { name: "notifyFailures", label: "Помилки операцій", hint: "Важлива дія не виконалася через збій сервера" },
@@ -37,14 +49,25 @@ export function NotificationSettings({ values }: { values: NotificationSettingsI
       </Section>
       <Section title="Як часто">
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField form={form} name="reminderFrequency" label="Поки проблему не вирішено" hint="Стосується залишків і товарів, що довго не продаються.">
+          <SelectField
+            form={form}
+            name="reminderFrequency"
+            label="Поки проблему не вирішено"
+            hint="Стосується залишків і товарів, що довго не продаються."
+          >
             {Object.entries(REMINDER_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
           </SelectField>
-          <NumberField form={form} name="slowMovingDays" label="«Довго не продається» означає" inputMode="numeric" suffix="днів" />
+          <NumberField
+            form={form}
+            name="slowMovingDays"
+            label="«Довго не продається» означає"
+            inputMode="numeric"
+            suffix="днів"
+          />
         </div>
       </Section>
     </SettingsForm>

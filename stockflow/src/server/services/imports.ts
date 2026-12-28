@@ -3,7 +3,15 @@ import { type Prisma } from "@/generated/prisma/client";
 import { dec, roundCost } from "@/lib/decimal";
 import { type Currency, type RateTable, rateOf } from "@/lib/domain/currency";
 import {
-  IMPORT_FIELDS, type ImportField, type ImportMapping, type ImportRow, hasAttributes, markFileDuplicates, parseRows, suggestMapping, variantKey,
+  IMPORT_FIELDS,
+  type ImportField,
+  type ImportMapping,
+  type ImportRow,
+  hasAttributes,
+  markFileDuplicates,
+  parseRows,
+  suggestMapping,
+  variantKey,
 } from "@/lib/domain/product-import";
 import { variantLabel } from "@/lib/format";
 import { newId } from "@/lib/id";
@@ -25,10 +33,12 @@ const CHUNK = 500;
 const PAGE_SIZE = 50;
 const COST_FIELDS: readonly ImportField[] = ["purchasePrice", "purchaseCurrency"];
 
-const chunks = <T>(items: readonly T[], size = CHUNK): T[][] => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+const chunks = <T>(items: readonly T[], size = CHUNK): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
 /** Поля, доступні користувачеві: закупівельні ціни може завантажити лише той, хто має право їх бачити. */
-const allowedFields = (ctx: RequestContext) => IMPORT_FIELDS.filter((field) => can(ctx, "costs.view") || !COST_FIELDS.includes(field.key));
+const allowedFields = (ctx: RequestContext) =>
+  IMPORT_FIELDS.filter((field) => can(ctx, "costs.view") || !COST_FIELDS.includes(field.key));
 
 const allowedMapping = (ctx: RequestContext, mapping: ImportMapping): ImportMapping => {
   const keys = new Set(allowedFields(ctx).map((field) => field.key));
@@ -44,14 +54,25 @@ export async function uploadImport(ctx: RequestContext, file: Uint8Array, fileNa
     (tx) =>
       tx.importJob.create({
         data: {
-          tenantId: ctx.tenantId, fileName: fileName.slice(0, 200), columns: table.columns, rows: table.rows, rowsTotal: table.rows.length, mapping, createdById: ctx.userId,
+          tenantId: ctx.tenantId,
+          fileName: fileName.slice(0, 200),
+          columns: table.columns,
+          rows: table.rows,
+          rowsTotal: table.rows.length,
+          mapping,
+          createdById: ctx.userId,
         },
         select: { id: true },
       }),
     { timeout: 30_000 },
   );
   return {
-    id: job.id, fileName, columns: table.columns, sample: table.rows.slice(0, 3), rowsTotal: table.rows.length, mapping,
+    id: job.id,
+    fileName,
+    columns: table.columns,
+    sample: table.rows.slice(0, 3),
+    rowsTotal: table.rows.length,
+    mapping,
     fields: allowedFields(ctx).map(({ key, label, hint }) => ({ key, label, hint })),
   };
 }
@@ -104,11 +125,23 @@ interface PlannedRow extends ImportRow {
 interface Plan {
   rows: PlannedRow[];
   rates: RateTable;
-  counts: { created: number; variants: number; updated: number; same: number; errors: number; quantity: number; withoutPrice: number; categories: string[]; suppliers: string[] };
+  counts: {
+    created: number;
+    variants: number;
+    updated: number;
+    same: number;
+    errors: number;
+    quantity: number;
+    withoutPrice: number;
+    categories: string[];
+    suppliers: string[];
+  };
 }
 
 async function loadCandidates(tx: Tx, ctx: RequestContext, rows: ImportRow[]): Promise<Candidate[]> {
-  const unique = (values: (string | null)[]): string[] => [...new Set(values.filter((value): value is string => Boolean(value)))];
+  const unique = (values: (string | null)[]): string[] => [
+    ...new Set(values.filter((value): value is string => Boolean(value))),
+  ];
   return tx.$queryRaw<Candidate[]>`
     SELECT v.id, v.product_id, v.sku, v.barcode, v.color, v.size, v.model, v.configuration, v.purchase_price, v.purchase_currency::text AS purchase_currency,
       v.sale_price, v.sale_currency::text AS sale_currency, v.min_stock, v.weight_kg, v.storage_location, (v.archived_at IS NOT NULL OR p.archived_at IS NOT NULL) AS archived,
@@ -126,8 +159,10 @@ async function loadCandidates(tx: Tx, ctx: RequestContext, rows: ImportRow[]): P
 
 const productFields = ["name", "category", "supplier", "unit", "description", "notes"] as const;
 
-const categoryPath = (row: Pick<ImportRow, "category" | "subcategory">): string | null => (row.category ? [row.category, row.subcategory].filter(Boolean).join(" / ") : null);
-const productValue = (row: ImportRow, field: (typeof productFields)[number]): string | null => (field === "category" ? categoryPath(row) : row[field] || null);
+const categoryPath = (row: Pick<ImportRow, "category" | "subcategory">): string | null =>
+  row.category ? [row.category, row.subcategory].filter(Boolean).join(" / ") : null;
+const productValue = (row: ImportRow, field: (typeof productFields)[number]): string | null =>
+  field === "category" ? categoryPath(row) : row[field] || null;
 const labelOf = (field: ImportField): string => IMPORT_FIELDS.find((item) => item.key === field)!.label;
 
 /**
@@ -143,12 +178,18 @@ async function analyze(tx: Tx, ctx: RequestContext, rawRows: string[][], mapping
   const bySku = new Map(candidates.map((item) => [normalizeSearch(item.sku), item]));
   const byBarcode = new Map(candidates.filter((item) => item.barcode).map((item) => [item.barcode!, item]));
   const byName = new Map<string, Candidate[]>();
-  for (const item of candidates) if (!item.archived) byName.set(normalizeSearch(item.name), [...(byName.get(normalizeSearch(item.name)) ?? []), item]);
+  for (const item of candidates)
+    if (!item.archived)
+      byName.set(normalizeSearch(item.name), [...(byName.get(normalizeSearch(item.name)) ?? []), item]);
 
   const categories = new Set(
-    (await tx.category.findMany({ select: { name: true, parent: { select: { name: true } } } })).map((c) => normalizeSearch(c.parent ? `${c.parent.name} / ${c.name}` : c.name)),
+    (await tx.category.findMany({ select: { name: true, parent: { select: { name: true } } } })).map((c) =>
+      normalizeSearch(c.parent ? `${c.parent.name} / ${c.name}` : c.name),
+    ),
   );
-  const suppliers = new Set((await tx.supplier.findMany({ select: { name: true } })).map((s) => normalizeSearch(s.name)));
+  const suppliers = new Set(
+    (await tx.supplier.findMany({ select: { name: true } })).map((s) => normalizeSearch(s.name)),
+  );
   const newCategories = new Map<string, string>();
   const newSuppliers = new Map<string, string>();
 
@@ -158,13 +199,25 @@ async function analyze(tx: Tx, ctx: RequestContext, rawRows: string[][], mapping
     const siblings = byName.get(normalizeSearch(row.name)) ?? [];
     const named = siblings.find((item) => variantKey(item) === variantKey(row));
     const match = sku ?? barcode ?? named ?? null;
-    if (sku && barcode && sku.id !== barcode.id) row.errors.push(`Артикул належить товару «${sku.name}», а штрихкод товару «${barcode.name}»`);
+    if (sku && barcode && sku.id !== barcode.id)
+      row.errors.push(`Артикул належить товару «${sku.name}», а штрихкод товару «${barcode.name}»`);
     if (match?.archived) row.errors.push(`Товар «${match.name}» в архіві. Спочатку відновіть його`);
     if (!match && siblings.length > 0) {
-      if (!hasAttributes(row)) row.errors.push("Товар із такою назвою має варіанти. Вкажіть колір, розмір, модель, комплектацію або артикул");
-      else if (siblings.some((item) => !hasAttributes(item))) row.errors.push("Товар із такою назвою вже є і не має варіантів. Вкажіть його артикул або опишіть варіант у картці");
+      if (!hasAttributes(row))
+        row.errors.push("Товар із такою назвою має варіанти. Вкажіть колір, розмір, модель, комплектацію або артикул");
+      else if (siblings.some((item) => !hasAttributes(item)))
+        row.errors.push(
+          "Товар із такою назвою вже є і не має варіантів. Вкажіть його артикул або опишіть варіант у картці",
+        );
     }
-    return { ...row, action: "error", match: match ?? (row.name ? (siblings[0] ?? null) : null), exact: match !== null, changes: [], info: [] };
+    return {
+      ...row,
+      action: "error",
+      match: match ?? (row.name ? (siblings[0] ?? null) : null),
+      exact: match !== null,
+      changes: [],
+      info: [],
+    };
   });
 
   // Рядки одного товару мають однаково описувати сам товар: інакше незрозуміло, яке значення правильне.
@@ -175,7 +228,11 @@ async function analyze(tx: Tx, ctx: RequestContext, rawRows: string[][], mapping
   }
   for (const group of groups.values()) {
     if (group.length > 1 && !group[0]!.match) {
-      for (const row of group) if (!hasAttributes(row)) row.errors.push("Кілька рядків мають цю назву. Вкажіть, чим відрізняється варіант: колір, розмір, модель або комплектація");
+      for (const row of group)
+        if (!hasAttributes(row))
+          row.errors.push(
+            "Кілька рядків мають цю назву. Вкажіть, чим відрізняється варіант: колір, розмір, модель або комплектація",
+          );
     }
     for (const field of productFields) {
       const first = group.find((row) => productValue(row, field) !== null);
@@ -192,25 +249,48 @@ async function analyze(tx: Tx, ctx: RequestContext, rawRows: string[][], mapping
   for (const row of rows) {
     const { match, exact } = row;
     const unit = row.unit ?? match?.unit ?? "PCS";
-    if (!exact && row.quantity && !UNIT_INFO[unit].fractional && !dec(row.quantity).isInteger()) row.errors.push(`Кількість: ${UNIT_INFO[unit].short} обліковується цілими одиницями`);
+    if (!exact && row.quantity && !UNIT_INFO[unit].fractional && !dec(row.quantity).isInteger())
+      row.errors.push(`Кількість: ${UNIT_INFO[unit].short} обліковується цілими одиницями`);
     const currency = row.purchaseCurrency ?? "UAH";
-    if (!exact && showCosts && row.quantity && row.purchasePrice && currency !== ctx.settings.baseCurrency && !dec(rates[currency]).greaterThan(0)) {
+    if (
+      !exact &&
+      showCosts &&
+      row.quantity &&
+      row.purchasePrice &&
+      currency !== ctx.settings.baseCurrency &&
+      !dec(rates[currency]).greaterThan(0)
+    ) {
       row.errors.push(`Не вказано курс ${currency}. Додайте його в налаштуваннях`);
     }
-    if (row.supplier && !suppliers.has(normalizeSearch(row.supplier)) && !can(ctx, "suppliers.manage")) row.errors.push(`Постачальника «${row.supplier}» немає, а створювати постачальників вам не дозволено`);
-    if (match && row.unit && row.unit !== match.unit && match.has_movements) row.errors.push("Одиницю виміру не можна змінити: за товаром уже є операції");
+    if (row.supplier && !suppliers.has(normalizeSearch(row.supplier)) && !can(ctx, "suppliers.manage"))
+      row.errors.push(`Постачальника «${row.supplier}» немає, а створювати постачальників вам не дозволено`);
+    if (match && row.unit && row.unit !== match.unit && match.has_movements)
+      row.errors.push("Одиницю виміру не можна змінити: за товаром уже є операції");
     row.changes = match ? changesFor(row, match, showCosts, exact) : [];
-    if (!exact && row.salePrice === null) row.info.push("Ціни продажу немає: товар матиме ціну 0, вкажіть її до першого продажу");
+    if (!exact && row.salePrice === null)
+      row.info.push("Ціни продажу немає: товар матиме ціну 0, вкажіть її до першого продажу");
     if (exact && row.quantity) row.info.push("Кількість не зміниться: для цього є коригування та інвентаризація");
-    row.action = row.errors.length > 0 ? "error" : !match ? "create" : !exact ? "variant" : row.changes.length > 0 ? "update" : "same";
+    row.action =
+      row.errors.length > 0
+        ? "error"
+        : !match
+          ? "create"
+          : !exact
+            ? "variant"
+            : row.changes.length > 0
+              ? "update"
+              : "same";
     if (row.action === "error" || row.action === "same") continue;
-    if (row.category && !categories.has(normalizeSearch(categoryPath(row)!))) newCategories.set(normalizeSearch(categoryPath(row)!), categoryPath(row)!);
-    if (row.supplier && !suppliers.has(normalizeSearch(row.supplier))) newSuppliers.set(normalizeSearch(row.supplier), row.supplier);
+    if (row.category && !categories.has(normalizeSearch(categoryPath(row)!)))
+      newCategories.set(normalizeSearch(categoryPath(row)!), categoryPath(row)!);
+    if (row.supplier && !suppliers.has(normalizeSearch(row.supplier)))
+      newSuppliers.set(normalizeSearch(row.supplier), row.supplier);
   }
 
   const created = new Set(rows.filter((row) => row.action === "create").map((row) => normalizeSearch(row.name)));
   return {
-    rows, rates,
+    rows,
+    rates,
     counts: {
       created: created.size,
       variants: rows.filter((row) => row.action === "create" || row.action === "variant").length,
@@ -218,8 +298,11 @@ async function analyze(tx: Tx, ctx: RequestContext, rawRows: string[][], mapping
       same: rows.filter((row) => row.action === "same").length,
       errors: rows.filter((row) => row.action === "error").length,
       quantity: rows.filter((row) => (row.action === "create" || row.action === "variant") && row.quantity).length,
-      withoutPrice: rows.filter((row) => (row.action === "create" || row.action === "variant") && row.salePrice === null).length,
-      categories: [...newCategories.values()], suppliers: [...newSuppliers.values()],
+      withoutPrice: rows.filter(
+        (row) => (row.action === "create" || row.action === "variant") && row.salePrice === null,
+      ).length,
+      categories: [...newCategories.values()],
+      suppliers: [...newSuppliers.values()],
     },
   };
 }
@@ -236,8 +319,10 @@ function changesFor(row: ImportRow, current: Candidate, showCosts: boolean, incl
   compare("name", current.name, row.name || null);
   const path = current.category_name ? [current.parent_name, current.category_name].filter(Boolean).join(" / ") : null;
   const nextPath = categoryPath(row);
-  if (nextPath && normalizeSearch(nextPath) !== normalizeSearch(path ?? "")) changes.push({ field: "category", before: path, after: nextPath });
-  if (row.supplier && normalizeSearch(row.supplier) !== normalizeSearch(current.supplier_name ?? "")) changes.push({ field: "supplier", before: current.supplier_name, after: row.supplier });
+  if (nextPath && normalizeSearch(nextPath) !== normalizeSearch(path ?? ""))
+    changes.push({ field: "category", before: path, after: nextPath });
+  if (row.supplier && normalizeSearch(row.supplier) !== normalizeSearch(current.supplier_name ?? ""))
+    changes.push({ field: "supplier", before: current.supplier_name, after: row.supplier });
   compare("unit", current.unit, row.unit);
   compare("description", current.description, row.description);
   compare("notes", current.notes, row.notes);
@@ -247,7 +332,8 @@ function changesFor(row: ImportRow, current: Candidate, showCosts: boolean, incl
   for (const field of ["color", "size", "model", "configuration"] as const) compare(field, current[field], row[field]);
   if (showCosts) {
     compare("purchasePrice", text(current.purchase_price), row.purchasePrice, true);
-    if (row.purchasePrice !== null || current.purchase_price !== null) compare("purchaseCurrency", current.purchase_currency, row.purchaseCurrency);
+    if (row.purchasePrice !== null || current.purchase_price !== null)
+      compare("purchaseCurrency", current.purchase_currency, row.purchaseCurrency);
   }
   compare("salePrice", text(current.sale_price), row.salePrice, true);
   compare("saleCurrency", current.sale_currency, row.saleCurrency);
@@ -265,7 +351,11 @@ async function findJob(tx: Tx, ctx: RequestContext, id: string) {
   return job;
 }
 
-export async function previewImport(ctx: RequestContext, id: string, input: { mapping: ImportMapping; filter: ImportRowFilter; page: number }) {
+export async function previewImport(
+  ctx: RequestContext,
+  id: string,
+  input: { mapping: ImportMapping; filter: ImportRowFilter; page: number },
+) {
   assertCan(ctx, "data.import");
   return withTenant(
     ctx.tenantId,
@@ -273,23 +363,42 @@ export async function previewImport(ctx: RequestContext, id: string, input: { ma
       const job = await findJob(tx, ctx, id);
       const mapping = allowedMapping(ctx, input.mapping);
       const width = (job.columns as string[]).length;
-      if (Object.values(mapping).some((column) => column >= width)) throw invalid("Стовпця з таким номером немає у файлі.");
+      if (Object.values(mapping).some((column) => column >= width))
+        throw invalid("Стовпця з таким номером немає у файлі.");
       const plan = await analyze(tx, ctx, job.rows as string[][], mapping);
       await tx.importJob.update({ where: { id }, data: { mapping, status: "VALIDATED" }, select: { id: true } });
       const visible = plan.rows.filter(
         (row) =>
           input.filter === "all" ||
-          (input.filter === "errors" ? row.action === "error" : input.filter === "new" ? row.action === "create" || row.action === "variant" : row.action === "update" || row.action === "same"),
+          (input.filter === "errors"
+            ? row.action === "error"
+            : input.filter === "new"
+              ? row.action === "create" || row.action === "variant"
+              : row.action === "update" || row.action === "same"),
       );
       return json({
         counts: plan.counts,
         total: visible.length,
         pageSize: PAGE_SIZE,
         rows: visible.slice((input.page - 1) * PAGE_SIZE, input.page * PAGE_SIZE).map((row) => ({
-          line: row.line, action: row.action, name: row.name, variant: variantLabel(row), sku: row.sku, barcode: row.barcode, category: categoryPath(row), supplier: row.supplier,
-          purchasePrice: row.purchasePrice, purchaseCurrency: row.purchaseCurrency ?? "UAH", salePrice: row.salePrice, saleCurrency: row.saleCurrency ?? "UAH", quantity: row.quantity,
-          unit: row.unit ?? row.match?.unit ?? "PCS", existing: row.match ? { name: row.match.name, sku: row.match.sku } : null,
-          changes: row.action === "update" || row.action === "variant" ? row.changes : [], errors: row.errors, info: row.info,
+          line: row.line,
+          action: row.action,
+          name: row.name,
+          variant: variantLabel(row),
+          sku: row.sku,
+          barcode: row.barcode,
+          category: categoryPath(row),
+          supplier: row.supplier,
+          purchasePrice: row.purchasePrice,
+          purchaseCurrency: row.purchaseCurrency ?? "UAH",
+          salePrice: row.salePrice,
+          saleCurrency: row.saleCurrency ?? "UAH",
+          quantity: row.quantity,
+          unit: row.unit ?? row.match?.unit ?? "PCS",
+          existing: row.match ? { name: row.match.name, sku: row.match.sku } : null,
+          changes: row.action === "update" || row.action === "variant" ? row.changes : [],
+          errors: row.errors,
+          info: row.info,
         })),
       });
     },
@@ -310,28 +419,55 @@ export async function commitImport(ctx: RequestContext, id: string, input: Impor
         const plan = await analyze(tx, ctx, job.rows as string[][], job.mapping as ImportMapping);
         const { expected } = input;
         const now = plan.counts;
-        if (now.created !== expected.created || now.variants !== expected.variants || now.updated !== expected.updated || now.errors !== expected.errors) {
+        if (
+          now.created !== expected.created ||
+          now.variants !== expected.variants ||
+          now.updated !== expected.updated ||
+          now.errors !== expected.errors
+        ) {
           throw conflict("Каталог змінився, поки ви переглядали файл. Перегляньте результат ще раз.");
         }
         const inserted = plan.rows.filter((row) => row.action === "create" || row.action === "variant");
         const updated = input.existing === "update" ? plan.rows.filter((row) => row.action === "update") : [];
-        if (inserted.length === 0 && updated.length === 0) throw invalid("Завантажувати нічого: у файлі немає нових товарів або змін.");
+        if (inserted.length === 0 && updated.length === 0)
+          throw invalid("Завантажувати нічого: у файлі немає нових товарів або змін.");
 
         const references = await ensureReferences(tx, ctx, [...inserted, ...updated]);
-        await updateProducts(tx, [...updated, ...inserted.filter((row) => row.action === "variant" && input.existing === "update")], references);
+        await updateProducts(
+          tx,
+          [...updated, ...inserted.filter((row) => row.action === "variant" && input.existing === "update")],
+          references,
+        );
         await updateVariants(tx, updated);
         const stocked = await insertRows(tx, ctx, inserted, references, plan.rates);
 
         const result = {
-          created: now.created, variants: inserted.length, updated: updated.length, skipped: now.same + (input.existing === "skip" ? now.updated : 0), errors: now.errors, stocked,
-          categories: references.createdCategories, suppliers: references.createdSuppliers,
+          created: now.created,
+          variants: inserted.length,
+          updated: updated.length,
+          skipped: now.same + (input.existing === "skip" ? now.updated : 0),
+          errors: now.errors,
+          stocked,
+          categories: references.createdCategories,
+          suppliers: references.createdSuppliers,
         };
         // Вміст файлу більше не потрібен: зберігається лише підсумок.
-        await tx.importJob.update({ where: { id }, data: { status: "COMPLETED", completedAt: new Date(), result, rows: [] }, select: { id: true } });
+        await tx.importJob.update({
+          where: { id },
+          data: { status: "COMPLETED", completedAt: new Date(), result, rows: [] },
+          select: { id: true },
+        });
         await audit(tx, ctx, {
-          action: "import.products", entityType: "import", entityId: id,
+          action: "import.products",
+          entityType: "import",
+          entityId: id,
           summary: `Імпорт «${job.fileName}»: нових товарів ${result.created}, варіантів ${result.variants}, оновлено ${result.updated}`,
-          changes: { ...result, updates: updated.slice(0, 200).map((row) => ({ sku: row.match!.sku, changes: row.changes.map((change) => ({ ...change })) })) },
+          changes: {
+            ...result,
+            updates: updated
+              .slice(0, 200)
+              .map((row) => ({ sku: row.match!.sku, changes: row.changes.map((change) => ({ ...change })) })),
+          },
         });
         return result;
       }),
@@ -351,7 +487,8 @@ interface References {
 async function ensureReferences(tx: Tx, ctx: RequestContext, rows: PlannedRow[]): Promise<References> {
   const categories = new Map<string, string>();
   const key = (parentId: string | null, name: string): string => `${parentId ?? ""}|${normalizeSearch(name)}`;
-  for (const category of await tx.category.findMany({ select: { id: true, name: true, parentId: true } })) categories.set(key(category.parentId, category.name), category.id);
+  for (const category of await tx.category.findMany({ select: { id: true, name: true, parentId: true } }))
+    categories.set(key(category.parentId, category.name), category.id);
   let createdCategories = 0;
   const ensureCategory = async (parentId: string | null, name: string): Promise<string> => {
     const known = categories.get(key(parentId, name));
@@ -361,7 +498,9 @@ async function ensureReferences(tx: Tx, ctx: RequestContext, rows: PlannedRow[])
     createdCategories += 1;
     return id;
   };
-  const suppliers = new Map((await tx.supplier.findMany({ select: { id: true, name: true } })).map((s) => [normalizeSearch(s.name), s.id]));
+  const suppliers = new Map(
+    (await tx.supplier.findMany({ select: { id: true, name: true } })).map((s) => [normalizeSearch(s.name), s.id]),
+  );
   let createdSuppliers = 0;
   for (const row of rows) {
     if (row.category) {
@@ -369,7 +508,10 @@ async function ensureReferences(tx: Tx, ctx: RequestContext, rows: PlannedRow[])
       if (row.subcategory) await ensureCategory(parent, row.subcategory);
     }
     if (row.supplier && !suppliers.has(normalizeSearch(row.supplier))) {
-      const { id } = await tx.supplier.create({ data: { tenantId: ctx.tenantId, name: row.supplier }, select: { id: true } });
+      const { id } = await tx.supplier.create({
+        data: { tenantId: ctx.tenantId, name: row.supplier },
+        select: { id: true },
+      });
       suppliers.set(normalizeSearch(row.supplier), id);
       createdSuppliers += 1;
     }
@@ -381,11 +523,19 @@ async function ensureReferences(tx: Tx, ctx: RequestContext, rows: PlannedRow[])
       return row.subcategory ? (categories.get(key(parent, row.subcategory)) ?? null) : parent;
     },
     supplierId: (row) => (row.supplier ? (suppliers.get(normalizeSearch(row.supplier)) ?? null) : null),
-    createdCategories, createdSuppliers,
+    createdCategories,
+    createdSuppliers,
   };
 }
 
-const PRODUCT_LEVEL: ReadonlySet<ImportField> = new Set(["name", "category", "supplier", "unit", "description", "notes"]);
+const PRODUCT_LEVEL: ReadonlySet<ImportField> = new Set([
+  "name",
+  "category",
+  "supplier",
+  "unit",
+  "description",
+  "notes",
+]);
 
 type Values = Partial<Record<ImportField, string | null>>;
 
@@ -395,7 +545,9 @@ async function updateProducts(tx: Tx, rows: PlannedRow[], references: References
   for (const row of rows) {
     const values = byProduct.get(row.match!.product_id) ?? {};
     for (const { field, after } of row.changes) {
-      if (PRODUCT_LEVEL.has(field)) values[field] = field === "category" ? references.categoryId(row) : field === "supplier" ? references.supplierId(row) : after;
+      if (PRODUCT_LEVEL.has(field))
+        values[field] =
+          field === "category" ? references.categoryId(row) : field === "supplier" ? references.supplierId(row) : after;
     }
     byProduct.set(row.match!.product_id, values);
   }
@@ -412,7 +564,12 @@ async function updateProducts(tx: Tx, rows: PlannedRow[], references: References
 
 async function updateVariants(tx: Tx, rows: PlannedRow[]): Promise<void> {
   const changed = rows
-    .map((row) => ({ id: row.match!.id, values: Object.fromEntries(row.changes.filter(({ field }) => !PRODUCT_LEVEL.has(field)).map(({ field, after }) => [field, after])) as Values }))
+    .map((row) => ({
+      id: row.match!.id,
+      values: Object.fromEntries(
+        row.changes.filter(({ field }) => !PRODUCT_LEVEL.has(field)).map(({ field, after }) => [field, after]),
+      ) as Values,
+    }))
     .filter(({ values }) => Object.keys(values).length > 0);
   for (const part of chunks(changed)) {
     const column = (field: ImportField): (string | null)[] => part.map(({ values }) => values[field] ?? null);
@@ -431,14 +588,25 @@ async function updateVariants(tx: Tx, rows: PlannedRow[]): Promise<void> {
 }
 
 /** Нові товари, варіанти та їхні початкові залишки. Повертає кількість позицій, оприбуткованих на склад. */
-async function insertRows(tx: Tx, ctx: RequestContext, rows: PlannedRow[], references: References, rates: RateTable): Promise<number> {
+async function insertRows(
+  tx: Tx,
+  ctx: RequestContext,
+  rows: PlannedRow[],
+  references: References,
+  rates: RateTable,
+): Promise<number> {
   if (rows.length === 0) return 0;
   const showCosts = can(ctx, "costs.view");
   const products = new Map<string, Prisma.ProductCreateManyInput & { id: string }>();
   for (const row of rows) {
     if (row.action !== "create") continue;
     const key = normalizeSearch(row.name);
-    const product = products.get(key) ?? { id: newId(), tenantId: ctx.tenantId, createdById: ctx.userId, name: row.name };
+    const product = products.get(key) ?? {
+      id: newId(),
+      tenantId: ctx.tenantId,
+      createdById: ctx.userId,
+      name: row.name,
+    };
     product.categoryId ??= references.categoryId(row);
     product.supplierId ??= references.supplierId(row);
     product.unit ??= row.unit ?? undefined;
@@ -455,9 +623,23 @@ async function insertRows(tx: Tx, ctx: RequestContext, rows: PlannedRow[], refer
     const sortOrder = orders.get(productId) ?? (row.match ? 1000 : 0);
     orders.set(productId, sortOrder + 1);
     return {
-      id: newId(), tenantId: ctx.tenantId, productId, sku: skus[index]!, barcode: row.barcode, color: row.color, size: row.size, model: row.model, configuration: row.configuration,
-      purchasePrice: showCosts ? row.purchasePrice : null, purchaseCurrency: (showCosts ? row.purchaseCurrency : null) ?? ("UAH" as const), salePrice: row.salePrice ?? "0",
-      saleCurrency: row.saleCurrency ?? ("UAH" as const), minStock: row.minStock ?? "0", weightKg: row.weightKg, storageLocation: row.storageLocation, sortOrder,
+      id: newId(),
+      tenantId: ctx.tenantId,
+      productId,
+      sku: skus[index]!,
+      barcode: row.barcode,
+      color: row.color,
+      size: row.size,
+      model: row.model,
+      configuration: row.configuration,
+      purchasePrice: showCosts ? row.purchasePrice : null,
+      purchaseCurrency: (showCosts ? row.purchaseCurrency : null) ?? ("UAH" as const),
+      salePrice: row.salePrice ?? "0",
+      saleCurrency: row.saleCurrency ?? ("UAH" as const),
+      minStock: row.minStock ?? "0",
+      weightKg: row.weightKg,
+      storageLocation: row.storageLocation,
+      sortOrder,
     };
   });
   for (const part of chunks(variants)) await tx.productVariant.createMany({ data: part });
@@ -466,8 +648,24 @@ async function insertRows(tx: Tx, ctx: RequestContext, rows: PlannedRow[], refer
   const lines = rows.flatMap((row, index): StockLine[] => {
     if (!row.quantity) return [];
     const quantity = dec(row.quantity);
-    const cost = showCosts && row.purchasePrice ? roundCost(dec(row.purchasePrice).times(rateOf(rates, row.purchaseCurrency ?? "UAH")).times(quantity)) : dec(0);
-    return [{ warehouseId: warehouse.id, variantId: variants[index]!.id, type: "RECEIPT", quantity, cost, reason: "Початковий залишок (імпорт)" }];
+    const cost =
+      showCosts && row.purchasePrice
+        ? roundCost(
+            dec(row.purchasePrice)
+              .times(rateOf(rates, row.purchaseCurrency ?? "UAH"))
+              .times(quantity),
+          )
+        : dec(0);
+    return [
+      {
+        warehouseId: warehouse.id,
+        variantId: variants[index]!.id,
+        type: "RECEIPT",
+        quantity,
+        cost,
+        reason: "Початковий залишок (імпорт)",
+      },
+    ];
   });
   await applyStock(tx, ctx, { referenceType: "IMPORT" }, lines);
   return lines.length;

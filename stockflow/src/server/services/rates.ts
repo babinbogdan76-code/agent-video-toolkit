@@ -31,7 +31,13 @@ export async function updateRates(ctx: RequestContext, input: z.output<typeof ra
     const after = await loadRates(tx, ctx);
     const changes = diffFields(before as Record<string, unknown>, after as Record<string, unknown>);
     if (changes) {
-      await audit(tx, ctx, { action: "settings.rates", entityType: "settings", entityId: ctx.tenantId, summary: "Оновлено курси валют", changes });
+      await audit(tx, ctx, {
+        action: "settings.rates",
+        entityType: "settings",
+        entityId: ctx.tenantId,
+        summary: "Оновлено курси валют",
+        changes,
+      });
     }
     return { ok: true };
   });

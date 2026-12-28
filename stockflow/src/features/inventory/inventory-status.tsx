@@ -26,12 +26,23 @@ export function CountProgress({ counted, items }: { counted: number; items: numb
     <div>
       <p className="flex items-baseline justify-between gap-3 text-sm">
         <span>
-          Пораховано <b className="font-semibold tabular-nums">{counted}</b> із <span className="tabular-nums">{items}</span>
+          Пораховано <b className="font-semibold tabular-nums">{counted}</b> із{" "}
+          <span className="tabular-nums">{items}</span>
         </span>
         <span className="text-xs text-muted-foreground tabular-nums">{percent} %</span>
       </p>
-      <div role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Пораховано товарів" className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
-        <span className="block h-full rounded-full bg-foreground transition-[width] duration-300" style={{ width: `${percent}%` }} />
+      <div
+        role="progressbar"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Пораховано товарів"
+        className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary"
+      >
+        <span
+          className="block h-full rounded-full bg-foreground transition-[width] duration-300"
+          style={{ width: `${percent}%` }}
+        />
       </div>
     </div>
   );

@@ -6,7 +6,11 @@ type Level = "info" | "warn" | "error";
  * Структурований журнал: один рядок JSON на подію, Railway розбирає його автоматично.
  * Сюди передаються лише технічні поля. Тіла запитів, імена, адреси пошти, паролі та суми не записуються.
  */
-function write(level: Level, message: string, fields: Record<string, string | number | boolean | undefined> = {}): void {
+function write(
+  level: Level,
+  message: string,
+  fields: Record<string, string | number | boolean | undefined> = {},
+): void {
   const line = JSON.stringify({ level, message, time: new Date().toISOString(), ...fields });
   if (level === "error") console.error(line);
   else console.warn(line);
@@ -24,7 +28,11 @@ export function describeError(error: unknown): { error: string; stack?: string }
   const lines = clean(error.stack ?? "").split("\n");
   return {
     error: clean(`${error.name}: ${error.message}`).slice(0, 600),
-    stack: lines.filter((line) => line.trimStart().startsWith("at ")).slice(0, 12).join("\n") || undefined,
+    stack:
+      lines
+        .filter((line) => line.trimStart().startsWith("at "))
+        .slice(0, 12)
+        .join("\n") || undefined,
   };
 }
 
