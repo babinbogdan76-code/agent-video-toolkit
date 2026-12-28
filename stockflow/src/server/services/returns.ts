@@ -66,6 +66,7 @@ export async function createReturn(ctx: RequestContext, saleId: string, input: R
         data: {
           id: returnId, tenantId: ctx.tenantId, number, saleId, warehouseId: sale.warehouseId, settlement: input.exchange ? "EXCHANGE" : "REFUND", reason: input.reason,
           comment: input.comment, total: total.toFixed(), costTotal: restockedCost.toFixed(), createdById: ctx.userId,
+          searchText: normalizeSearch([number, sale.number, input.comment, ...lines.flatMap(({ item }) => [item.productName, item.variantName, item.sku])].filter(Boolean).join(" ")),
         },
         select: { id: true },
       });
@@ -148,26 +149,22 @@ export async function listReturns(tx: Tx, ctx: RequestContext, query: { q: strin
   const where = Prisma.sql`r.tenant_id = ${ctx.tenantId}::uuid AND ${own}
     AND ${query.reason ? Prisma.sql`r.reason = ${query.reason}::"ReturnReason"` : Prisma.sql`true`}
     AND ${query.start ? Prisma.sql`r.returned_at >= ${query.start}` : Prisma.sql`true`} AND ${query.end ? Prisma.sql`r.returned_at < ${query.end}` : Prisma.sql`true`}
-    AND ${
-      query.q
-        ? Prisma.sql`(r.number ILIKE ${likePattern(query.q)} OR s.number ILIKE ${likePattern(query.q)} OR EXISTS (
-            SELECT 1 FROM return_items ri JOIN sale_items si ON si.id = ri.sale_item_id
-            WHERE ri.tenant_id = r.tenant_id AND ri.return_id = r.id AND sf_normalize(concat_ws(' ', si.product_name, si.variant_name, si.sku)) LIKE ${likePattern(normalizeSearch(query.q))}))`
-        : Prisma.sql`true`
-    }`;
+    AND ${query.q ? Prisma.sql`r.search_text LIKE ${likePattern(normalizeSearch(query.q))}` : Prisma.sql`true`}`;
   const rows = await tx.$queryRaw<
     { id: string; number: string; sale_id: string; sale_number: string; settlement: ReturnSettlement; reason: ReturnReason; comment: string | null; total: Prisma.Decimal; returned_at: Date; user_name: string; items: { name: string; quantity: string; condition: ReturnCondition; unit: Unit }[]; loss: Prisma.Decimal; total_rows: number }[]
   >`
     SELECT r.id, r.number, r.sale_id, s.number AS sale_number, r.settlement::text AS settlement, r.reason::text AS reason, r.comment, r.total, r.returned_at, u.name AS user_name,
-      i.items, i.loss, COUNT(*) OVER ()::int AS total_rows
-    FROM returns r JOIN sales s ON s.id = r.sale_id JOIN users u ON u.id = r.created_by
+      i.items, i.loss, r.total_rows
+    FROM (
+      SELECT r.*, COUNT(*) OVER ()::int AS total_rows FROM returns r WHERE ${where}
+      ORDER BY r.returned_at DESC, r.id DESC LIMIT ${RETURNS_PAGE_SIZE} OFFSET ${(query.page - 1) * RETURNS_PAGE_SIZE}
+    ) r JOIN sales s ON s.id = r.sale_id JOIN users u ON u.id = r.created_by
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object('name', concat_ws(', ', si.product_name, NULLIF(si.variant_name, '')), 'quantity', ri.quantity::text, 'condition', ri.condition, 'unit', si.unit)) AS items,
         COALESCE(SUM(ri.cost_total) FILTER (WHERE NOT ri.restocked), 0) AS loss
       FROM return_items ri JOIN sale_items si ON si.id = ri.sale_item_id WHERE ri.tenant_id = r.tenant_id AND ri.return_id = r.id
     ) i ON true
-    WHERE ${where}
-    ORDER BY r.returned_at DESC, r.id DESC LIMIT ${RETURNS_PAGE_SIZE} OFFSET ${(query.page - 1) * RETURNS_PAGE_SIZE}`;
+    ORDER BY r.returned_at DESC, r.id DESC`;
   const showCosts = can(ctx, "costs.view");
   return { total: rows[0]?.total_rows ?? 0, items: json(rows).map((row) => ({ ...row, loss: showCosts ? roundMoney(row.loss).toFixed() : null })) };
 }

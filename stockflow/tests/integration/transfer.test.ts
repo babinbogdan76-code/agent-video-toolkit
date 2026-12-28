@@ -75,6 +75,30 @@ describe("імпорт", () => {
     await expect(load(ctx, file, "update")).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
+  it("оновлює всі поля кількох товарів одразу, а порожні клітинки нічого не стирають", async () => {
+    const ctx = await createOrg();
+    const columns = "Артикул;Штрихкод;Назва;Категорія;Постачальник;Одиниця;Опис;Примітки;Колір;Розмір;Модель;Комплектація;Закупівельна ціна;Валюта закупівлі;Ціна продажу;Валюта продажу;Мінімальний залишок;Вага, кг;Місце зберігання";
+    const file = (...rows: string[]) => new TextEncoder().encode([columns, ...rows].join("\n"));
+    const full = await addProduct(ctx, { name: "Перший", sku: "A-1" });
+    const empty = await addProduct(ctx, { name: "Другий", sku: "B-1", barcode: "4820000000024", price: "80", cost: "40", minStock: "3", weightKg: "0.5" });
+    const upload = await uploadImport(
+      ctx, file("A-1;4820000000017;Перший;Посуд;Фабрика;кг;Опис;Нотатка;Білий;L;X1;Набір;12,5;USD;700;EUR;4;1,25;Полиця 3", "B-1;;Другий;;;;;;;;;;;;95;;;;"), "товари.csv",
+    );
+    expect(Object.keys(upload.mapping)).toHaveLength(19);
+    const { counts } = await preview(ctx, upload);
+    expect(counts).toMatchObject({ created: 0, updated: 2, errors: 0 });
+    expect(await commitImport(ctx, upload.id, { existing: "update", expected: { created: 0, variants: 0, updated: 2, errors: 0 } }, key())).toMatchObject({ updated: 2 });
+    const read = (id: string) => db().productVariant.findUniqueOrThrow({ where: { id }, include: { product: { include: { category: true, supplier: true } } } });
+    const first = await read(full.variantId);
+    expect({ ...first, purchasePrice: first.purchasePrice?.toFixed(), salePrice: first.salePrice.toFixed(), minStock: first.minStock.toFixed(), weightKg: first.weightKg?.toFixed() }).toMatchObject({
+      barcode: "4820000000017", color: "Білий", size: "L", model: "X1", configuration: "Набір", purchasePrice: "12.5", purchaseCurrency: "USD", salePrice: "700", saleCurrency: "EUR", minStock: "4",
+      weightKg: "1.25", storageLocation: "Полиця 3", product: { unit: "KG", description: "Опис", notes: "Нотатка", category: { name: "Посуд" }, supplier: { name: "Фабрика" } },
+    });
+    expect(first.searchText).toContain("x1");
+    const second = await read(empty.variantId);
+    expect([second.salePrice.toFixed(), second.purchasePrice?.toFixed(), second.minStock.toFixed(), second.weightKg?.toFixed(), second.barcode, second.product.unit]).toEqual(["95", "40", "3", "0.5", "4820000000024", "PCS"]);
+  });
+
   it("чужий файл недоступний навіть колезі, закупівельні ціни без дозволу не читаються", async () => {
     const owner = await createOrg();
     const admin = await addMember(owner, "ADMIN");

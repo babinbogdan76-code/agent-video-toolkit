@@ -82,12 +82,24 @@ function endOfQuoted(sql: string, start: number, quote: string): number {
   return sql.length;
 }
 
+/** Команда без вмісту дужок: умова WHERE підзапиту не означає, що умову має вся команда. */
+function outsideParentheses(text: string): string {
+  let depth = 0;
+  let out = "";
+  for (const [part] of text.matchAll(/"(?:[^"]|"")*"|[()]|[^"()]+/g)) {
+    if (part === ")") depth--;
+    if (depth === 0) out += part;
+    if (part === "(") depth++;
+  }
+  return out;
+}
+
 const RULES: [RegExp, string][] = [
   [/^DROP\s+(TABLE|SCHEMA|DATABASE|MATERIALIZED\s+VIEW|SEQUENCE)\b/i, "видаляє дані разом із таблицею"],
   [/^DROP\b.*\bCASCADE\b/i, "видаляє все, що залежить від об'єкта"],
   [/^TRUNCATE\b/i, "очищує таблицю"],
   [/^(WITH\b.*\)\s*)?DELETE\s+FROM\b/i, "видаляє рядки"],
-  [/^UPDATE\b(?!.*\bWHERE\b)/i, "змінює всі рядки таблиці"],
+  [/^(WITH\b.*\)\s*)?UPDATE\b(?!.*\bWHERE\b)/i, "змінює всі рядки таблиці"],
   // DROP CONSTRAINT, DEFAULT, NOT NULL та подібні даних не торкаються.
   [/^ALTER\s+TABLE\b.*\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\s+NULL\b|EXPRESSION\b|IDENTITY\b)/i, "видаляє стовпець із даними"],
   [/^ALTER\s+TABLE\b.*\bALTER\s+(COLUMN\s+)?("[^"]+"|\S+)\s+(SET\s+DATA\s+)?TYPE\b/i, "змінює тип стовпця: дані можуть втратити точність"],
@@ -105,7 +117,8 @@ export const isTransactional = (sql: string): boolean => !splitStatements(sql).s
 export function destructiveStatements(sql: string): Finding[] {
   return splitStatements(sql).flatMap(({ text, bodies }) => {
     const statement = text.length > 160 ? `${text.slice(0, 157)}...` : text;
-    const reasons = RULES.filter(([rule]) => rule.test(text)).map(([, reason]) => reason);
+    const outline = outsideParentheses(text);
+    const reasons = RULES.filter(([rule]) => rule.test(outline)).map(([, reason]) => reason);
     if (/^DO\b/i.test(text) && bodies.some((body) => IN_BLOCK.test(body.replace(/--.*$/gm, "")))) reasons.push("видаляє дані у блоці DO");
     return reasons.map((reason) => ({ reason, statement }));
   });

@@ -538,7 +538,6 @@ model Product {
   attachments Attachment[]
 
   @@unique([tenantId, id])
-  @@index([tenantId, archivedAt, name])
   @@index([tenantId, categoryId])
   @@index([tenantId, supplierId])
   @@index([tenantId, createdAt])
@@ -584,7 +583,6 @@ model ProductVariant {
   @@unique([tenantId, sku])
   @@unique([tenantId, barcode])
   @@index([tenantId, productId, sortOrder])
-  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("product_variants")
 }
 
@@ -644,6 +642,7 @@ model StockBalance {
   quantity    Decimal  @default(0) @db.Decimal(18, 3)
   /// Собівартість усього залишку в базовій валюті.
   totalCost   Decimal  @default(0) @map("total_cost") @db.Decimal(20, 4)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant    Organization   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
@@ -678,6 +677,7 @@ model StockMovement {
   operationId    String             @map("operation_id") @db.Uuid
   userId         String?            @map("user_id") @db.Uuid
   occurredAt     DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant    Organization   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   warehouse Warehouse      @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
@@ -687,7 +687,7 @@ model StockMovement {
   @@index([tenantId, seq(sort: Desc)])
   @@index([tenantId, variantId, seq(sort: Desc)])
   @@index([tenantId, warehouseId, variantId, seq])
-  @@index([tenantId, type, occurredAt])
+  @@index([tenantId, occurredAt])
   @@index([tenantId, referenceId])
   @@map("stock_movements")
 }
@@ -755,7 +755,7 @@ model Purchase {
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
-  @@index([tenantId, status, orderDate])
+  @@index([tenantId, orderDate(sort: Desc)])
   @@index([tenantId, supplierId, orderDate])
   @@map("purchases")
 }
@@ -814,6 +814,7 @@ model PurchaseReceipt {
   comment     String?
   createdById String?  @map("created_by") @db.Uuid
   receivedAt  DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   purchase  Purchase              @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
   warehouse Warehouse             @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
@@ -867,6 +868,9 @@ model Sale {
   exchangeReturnId String?    @map("exchange_return_id") @db.Uuid
   createdById      String     @map("created_by") @db.Uuid
   soldAt           DateTime   @default(now()) @map("sold_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Нормалізований текст для пошуку в історії: номер, коментар, назви й артикули. Записується разом із чеком.
+  searchText       String     @default("") @map("search_text")
 
   tenant         Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   warehouse      Warehouse    @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
@@ -933,6 +937,9 @@ model Return {
   costTotal   Decimal          @map("cost_total") @db.Decimal(20, 4)
   createdById String           @map("created_by") @db.Uuid
   returnedAt  DateTime         @default(now()) @map("returned_at") @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Нормалізований текст для пошуку: номери повернення й чека, коментар, назви й артикули повернених товарів.
+  searchText  String           @default("") @map("search_text")
 
   tenant       Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   sale         Sale         @relation("SaleReturns", fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
@@ -1023,6 +1030,7 @@ model ExpenseCategory {
   sortOrder   Int       @default(0) @map("sort_order")
   archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant   Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   expenses Expense[]
@@ -1082,6 +1090,7 @@ model InventoryCount {
   completedById String?         @map("completed_by") @db.Uuid
   completedAt   DateTime?       @map("completed_at") @db.Timestamptz(3)
   cancelledAt   DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   tenant      Organization    @relation(fields: [tenantId], references: [id], onDelete: Restrict)

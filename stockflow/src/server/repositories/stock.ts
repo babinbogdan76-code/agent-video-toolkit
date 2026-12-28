@@ -17,6 +17,11 @@ const ORDER: Record<StockListQuery["sort"], Prisma.Sql> = {
   costDesc: Prisma.sql`f.cost DESC, f.id`,
 };
 
+/** Коли товар востаннє продали, а якщо не продавали жодного разу, то коли він уперше надійшов. */
+export const lastSoldAt = (tenantId: string, variantId: Prisma.Sql): Prisma.Sql => Prisma.sql`COALESCE(
+  (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = ${tenantId}::uuid AND m.variant_id = ${variantId} AND m.type = 'SALE' ORDER BY m.seq DESC LIMIT 1),
+  (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = ${tenantId}::uuid AND m.variant_id = ${variantId} ORDER BY m.seq LIMIT 1))`;
+
 /** Залишки за варіантами: на одному складі або разом на всіх. */
 export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQuery, pageSize = STOCK_PAGE_SIZE) {
   const filter = {
@@ -25,6 +30,7 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
     low: Prisma.sql`f.quantity > 0 AND f.min_stock > 0 AND f.quantity <= f.min_stock`,
     out: Prisma.sql`f.quantity <= 0`,
     negative: Prisma.sql`f.quantity < 0`,
+    slow: Prisma.sql`f.quantity > 0 AND ${lastSoldAt(ctx.tenantId, Prisma.sql`f.id`)} < now() - make_interval(days => ${ctx.settings.slowMovingDays}::int)`,
   }[query.stock];
   const showCosts = can(ctx, "costs.view");
   // Без дозволу на собівартість порядок за нею теж не показуємо: він видав би, що закуплено дорожче.
@@ -33,7 +39,7 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
     {
       id: string; product_id: string; product_name: string; unit: Unit; sku: string; barcode: string | null; color: string | null; size: string | null; model: string | null;
       configuration: string | null; storage_location: string | null; category_name: string | null; min_stock: Prisma.Decimal; quantity: Prisma.Decimal; cost: Prisma.Decimal;
-      sale_price: Prisma.Decimal; sale_currency: "UAH" | "USD" | "EUR" | "CNY"; thumb_id: string | null; total_rows: number;
+      sale_price: Prisma.Decimal; sale_currency: "UAH" | "USD" | "EUR" | "CNY"; idle_days: number | null; thumb_id: string | null; total_rows: number;
     }[]
   >`
     WITH f AS (
@@ -52,6 +58,7 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
     )
     SELECT page.id, page.product_id, page.product_name, page.unit::text AS unit, page.sku, page.barcode, page.color, page.size, page.model, page.configuration,
       page.storage_location, page.min_stock, page.quantity, page.cost, page.sale_price, page.sale_currency::text AS sale_currency, page.total_rows, c.name AS category_name,
+      ${query.stock === "slow" ? Prisma.sql`EXTRACT(DAY FROM now() - ${lastSoldAt(ctx.tenantId, Prisma.sql`page.id`)})::int` : Prisma.sql`NULL::int`} AS idle_days,
       (SELECT a.id FROM attachments a WHERE a.tenant_id = ${ctx.tenantId}::uuid AND a.product_id = page.product_id ORDER BY a.sort_order, a.id LIMIT 1) AS thumb_id
     FROM page LEFT JOIN categories c ON c.id = page.category_id ORDER BY page.position`;
   return { total: rows[0]?.total_rows ?? 0, items: json(rows).map((row) => ({ ...row, cost: showCosts ? row.cost : null })) };

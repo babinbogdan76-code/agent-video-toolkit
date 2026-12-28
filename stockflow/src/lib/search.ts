@@ -1,6 +1,6 @@
 /**
  * Нормалізація пошукового запиту. Має давати той самий результат, що й функція бази sf_normalize()
- * (prisma/migrations/20261228090100_integrity). Рівність перевіряє tests/integration/search.test.ts.
+ * (prisma/migrations/20261228090100_integrity). Рівність перевіряє tests/integration/catalog.test.ts.
  *
  * Літери записані кодами: кирилична «е» і латинська «e» на екрані не відрізняються.
  */

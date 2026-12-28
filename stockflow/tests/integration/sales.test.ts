@@ -122,13 +122,20 @@ describe("продаж", () => {
 
   it("історія чеків шукає за номером і товаром, фільтрує за способом оплати", async () => {
     const ctx = await createOrg();
-    const { variantId } = await addProduct(ctx, { name: "Силіконовий чохол", quantity: "10" });
-    const cash = await sell(ctx, [{ variantId, quantity: "1" }], "100");
+    const { variantId } = await addProduct(ctx, { name: "Силіконовий чохол", sku: "АВ-12", quantity: "10" });
+    const cash = await sell(ctx, [{ variantId, quantity: "1" }], "100", { comment: "Під'їзд 4, дзвонити  Олені" });
     const mixed = await sell(ctx, [{ variantId, quantity: "2" }], "200", { payments: [{ method: "CASH", amount: "50" }, { method: "CASHLESS", amount: "150" }] });
     const find = (query: object) => inTenant(ctx, async (tx) => (await listSales(tx, ctx, { q: "", page: 1, ...query })).items.map((sale) => sale.id));
     expect(await find({})).toEqual([mixed.id, cash.id]);
     expect(await find({ q: cash.number })).toEqual([cash.id]);
     expect(await find({ q: "СИЛІКОН" })).toHaveLength(2);
+    // Артикул набрано латиницею, а в товарі він кирилицею; коментар містить апостроф і подвійний пробіл.
+    expect(await find({ q: "ab-12" })).toHaveLength(2);
+    expect(await find({ q: "підʼїзд 4, дзвонити олені" })).toEqual([cash.id]);
+    expect(await find({ q: "%" })).toEqual([]);
+    const stored = await db().$queryRaw<{ same: boolean }[]>`
+      SELECT search_text = sf_normalize(concat_ws(' ', number, comment, 'Силіконовий чохол', 'АВ-12')) AS same FROM sales WHERE tenant_id = ${ctx.tenantId}::uuid`;
+    expect(stored).toEqual([{ same: true }, { same: true }]);
     expect(await find({ method: "MIXED" })).toEqual([mixed.id]);
     expect(await find({ method: "CASHLESS" })).toEqual([mixed.id]);
     expect(await find({ q: "немає такого" })).toEqual([]);

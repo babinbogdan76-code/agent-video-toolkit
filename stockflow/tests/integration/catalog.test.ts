@@ -4,6 +4,7 @@ import { normalizeSearch } from "@/lib/search";
 import { db } from "@/server/db/client";
 import { toAppError } from "@/server/errors";
 import { findByBarcode, listProducts, searchCatalog } from "@/server/repositories/catalog";
+import { listStock } from "@/server/repositories/stock";
 import { categoryTree, createCategory, deleteCategory, updateCategory } from "@/server/services/categories";
 import { listNotifications } from "@/server/services/notifications";
 import { runDailyMaintenance } from "@/server/services/maintenance";
@@ -204,5 +205,66 @@ describe("сповіщення", () => {
     expect(await list(ctx, "SLOW_MOVING")).toEqual([expect.objectContaining({ body: expect.stringMatching(/^Забутий: 45\sднів без продажів, на складі 5\sшт\.$/) })]);
     await sell(ctx, [{ variantId, quantity: "1" }], "100");
     expect((await list(ctx, "SLOW_MOVING"))[0]!.resolved_at).not.toBeNull();
+  });
+
+  const addMany = async (ctx: Ctx, count: number): Promise<string[]> => {
+    const ids: string[] = [];
+    for (let i = 1; i <= count; i++) ids.push((await addProduct(ctx, { name: `Товар ${i}`, quantity: "2", minStock: "1" })).variantId);
+    return ids;
+  };
+  const one = (variantId: string) => ({ variantId, quantity: "1" });
+
+  it("один чек вичерпав багато товарів: по одному сповіщенню на вид проблеми", async () => {
+    const ctx = await createOrg();
+    const ids = await addMany(ctx, 7);
+    await sell(ctx, ids.map(one), "700");
+    expect(await list(ctx, "LOW_STOCK")).toEqual([
+      expect.objectContaining({ title: "Закінчуються товари", body: expect.stringMatching(/^Товар 1, Товар 2, Товар 3 і ще 4\sпозиції\.$/), link: "/stock?stock=low" }),
+    ]);
+    // Наступний продаж одного з них сповіщає вже саме про нього.
+    await sell(ctx, [one(ids[4]!)], "100");
+    expect(await list(ctx, "OUT_OF_STOCK")).toEqual([expect.objectContaining({ title: "Товар закінчився", body: expect.stringMatching(/^Товар 5: залишок 0\sшт\.$/) })]);
+  });
+
+  it("багато залежаних товарів: одне сповіщення, а весь перелік показує фільтр складу", async () => {
+    const ctx = await createOrg();
+    const ids = await addMany(ctx, 7);
+    const nextDay = async () => {
+      await db().settings.update({ where: { tenantId: ctx.tenantId }, data: { slowMovingDays: 30, lastMaintenanceAt: null } });
+      expect(await runDailyMaintenance(ctx)).toBe(true);
+    };
+    const age = () =>
+      db().$transaction([
+        db().$executeRaw`SET LOCAL session_replication_role = replica`,
+        ...ids.map((id, i) => db().$executeRaw`UPDATE stock_movements SET occurred_at = now() - make_interval(days => ${41 + i}::int) WHERE variant_id = ${id}::uuid`),
+      ]);
+    const slow = async () => {
+      const { items } = await inTenant(ctx, (tx) =>
+        listStock(tx, { ...ctx, settings: { ...ctx.settings, slowMovingDays: 30 } }, { q: "", stock: "slow", sort: "name", page: 1 }),
+      );
+      return items.map((item) => [item.product_name, item.idle_days]);
+    };
+
+    await age();
+    await nextDay();
+    await nextDay();
+    expect(await list(ctx, "SLOW_MOVING")).toEqual([
+      expect.objectContaining({ title: "Товари довго не продаються", body: expect.stringMatching(/^Найдовше без продажів: Товар 7, Товар 6, Товар 5 і ще 4\sпозиції\.$/), resolved_at: null }),
+    ]);
+    expect(await slow()).toEqual(ids.map((_, i) => [`Товар ${i + 1}`, 41 + i]));
+
+    // Два товари продано: лишилося п'ять, тож про кожен є окреме сповіщення, а спільне закрите.
+    await sell(ctx, [one(ids[0]!), one(ids[1]!)], "200");
+    expect((await slow()).map(([name]) => name)).toEqual(["Товар 3", "Товар 4", "Товар 5", "Товар 6", "Товар 7"]);
+    await nextDay();
+    const separate = await list(ctx, "SLOW_MOVING");
+    expect(separate.filter((n) => n.resolved_at === null)).toHaveLength(5);
+    expect(separate.filter((n) => n.title === "Товари довго не продаються" && n.resolved_at !== null)).toHaveLength(1);
+
+    // Залежаних знову багато: окремі сповіщення поступаються спільному, а не дублюють його.
+    await age();
+    await nextDay();
+    const active = (await list(ctx, "SLOW_MOVING")).filter((n) => n.resolved_at === null);
+    expect(active.map((n) => n.title)).toEqual(["Товари довго не продаються"]);
   });
 });

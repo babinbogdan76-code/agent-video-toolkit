@@ -15,7 +15,8 @@ function createClient(): PrismaClient {
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
     application_name: "stockflow",
-    options: "-c statement_timeout=30000 -c lock_timeout=8000 -c idle_in_transaction_session_timeout=60000",
+    // JIT-компіляція триває довше за самі запити: на 80 000 чеків вона додавала до них до секунди.
+    options: "-c statement_timeout=30000 -c lock_timeout=8000 -c idle_in_transaction_session_timeout=60000 -c jit=off",
   });
   return new PrismaClient({ adapter, errorFormat: "minimal" });
 }

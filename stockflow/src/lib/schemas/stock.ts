@@ -69,7 +69,7 @@ export const stockListSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   warehouse: z.uuid().optional().catch(undefined),
   category: z.uuid().optional().catch(undefined),
-  stock: z.enum(["all", "in", "low", "out", "negative"]).catch("all"),
+  stock: z.enum(["all", "in", "low", "out", "negative", "slow"]).catch("all"),
   sort: z.enum(["name", "quantity", "quantityDesc", "costDesc"]).catch("name"),
   page,
 });

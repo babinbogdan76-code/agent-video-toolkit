@@ -1,17 +1,17 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
-import { formatCount, formatQuantity, sentence, variantLabel } from "@/lib/format";
+import { DAYS_FORMS, formatCount, formatQuantity, sentence } from "@/lib/format";
 import type { Unit } from "@/lib/units";
 import type { RequestContext } from "@/server/auth/context";
 import { dailyBackup } from "@/server/backup/backups";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { logger } from "@/server/logger";
 import { purgeRateLimits } from "@/server/rate-limit";
-import { notify } from "@/server/services/notifications";
+import { lastSoldAt } from "@/server/repositories/stock";
+import { MAX_AT_ONCE, fullName, namesAndMore, notify, resolve } from "@/server/services/notifications";
 
 const INTERVAL = "20 hours";
 const CHECK_EVERY_MS = 10 * 60_000;
-const DAYS_FORMS = ["день", "дні", "днів"] as const;
 
 /**
  * Щоденне обслуговування без окремого планувальника: його запускає перше за добу звернення користувача,
@@ -73,42 +73,50 @@ async function verifyStock(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promi
   ]);
 }
 
-/** Товар є на складі, але останній продаж (або перше надходження) був давніше за налаштовану кількість днів. */
+const SLOW_TOGETHER = "stock:slow:many";
+
+/**
+ * Товар є на складі, але останній продаж (або перше надходження) був давніше за налаштовану кількість днів.
+ * Коли таких товарів багато, замість окремих сповіщень діє одне спільне: щодня в ньому оновлюється перелік.
+ */
 export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {
   const { slowMovingDays, notifySlowMoving } = await tx.settings.findFirstOrThrow();
   if (!notifySlowMoving) return;
   const rows = await tx.$queryRaw<
-    { id: string; product_id: string; name: string; unit: Unit; total: Prisma.Decimal; days: number; color: string | null; size: string | null; model: string | null; configuration: string | null }[]
+    { id: string; product_id: string; name: string; unit: Unit; total: Prisma.Decimal; days: number; found: number; color: string | null; size: string | null; model: string | null; configuration: string | null }[]
   >`
     WITH stock AS (
       SELECT b.variant_id, SUM(b.quantity) AS total FROM stock_balances b
       WHERE b.tenant_id = ${ctx.tenantId}::uuid GROUP BY b.variant_id HAVING SUM(b.quantity) > 0
     )
     SELECT v.id, v.product_id, p.name, p.unit::text AS unit, s.total, v.color, v.size, v.model, v.configuration,
-      EXTRACT(DAY FROM now() - activity.at)::int AS days
+      EXTRACT(DAY FROM now() - activity.at)::int AS days, COUNT(*) OVER ()::int AS found
     FROM stock s
     JOIN product_variants v ON v.id = s.variant_id AND v.archived_at IS NULL
     JOIN products p ON p.id = v.product_id AND p.archived_at IS NULL
-    CROSS JOIN LATERAL (
-      SELECT COALESCE(
-        (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = v.tenant_id AND m.variant_id = v.id AND m.type = 'SALE' ORDER BY m.seq DESC LIMIT 1),
-        (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = v.tenant_id AND m.variant_id = v.id ORDER BY m.seq LIMIT 1)
-      ) AS at
-    ) activity
+    CROSS JOIN LATERAL (SELECT ${lastSoldAt(ctx.tenantId, Prisma.sql`v.id`)} AS at) activity
     WHERE activity.at < now() - make_interval(days => ${slowMovingDays}::int)
-      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.tenant_id = v.tenant_id AND n.active_key = 'stock:slow:' || v.id)
-    ORDER BY activity.at LIMIT 100`;
+    ORDER BY activity.at, v.id LIMIT ${MAX_AT_ONCE}`;
+  const found = rows[0]?.found ?? 0;
+  if (found > MAX_AT_ONCE) {
+    const body = sentence(`Найдовше без продажів: ${namesAndMore(rows.map(fullName), found)}`);
+    const { count } = await tx.notification.updateMany({ where: { activeKey: SLOW_TOGETHER }, data: { body } });
+    if (count > 0) return;
+    await tx.notification.deleteMany({ where: { type: "SLOW_MOVING", activeKey: { not: null } } });
+    await notify(tx, ctx, [
+      { type: "SLOW_MOVING", severity: "INFO", title: "Товари довго не продаються", body, link: "/stock?stock=slow&sort=costDesc", permission: "stock.view", key: SLOW_TOGETHER },
+    ]);
+    return;
+  }
+  await resolve(tx, [SLOW_TOGETHER]);
   await notify(
     tx,
     ctx,
-    rows.map((row) => {
-      const label = variantLabel(row);
-      return {
-        type: "SLOW_MOVING", severity: "INFO", title: "Товар довго не продається",
-        body: sentence(`${row.name}${label ? ` (${label})` : ""}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}`),
-        link: `/products/${row.product_id}`, permission: "stock.view", key: `stock:slow:${row.id}`,
-      };
-    }),
+    rows.map((row) => ({
+      type: "SLOW_MOVING", severity: "INFO", title: "Товар довго не продається",
+      body: sentence(`${fullName(row)}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}`),
+      link: `/products/${row.product_id}`, permission: "stock.view", key: `stock:slow:${row.id}`,
+    })),
   );
 }
 

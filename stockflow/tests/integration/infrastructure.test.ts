@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
@@ -8,11 +10,20 @@ import { once } from "@/server/idempotency";
 import { consumeRateLimit, resetRateLimit } from "@/server/rate-limit";
 import { listAudit } from "@/server/repositories/audit";
 import { updateRates } from "@/server/services/rates";
+import { TEST_DATABASE_URL } from "./support/database";
 import { addProduct, createOrg, inTenant, key } from "./support/factory";
 
 const failureOf = async (work: Promise<unknown>) => toAppError(await work.then(() => new Error("помилки не було"), (error: unknown) => error));
 
 describe("інфраструктура", () => {
+  it("схема Prisma і міграції описують ту саму базу", async () => {
+    const args = ["prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code"];
+    const diff = await promisify(execFile)("npx", args, { env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL, MIGRATION_DATABASE_URL: "" } }).catch(
+      ({ code, stdout, stderr }: { code: number; stdout: string; stderr: string }) => ({ code, stdout, stderr }),
+    );
+    expect(diff, diff.stdout).not.toHaveProperty("code");
+  }, 30_000);
+
   it("недоступна база дає зрозумілу відповідь без технічних подробиць", async () => {
     const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: "postgresql://user:sekret@127.0.0.1:1/none", connectionTimeoutMillis: 500 }) });
     const error = await failureOf(client.organization.findFirst());

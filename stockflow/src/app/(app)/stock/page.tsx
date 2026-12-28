@@ -14,7 +14,7 @@ import { FindByCode } from "@/features/products/find-by-code";
 import { StockLevel } from "@/features/products/stock-level";
 import { StockSummary } from "@/features/stock/stock-summary";
 import { dec } from "@/lib/decimal";
-import { VARIANTS_FORMS, formatCount, formatMoney, formatQuantity, variantLabel } from "@/lib/format";
+import { DAYS_FORMS, VARIANTS_FORMS, formatCount, formatMoney, formatQuantity, variantLabel } from "@/lib/format";
 import { stockListSchema } from "@/lib/schemas/stock";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -47,6 +47,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
       name: "stock", label: "Наявність",
       options: [
         { value: "all", label: "Будь-який залишок" }, { value: "in", label: "Є в наявності" }, { value: "low", label: "Закінчується" }, { value: "out", label: "Немає" },
+        { value: "slow", label: "Довго не продається" },
         ...(totals.negative > 0 ? [{ value: "negative", label: "Від'ємний" }] : []),
       ],
     },
@@ -125,6 +126,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                   <>
                     <span className="block truncate">{variantLabel(item) || item.sku}</span>
                     {item.storage_location && <span className="block truncate">{item.storage_location}</span>}
+                    {item.idle_days !== null && <span className="block truncate">{formatCount(item.idle_days, DAYS_FORMS)} без продажів</span>}
                   </>
                 }
                 value={<StockLevel quantity={item.quantity} unit={item.unit} low={isLow(item)} />}
@@ -141,6 +143,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                   <TableHead>Артикул</TableHead>
                   <TableHead>Категорія</TableHead>
                   <TableHead>Місце</TableHead>
+                  {query.stock === "slow" && <TableHead numeric>Без продажів</TableHead>}
                   <TableHead numeric>Мінімум</TableHead>
                   <TableHead numeric>Залишок</TableHead>
                   {showCosts && <TableHead numeric>Собівартість одиниці</TableHead>}
@@ -162,6 +165,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.sku}</TableCell>
                     <TableCell className="text-muted-foreground">{item.category_name ?? "Без категорії"}</TableCell>
                     <TableCell className="text-muted-foreground">{item.storage_location}</TableCell>
+                    {item.idle_days !== null && <TableCell numeric>{formatCount(item.idle_days, DAYS_FORMS)}</TableCell>}
                     <TableCell numeric className="text-muted-foreground">{dec(item.min_stock).isZero() ? "–" : formatQuantity(item.min_stock)}</TableCell>
                     <TableCell numeric>
                       <StockLevel quantity={item.quantity} unit={item.unit} low={isLow(item)} />

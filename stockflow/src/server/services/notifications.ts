@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma, type NotificationSeverity, type NotificationType } from "@/generated/prisma/client";
 import { dec } from "@/lib/decimal";
-import { formatQuantity, sentence, variantLabel } from "@/lib/format";
+import { POSITIONS_FORMS, formatCount, formatQuantity, sentence, variantLabel } from "@/lib/format";
 import type { PermissionKey } from "@/lib/permissions";
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
@@ -18,9 +18,24 @@ interface NewNotification {
   permission?: PermissionKey;
   /**
    * Ключ проблеми. Поки проблему не розв'язано, друге сповіщення з тим самим ключем база не прийме.
-   * Для разових подій (закупівлю отримано) ключем є сама подія.
+   * Для разових подій (закупівлю отримано) ключем є сама подія. Без ключа сповіщення не чекає на розв'язання.
    */
-  key: string;
+  key: string | null;
+}
+
+/** Довгу низку однакових сповіщень ніхто не читає: замість неї з'являється одне спільне з посиланням на список. */
+export const MAX_AT_ONCE = 5;
+
+/** Назва разом із варіантом: «Футболка (Чорний, M)». */
+export function fullName(row: { name: string; color: string | null; size: string | null; model: string | null; configuration: string | null }): string {
+  const label = variantLabel(row);
+  return label ? `${row.name} (${label})` : row.name;
+}
+
+/** «Чашка, Тарілка, Рушник і ще 34 позиції». */
+export function namesAndMore(names: readonly string[], total: number): string {
+  const shown = names.slice(0, 3);
+  return total > shown.length ? `${shown.join(", ")} і ще ${formatCount(total - shown.length, POSITIONS_FORMS)}` : shown.join(", ");
 }
 
 const SETTING_BY_TYPE: Record<NotificationType, keyof Prisma.SettingsGetPayload<object>> = {
@@ -50,7 +65,7 @@ export async function notify(tx: Tx, ctx: Pick<RequestContext, "tenantId">, noti
 }
 
 /** Проблема зникла: звільняє ключ, щоб наступного разу сповіщення з'явилося знову. */
-async function resolve(tx: Tx, keys: string[]): Promise<void> {
+export async function resolve(tx: Tx, keys: string[]): Promise<void> {
   if (keys.length === 0) return;
   await tx.notification.updateMany({ where: { activeKey: { in: keys } }, data: { activeKey: null, resolvedAt: new Date() } });
 }
@@ -65,13 +80,12 @@ export async function evaluateStockAlerts(tx: Tx, ctx: Pick<RequestContext, "ten
       (SELECT array_agg(n.active_key) FROM notifications n
         WHERE n.tenant_id = v.tenant_id AND n.active_key IN ('stock:out:' || v.id, 'stock:low:' || v.id, 'stock:slow:' || v.id)) AS active
     FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE v.id = ANY(${variantIds}::uuid[])`;
+    WHERE v.id = ANY(${variantIds}::uuid[]) ORDER BY p.name COLLATE "uk-x-icu", v.sort_order, v.id`;
 
-  const created: NewNotification[] = [];
+  const created: (NewNotification & { name: string })[] = [];
   const solved: string[] = [];
   for (const row of rows) {
-    const label = variantLabel(row);
-    const name = `${row.name}${label ? ` (${label})` : ""}`;
+    const name = fullName(row);
     const total = dec(row.total);
     const minimum = dec(row.min_stock);
     const out = `stock:out:${row.id}`;
@@ -81,17 +95,29 @@ export async function evaluateStockAlerts(tx: Tx, ctx: Pick<RequestContext, "ten
     const link = `/products/${row.product_id}`;
     const active = new Set(row.active ?? []);
     if (isOut && !active.has(out)) {
-      created.push({ type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Товар закінчився", body: sentence(`${name}: залишок ${formatQuantity(total, row.unit)}`), link, permission: "stock.view", key: out });
+      created.push({ type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Товар закінчився", body: sentence(`${name}: залишок ${formatQuantity(total, row.unit)}`), link, permission: "stock.view", key: out, name });
     }
     if (isLow && !active.has(low)) {
-      created.push({ type: "LOW_STOCK", severity: "WARNING", title: "Низький залишок", body: sentence(`${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}`), link, permission: "stock.view", key: low });
+      created.push({ type: "LOW_STOCK", severity: "WARNING", title: "Низький залишок", body: sentence(`${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}`), link, permission: "stock.view", key: low, name });
     }
     if (!isOut && active.has(out)) solved.push(out);
     if (!isLow && active.has(low)) solved.push(low);
     if (active.has(`stock:slow:${row.id}`)) solved.push(`stock:slow:${row.id}`);
   }
   await resolve(tx, solved);
-  await notify(tx, ctx, created);
+  await notify(tx, ctx, created.length > MAX_AT_ONCE ? together(created) : created);
+}
+
+/** Імпорт або інвентаризація можуть зачепити сотні товарів одразу: тоді одне сповіщення на кожен вид проблеми. */
+function together(alerts: readonly (NewNotification & { name: string })[]): NewNotification[] {
+  const kinds = [
+    { type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Закінчилися товари", link: "/stock?stock=out" },
+    { type: "LOW_STOCK", severity: "WARNING", title: "Закінчуються товари", link: "/stock?stock=low" },
+  ] as const;
+  return kinds.flatMap((kind) => {
+    const names = alerts.filter(({ type }) => type === kind.type).map(({ name }) => name);
+    return names.length === 0 ? [] : [{ ...kind, body: sentence(namesAndMore(names, names.length)), permission: "stock.view" as const, key: null }];
+  });
 }
 
 /** Несподівана помилка сервера під час важливої дії. Одна незакрита помилка на кожну дію. */

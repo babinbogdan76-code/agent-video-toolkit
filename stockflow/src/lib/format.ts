@@ -72,6 +72,7 @@ export const PRODUCTS_FORMS = ["товар", "товари", "товарів"] a
 export const SALES_FORMS = ["чек", "чеки", "чеків"] as const;
 export const VARIANTS_FORMS = ["варіант", "варіанти", "варіантів"] as const;
 export const POSITIONS_FORMS = ["позиція", "позиції", "позицій"] as const;
+export const DAYS_FORMS = ["день", "дні", "днів"] as const;
 
 const MONTHS = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
 const MONTHS_SHORT = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"];

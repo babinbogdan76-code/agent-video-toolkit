@@ -75,6 +75,20 @@ describe("повернення", () => {
     expect(list.items[0]).toMatchObject({ sale_number: sold.number, total: "200" });
   });
 
+  it("історія повернень шукає за номерами, коментарем і лише поверненими товарами", async () => {
+    const ctx = await createOrg();
+    const cup = await addProduct(ctx, { name: "Кружка керамічна", quantity: "5" });
+    const plate = await addProduct(ctx, { name: "Тарілка глибока", quantity: "5" });
+    const sold = await sell(ctx, [{ variantId: cup.variantId, quantity: "1" }, { variantId: plate.variantId, quantity: "1" }], "200");
+    const item = (await sale(ctx, sold.id)).items.find(({ variantId }) => variantId === cup.variantId)!;
+    const returned = await giveBack(ctx, sold.id, {
+      reason: "OTHER", comment: "Не той колір", items: [{ saleItemId: item.id, quantity: "1", condition: "RESALABLE" }], refunds: [{ method: "CASH", amount: "100" }],
+    });
+    const find = (q: string) => inTenant(ctx, async (tx) => (await listReturns(tx, ctx, { q, page: 1 })).items.map(({ number }) => number));
+    for (const q of [returned.number, sold.number, "КЕРАМІЧНА", "не той колір"]) expect(await find(q), q).toEqual([returned.number]);
+    expect(await find("тарілка")).toEqual([]);
+  });
+
   it("обмін на дорожчий товар: повернення, новий чек і доплата однією операцією", async () => {
     const ctx = await createOrg();
     const a = await addProduct(ctx, { quantity: "2", cost: "60", price: "100" });

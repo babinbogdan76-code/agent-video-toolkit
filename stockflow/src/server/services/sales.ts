@@ -123,6 +123,7 @@ export async function insertSale(
       cartDiscount: priced.cartDiscount.toFixed(), total: priced.total.toFixed(), costTotal: costTotal.toFixed(),
       itemsQuantity: sum(input.cart.items.map((item) => item.quantity)).toFixed(), cashReceived: input.cashReceived, comment: input.comment,
       exchangeReturnId: input.exchangeReturnId ?? null, createdById: ctx.userId, soldAt,
+      searchText: normalizeSearch([number, input.comment, ...variants.flatMap((variant) => [variant.productName, variant.variantName, variant.sku])].filter(Boolean).join(" ")),
     },
     select: { id: true },
   });
@@ -181,12 +182,8 @@ export async function listSales(tx: Tx, ctx: RequestContext, query: SaleListQuer
       : query.method
         ? Prisma.sql`EXISTS (SELECT 1 FROM payments pay WHERE pay.tenant_id = s.tenant_id AND pay.sale_id = s.id AND pay.kind = 'SALE' AND pay.method = ${query.method}::"PaymentMethod")`
         : Prisma.sql`true`;
-  const search = query.q
-    ? Prisma.sql`(s.number ILIKE ${likePattern(query.q)} OR sf_normalize(COALESCE(s.comment, '')) LIKE ${likePattern(normalizeSearch(query.q))}
-        OR EXISTS (SELECT 1 FROM sale_items i WHERE i.tenant_id = s.tenant_id AND i.sale_id = s.id
-          AND sf_normalize(concat_ws(' ', i.product_name, i.variant_name, i.sku)) LIKE ${likePattern(normalizeSearch(query.q))}))`
-    : Prisma.sql`true`;
-  const where = Prisma.sql`s.tenant_id = ${ctx.tenantId}::uuid AND ${ownSales(ctx)} AND ${method} AND ${search}
+  const where = Prisma.sql`s.tenant_id = ${ctx.tenantId}::uuid AND ${ownSales(ctx)} AND ${method}
+    AND ${query.q ? Prisma.sql`s.search_text LIKE ${likePattern(normalizeSearch(query.q))}` : Prisma.sql`true`}
     AND ${query.start ? Prisma.sql`s.sold_at >= ${query.start}` : Prisma.sql`true`} AND ${query.end ? Prisma.sql`s.sold_at < ${query.end}` : Prisma.sql`true`}
     AND ${query.status ? Prisma.sql`s.status = ${query.status}::"SaleStatus"` : Prisma.sql`true`}
     AND ${query.user ? Prisma.sql`s.created_by = ${query.user}::uuid` : Prisma.sql`true`}`;
@@ -221,6 +218,7 @@ export type SaleListItem = Awaited<ReturnType<typeof listSales>>["items"][number
 export async function getSale(tx: Tx, ctx: RequestContext, id: string) {
   const sale = await tx.sale.findFirst({
     where: { id, ...(can(ctx, "sales.viewAll") ? {} : { createdById: ctx.userId }) },
+    omit: { searchText: true },
     include: {
       warehouse: { select: { id: true, name: true } },
       createdBy: { select: { name: true } },

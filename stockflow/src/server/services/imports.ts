@@ -387,30 +387,46 @@ async function ensureReferences(tx: Tx, ctx: RequestContext, rows: PlannedRow[])
 
 const PRODUCT_LEVEL: ReadonlySet<ImportField> = new Set(["name", "category", "supplier", "unit", "description", "notes"]);
 
+type Values = Partial<Record<ImportField, string | null>>;
+
+/** Оновлення йдуть пачками. Порожнє значення (NULL) означає «без змін»: імпорт ніколи нічого не стирає. */
 async function updateProducts(tx: Tx, rows: PlannedRow[], references: References): Promise<void> {
-  const byProduct = new Map<string, Prisma.ProductUncheckedUpdateInput>();
+  const byProduct = new Map<string, Values>();
   for (const row of rows) {
-    const data = byProduct.get(row.match!.product_id) ?? {};
-    for (const { field } of row.changes) {
-      if (!PRODUCT_LEVEL.has(field)) continue;
-      if (field === "category") data.categoryId = references.categoryId(row);
-      else if (field === "supplier") data.supplierId = references.supplierId(row);
-      else if (field === "unit") data.unit = row.unit!;
-      else if (field === "name") data.name = row.name;
-      else if (field === "description") data.description = row.description;
-      else data.notes = row.notes;
+    const values = byProduct.get(row.match!.product_id) ?? {};
+    for (const { field, after } of row.changes) {
+      if (PRODUCT_LEVEL.has(field)) values[field] = field === "category" ? references.categoryId(row) : field === "supplier" ? references.supplierId(row) : after;
     }
-    byProduct.set(row.match!.product_id, data);
+    byProduct.set(row.match!.product_id, values);
   }
-  for (const [id, data] of byProduct) {
-    await tx.product.update({ where: { id }, data: { ...data, updatedAt: new Date() }, select: { id: true } });
+  for (const part of chunks([...byProduct])) {
+    const column = (field: ImportField): (string | null)[] => part.map(([, values]) => values[field] ?? null);
+    await tx.$executeRaw`
+      UPDATE products p SET name = COALESCE(k.name, p.name), category_id = COALESCE(k.category_id, p.category_id), supplier_id = COALESCE(k.supplier_id, p.supplier_id),
+        unit = COALESCE(k.unit::"UnitOfMeasure", p.unit), description = COALESCE(k.description, p.description), notes = COALESCE(k.notes, p.notes), updated_at = now()
+      FROM unnest(${part.map(([id]) => id)}::uuid[], ${column("name")}::text[], ${column("category")}::uuid[], ${column("supplier")}::uuid[], ${column("unit")}::text[],
+        ${column("description")}::text[], ${column("notes")}::text[]) AS k(id, name, category_id, supplier_id, unit, description, notes)
+      WHERE p.id = k.id`;
   }
 }
 
 async function updateVariants(tx: Tx, rows: PlannedRow[]): Promise<void> {
-  for (const row of rows) {
-    const data = Object.fromEntries(row.changes.filter(({ field }) => !PRODUCT_LEVEL.has(field)).map(({ field, after }) => [field, after]));
-    if (Object.keys(data).length > 0) await tx.productVariant.update({ where: { id: row.match!.id }, data, select: { id: true } });
+  const changed = rows
+    .map((row) => ({ id: row.match!.id, values: Object.fromEntries(row.changes.filter(({ field }) => !PRODUCT_LEVEL.has(field)).map(({ field, after }) => [field, after])) as Values }))
+    .filter(({ values }) => Object.keys(values).length > 0);
+  for (const part of chunks(changed)) {
+    const column = (field: ImportField): (string | null)[] => part.map(({ values }) => values[field] ?? null);
+    await tx.$executeRaw`
+      UPDATE product_variants v SET sku = COALESCE(k.sku, v.sku), barcode = COALESCE(k.barcode, v.barcode), color = COALESCE(k.color, v.color), size = COALESCE(k.size, v.size),
+        model = COALESCE(k.model, v.model), configuration = COALESCE(k.configuration, v.configuration), purchase_price = COALESCE(k.purchase_price, v.purchase_price),
+        purchase_currency = COALESCE(k.purchase_currency::"CurrencyCode", v.purchase_currency), sale_price = COALESCE(k.sale_price, v.sale_price),
+        sale_currency = COALESCE(k.sale_currency::"CurrencyCode", v.sale_currency), min_stock = COALESCE(k.min_stock, v.min_stock), weight_kg = COALESCE(k.weight_kg, v.weight_kg),
+        storage_location = COALESCE(k.storage_location, v.storage_location), updated_at = now()
+      FROM unnest(${part.map(({ id }) => id)}::uuid[], ${column("sku")}::text[], ${column("barcode")}::text[], ${column("color")}::text[], ${column("size")}::text[], ${column("model")}::text[],
+        ${column("configuration")}::text[], ${column("purchasePrice")}::numeric[], ${column("purchaseCurrency")}::text[], ${column("salePrice")}::numeric[], ${column("saleCurrency")}::text[],
+        ${column("minStock")}::numeric[], ${column("weightKg")}::numeric[], ${column("storageLocation")}::text[])
+        AS k(id, sku, barcode, color, size, model, configuration, purchase_price, purchase_currency, sale_price, sale_currency, min_stock, weight_kg, storage_location)
+      WHERE v.id = k.id`;
   }
 }
 

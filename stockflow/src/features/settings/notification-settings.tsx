@@ -12,7 +12,7 @@ import { type NotificationSettingsInput, notificationSettingsSchema } from "@/li
 const TYPES = [
   { name: "notifyOutOfStock", label: "Товар закінчився", hint: "Залишок на всіх складах разом став нульовим або від'ємним" },
   { name: "notifyLowStock", label: "Низький залишок", hint: "Залишок опустився до мінімального, вказаного в картці товару" },
-  { name: "notifySlowMoving", label: "Товар довго не продається", hint: "Є на складі, але продажів давно немає" },
+  { name: "notifySlowMoving", label: "Товар довго не продається", hint: "Є на складі, але продажів давно немає. Коли таких товарів багато, прийде одне спільне сповіщення" },
   { name: "notifyPurchases", label: "Закупівлю отримано", hint: undefined },
   { name: "notifyInventory", label: "Інвентаризацію завершено", hint: undefined },
   { name: "notifyFailures", label: "Помилки операцій", hint: "Важлива дія не виконалася через збій сервера" },
