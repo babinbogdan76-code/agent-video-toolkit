@@ -35,7 +35,11 @@ export function DrawerContent({
 }
 
 export const DrawerTitle = ({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>) => (
-  <DrawerPrimitive.Title data-slot="drawer-title" className={cn("text-lg font-semibold", className)} {...props} />
+  <DrawerPrimitive.Title
+    data-slot="drawer-title"
+    className={cn("text-lg font-semibold wrap-anywhere", className)}
+    {...props}
+  />
 );
 
 export const DrawerDescription = ({

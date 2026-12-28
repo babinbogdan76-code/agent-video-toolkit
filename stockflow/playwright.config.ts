@@ -29,7 +29,7 @@ export default defineConfig({
     { name: "phone", testIgnore: /desktop\.spec/, use: { ...devices["iPhone 15"], browserName: "chromium" } },
     {
       name: "desktop",
-      testMatch: /(desktop|pages)\.spec/,
+      testMatch: /(desktop|pages|buttons)\.spec/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     // Рушій Safari: E2E_SAFARI=1. Потрібен встановлений WebKit (npx playwright install webkit) або образ mcr.microsoft.com/playwright.

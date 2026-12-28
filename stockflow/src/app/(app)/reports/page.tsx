@@ -4,6 +4,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Rows } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { Filters } from "@/components/list/filters";
 import { LinkPressed } from "@/components/list/link-pressed";
 import { Pagination } from "@/components/list/pagination";
@@ -74,17 +75,20 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                 >
                   <ProductThumb id={item.thumb_id} alt="" className="size-11" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="line-clamp-2 min-w-0 font-medium break-words">{item.name}</span>
-                      <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">
-                        {formatMoney(item.profit)}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
+                    <Split
+                      as="span"
+                      className="items-baseline"
+                      end={
+                        <span className="font-semibold whitespace-nowrap tabular-nums">{formatMoney(item.profit)}</span>
+                      }
+                    >
+                      <span className="line-clamp-2 font-medium break-words">{item.name}</span>
+                    </Split>
+                    <span className="mt-0.5 flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground tabular-nums">
                       <span>
                         {formatQuantity(item.quantity, item.unit)} на {formatMoney(item.revenue)}
                       </span>
-                      <span className="shrink-0">маржа {formatPercent(item.margin)}</span>
+                      <span>маржа {formatPercent(item.margin)}</span>
                     </span>
                   </span>
                   <LinkPressed />
@@ -99,8 +103,12 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                   <TableHead className="w-full">Товар</TableHead>
                   <TableHead numeric>Продано</TableHead>
                   <TableHead numeric>Виручка</TableHead>
-                  <TableHead numeric>Собівартість</TableHead>
-                  <TableHead numeric>Націнка</TableHead>
+                  <TableHead numeric from="medium">
+                    Собівартість
+                  </TableHead>
+                  <TableHead numeric from="medium">
+                    Націнка
+                  </TableHead>
                   <TableHead numeric>Маржинальність</TableHead>
                   <TableHead numeric>Валовий прибуток</TableHead>
                 </tr>
@@ -108,7 +116,7 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
               <TableBody>
                 {report.items.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="min-w-64">
+                    <TableCell className="min-w-44">
                       <span className="flex items-center gap-3">
                         <ProductThumb id={item.thumb_id} alt="" className="size-9" />
                         <span className="min-w-0">
@@ -127,8 +135,12 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                     </TableCell>
                     <TableCell numeric>{formatQuantity(item.quantity, item.unit)}</TableCell>
                     <TableCell numeric>{formatMoney(item.revenue)}</TableCell>
-                    <TableCell numeric>{formatMoney(item.cost)}</TableCell>
-                    <TableCell numeric>{formatPercent(item.markup)}</TableCell>
+                    <TableCell numeric from="medium">
+                      {formatMoney(item.cost)}
+                    </TableCell>
+                    <TableCell numeric from="medium">
+                      {formatPercent(item.markup)}
+                    </TableCell>
                     <TableCell numeric>{formatPercent(item.margin)}</TableCell>
                     <TableCell numeric className="font-semibold">
                       {formatMoney(item.profit)}

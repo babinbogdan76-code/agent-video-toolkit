@@ -19,6 +19,7 @@ import { ConfirmAction } from "@/components/feedback/confirm";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Field } from "@/components/form/field";
 import { NumberInput } from "@/components/form/fields";
+import { Split } from "@/components/layout/split";
 import { LinkPressed } from "@/components/list/link-pressed";
 import { ProductThumb } from "@/components/product-thumb";
 import { useSession } from "@/components/session";
@@ -126,21 +127,26 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
           const content = (
             <>
               <ProductThumb id={item.thumb_id} />
-              <span className="min-w-0 flex-1 text-left">
+              <Split
+                as="span"
+                className="items-center"
+                end={
+                  <>
+                    <span className="block font-semibold tabular-nums">{priceOf(item)}</span>
+                    <StockLevel
+                      quantity={item.quantity}
+                      unit={item.unit}
+                      low={item.low_count > 0}
+                      className="mt-0.5 text-xs"
+                    />
+                  </>
+                }
+              >
                 <span className="line-clamp-2 font-medium break-words">{item.name}</span>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground contain-inline-size">
                   {item.variant_count > 1 ? formatCount(item.variant_count, VARIANTS_FORMS) : item.sku}
                 </span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="block font-semibold tabular-nums">{priceOf(item)}</span>
-                <StockLevel
-                  quantity={item.quantity}
-                  unit={item.unit}
-                  low={item.low_count > 0}
-                  className="mt-0.5 text-xs"
-                />
-              </span>
+              </Split>
             </>
           );
           const layout =
@@ -183,7 +189,11 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
               <TableHead>Товар</TableHead>
               <TableHead>Категорія</TableHead>
               <TableHead numeric>Ціна</TableHead>
-              {showCosts && <TableHead numeric>Закупівля</TableHead>}
+              {showCosts && (
+                <TableHead numeric from="medium">
+                  Закупівля
+                </TableHead>
+              )}
               <TableHead numeric>Залишок</TableHead>
               {showCosts && <TableHead numeric>Вартість залишку</TableHead>}
             </tr>
@@ -203,18 +213,20 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
                 <TableCell>
                   <Link href={`/products/${item.id}`} prefetch={false} className="flex items-center gap-3 rounded-lg">
                     <ProductThumb id={item.thumb_id} className="size-10" />
-                    <span className="min-w-0">
-                      <span className="line-clamp-2 font-medium">{item.name}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {item.sku}
-                        {item.variant_count > 1 && ` та ще ${formatCount(item.variant_count - 1, VARIANTS_FORMS)}`}
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 font-medium">{item.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {item.sku}
+                          {item.variant_count > 1 && ` та ще ${formatCount(item.variant_count - 1, VARIANTS_FORMS)}`}
+                        </span>
                       </span>
+                      {item.low_count > 0 && dec(item.quantity).greaterThan(0) && (
+                        <Badge variant="warning">
+                          <TriangleAlert /> Закінчується
+                        </Badge>
+                      )}
                     </span>
-                    {item.low_count > 0 && dec(item.quantity).greaterThan(0) && (
-                      <Badge variant="warning">
-                        <TriangleAlert /> Закінчується
-                      </Badge>
-                    )}
                   </Link>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{item.category_name ?? "Без категорії"}</TableCell>
@@ -222,7 +234,7 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
                   {priceOf(item)}
                 </TableCell>
                 {showCosts && (
-                  <TableCell numeric className="text-muted-foreground">
+                  <TableCell numeric from="medium" className="text-muted-foreground">
                     {item.purchase_price ? formatMoney(item.purchase_price, item.purchase_currency) : "—"}
                   </TableCell>
                 )}

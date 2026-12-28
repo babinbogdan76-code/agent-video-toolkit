@@ -78,7 +78,7 @@ export function Members({ members, invitations, roles, categories, userId, timez
                   {member.user.name}{" "}
                   {member.user.id === userId && <span className="font-normal text-muted-foreground">(це ви)</span>}
                 </p>
-                <p className="text-xs break-all text-muted-foreground">{member.user.email}</p>
+                <p className="text-xs break-words text-muted-foreground">{member.user.email}</p>
                 <p className="mt-0.5 text-xs text-pretty text-muted-foreground">
                   {[member.role.name, scopeOf(member)].filter(Boolean).join(". ")}
                 </p>
@@ -114,7 +114,7 @@ export function Members({ members, invitations, roles, categories, userId, timez
             {invitations.map((invitation) => (
               <li key={invitation.id} className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium break-all">{invitation.email}</p>
+                  <p className="font-medium break-words">{invitation.email}</p>
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {invitation.role.name}, посилання діє до {formatDate(invitation.expiresAt, timezone)}
                   </p>

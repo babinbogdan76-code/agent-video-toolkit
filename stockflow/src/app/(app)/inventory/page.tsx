@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CountProgress, InventoryStatusBadge } from "@/features/inventory/inventory-status";
 import { StartInventoryButton } from "@/features/inventory/start-inventory";
 import { dec } from "@/lib/decimal";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { page } from "@/lib/schemas/common";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -111,8 +111,10 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
                       <TableHead>Дата</TableHead>
                       <TableHead className="w-full">Що рахували</TableHead>
                       <TableHead>Стан</TableHead>
-                      <TableHead>Розпочато</TableHead>
-                      <TableHead numeric>Пораховано</TableHead>
+                      <TableHead from="medium">Розпочато</TableHead>
+                      <TableHead numeric from="medium">
+                        Пораховано
+                      </TableHead>
                       <TableHead numeric>Фінансова різниця</TableHead>
                     </tr>
                   </TableHeader>
@@ -129,15 +131,17 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
                           </Link>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                          {formatDate(item.started_at, timezone)}
+                          {formatDate(item.started_at, timezone, { short: true })}
                         </TableCell>
                         <TableCell>{scopeOf(item)}</TableCell>
                         <TableCell>
                           <InventoryStatusBadge status={item.status} />
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{item.user_name}</TableCell>
-                        <TableCell numeric>
-                          {item.counted} із {item.items}
+                        <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
+                          {item.user_name}
+                        </TableCell>
+                        <TableCell numeric from="medium">
+                          {formatNumber(item.counted)} із {formatNumber(item.items)}
                         </TableCell>
                         <TableCell numeric className="font-semibold">
                           {result(item) ?? "–"}

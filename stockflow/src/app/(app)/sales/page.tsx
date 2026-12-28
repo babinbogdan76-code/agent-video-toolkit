@@ -134,9 +134,9 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                   <TableHead>Номер</TableHead>
                   <TableHead>Час</TableHead>
                   <TableHead className="w-full">Товари</TableHead>
-                  {showCashier && <TableHead>Продавець</TableHead>}
-                  <TableHead>Оплата</TableHead>
-                  <TableHead>Стан</TableHead>
+                  {showCashier && <TableHead from="wide">Продавець</TableHead>}
+                  <TableHead from="medium">Оплата</TableHead>
+                  <TableHead from="wide">Стан</TableHead>
                   {showCosts && <TableHead numeric>Валовий прибуток</TableHead>}
                   <TableHead numeric>Сума</TableHead>
                 </tr>
@@ -156,12 +156,16 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                     <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatRelative(sale.sold_at, timezone)}
                     </TableCell>
-                    <TableCell className="min-w-56">{itemsLabel(sale)}</TableCell>
+                    <TableCell className="min-w-36">{itemsLabel(sale)}</TableCell>
                     {showCashier && (
-                      <TableCell className="whitespace-nowrap text-muted-foreground">{sale.user_name}</TableCell>
+                      <TableCell from="wide" className="whitespace-nowrap text-muted-foreground">
+                        {sale.user_name}
+                      </TableCell>
                     )}
-                    <TableCell className="text-muted-foreground">{methodsLabel(sale.methods)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                    <TableCell from="medium" className="text-muted-foreground">
+                      {methodsLabel(sale.methods)}
+                    </TableCell>
+                    <TableCell from="wide" className="whitespace-nowrap text-muted-foreground">
                       {sale.status === "COMPLETED" ? (
                         SALE_STATUS_LABELS.COMPLETED
                       ) : (

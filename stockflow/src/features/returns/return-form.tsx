@@ -14,6 +14,7 @@ import { GuardedForm } from "@/components/form/guarded-form";
 import { QuantityStepper } from "@/components/form/quantity-stepper";
 import { SubmitBar } from "@/components/form/submit-bar";
 import { Fact, Facts, Section, Stack } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -228,27 +229,27 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
               const line = returning.find((entry) => entry.item.id === item.id);
               return (
                 <li key={item.id} className="px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium break-words">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {[
-                          item.variantName,
-                          `продано ${formatQuantity(item.quantity, item.unit)} на ${formatMoney(item.total)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
+                  <Split
+                    end={
+                      line &&
+                      !line.over && <p className="text-sm font-semibold tabular-nums">{formatMoney(line.total)}</p>
+                    }
+                  >
+                    <p className="text-sm font-medium break-words">{item.productName}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {[
+                        item.variantName,
+                        `продано ${formatQuantity(item.quantity, item.unit)} на ${formatMoney(item.total)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                    {dec(item.returnedQuantity).greaterThan(0) && (
+                      <p className="text-xs text-warning tabular-nums">
+                        Уже повернено {formatQuantity(item.returnedQuantity, item.unit)}
                       </p>
-                      {dec(item.returnedQuantity).greaterThan(0) && (
-                        <p className="text-xs text-warning tabular-nums">
-                          Уже повернено {formatQuantity(item.returnedQuantity, item.unit)}
-                        </p>
-                      )}
-                    </div>
-                    {line && !line.over && (
-                      <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(line.total)}</p>
                     )}
-                  </div>
+                  </Split>
                   <div className="mt-2.5 grid gap-2.5 sm:flex sm:items-center sm:justify-between">
                     <QuantityStepper
                       value={quantity}

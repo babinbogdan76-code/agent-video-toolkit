@@ -29,7 +29,9 @@ export function Sidebar() {
         <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
           <Logo className="size-8 shrink-0" />
           <span className="min-w-0">
-            <span className="block truncate text-base leading-tight font-display">{session.organizationName}</span>
+            <span className="line-clamp-2 text-base leading-tight font-display break-words">
+              {session.organizationName}
+            </span>
             <span className="block text-2xs text-muted-foreground">
               StockFlow<span className="sr-only">, головна</span>
             </span>

@@ -15,3 +15,7 @@ export function niceTicks(min: number, max: number, { target = 4, integer = fals
     ticks.push(Number((index * step).toPrecision(12)) || 0);
   return ticks;
 }
+
+/** Ширина осі за найдовшим підписом розміром 12 px: цифри та літери майже однакові, пробіли й крапки вдвічі вужчі. */
+export const axisWidth = (labels: readonly string[]): number =>
+  10 + Math.max(0, ...labels.map((label) => 7 * label.length - 3.5 * (label.match(/[\s.,]/g)?.length ?? 0)));

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { DELETE } from "@/app/api/expenses/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
+import { Split } from "@/components/layout/split";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -117,24 +118,30 @@ export function ExpenseList({
       <ul className="divide-y overflow-hidden rounded-2xl border bg-card lg:hidden">
         {items.map((expense) => (
           <li key={expense.id} className="flex items-start gap-1 py-3 pr-1.5 pl-4">
-            <div className="min-w-0 flex-1">
+            <Split
+              className="pr-2.5"
+              end={
+                <>
+                  <p className="font-semibold whitespace-nowrap tabular-nums">
+                    <Amount expense={expense} />
+                  </p>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    <PaymentState expense={expense} />
+                  </div>
+                </>
+              }
+            >
               <p className="font-medium break-words">{expense.category_name}</p>
               {(expense.description || expense.supplier_name) && (
                 <p className="mt-0.5 text-xs break-words text-muted-foreground">
                   {[expense.description, expense.supplier_name].filter(Boolean).join(", ")}
                 </p>
               )}
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{formatDate(expense.expense_date)}</p>
-              {expense.purchase_id && <p className="mt-1 text-xs">{origin(expense)}</p>}
-            </div>
-            <div className="shrink-0 pr-2.5 text-right">
-              <p className="font-semibold whitespace-nowrap tabular-nums">
-                <Amount expense={expense} />
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                {formatDate(expense.expense_date, "UTC", { short: true })}
               </p>
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                <PaymentState expense={expense} />
-              </div>
-            </div>
+              {expense.purchase_id && <p className="mt-1 text-xs">{origin(expense)}</p>}
+            </Split>
             {menu(expense)}
           </li>
         ))}
@@ -147,7 +154,7 @@ export function ExpenseList({
               <TableHead>Категорія</TableHead>
               <TableHead className="w-full">Опис</TableHead>
               <TableHead>Оплата</TableHead>
-              <TableHead>Записано</TableHead>
+              <TableHead from="medium">Записано</TableHead>
               <TableHead numeric>Сума</TableHead>
               {manage && (
                 <TableHead>
@@ -160,10 +167,10 @@ export function ExpenseList({
             {items.map((expense) => (
               <TableRow key={expense.id}>
                 <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                  {formatDate(expense.expense_date)}
+                  {formatDate(expense.expense_date, "UTC", { short: true })}
                 </TableCell>
                 <TableCell className="font-medium whitespace-nowrap">{expense.category_name}</TableCell>
-                <TableCell className="min-w-56">
+                <TableCell className="min-w-32">
                   {expense.description ?? ""}
                   {expense.supplier_name && (
                     <span className="block text-xs text-muted-foreground">{expense.supplier_name}</span>
@@ -173,7 +180,9 @@ export function ExpenseList({
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   <PaymentState expense={expense} />
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{expense.user_name}</TableCell>
+                <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
+                  {expense.user_name}
+                </TableCell>
                 <TableCell numeric className="font-semibold">
                   <Amount expense={expense} />
                 </TableCell>

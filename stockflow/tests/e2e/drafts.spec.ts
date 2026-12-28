@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { type Shop, query } from "./support/shop";
 
@@ -51,7 +52,7 @@ async function orderedPurchase(shop: Shop, variantId: string): Promise<string> {
   const { id } = await shop.call<{ id: string }>("POST", "/api/purchases", {
     supplierId,
     warehouseId: shop.warehouseId,
-    orderDate: new Date().toISOString().slice(0, 10),
+    orderDate: today(),
     expectedDate: "",
     currency: "UAH",
     exchangeRate: "1",

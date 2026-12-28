@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { niceTicks } from "@/components/charts/ticks";
+import { axisWidth, niceTicks } from "@/components/charts/ticks";
 import { type ChartPoint, SERIES, type SeriesKey, formatSeriesValue } from "@/components/charts/series";
 import { formatCompact, formatNumber } from "@/lib/format";
 
@@ -54,6 +54,7 @@ export default function TimeChart({ points, series, kind, label }: TimeChartProp
   const money = series.some((key) => SERIES[key].format === "money");
   const values = points.flatMap((point) => series.map((key) => height(point, key) ?? 0));
   const ticks = niceTicks(Math.min(...values), Math.max(...values), { integer: !money });
+  const tickText = (value: number): string => (money ? formatCompact(value) : formatNumber(value, { max: 0 }));
   return (
     <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 208 }}>
       <ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} title={label} barCategoryGap="22%">
@@ -72,8 +73,8 @@ export default function TimeChart({ points, series, kind, label }: TimeChartProp
           tick={tick}
           tickLine={false}
           axisLine={false}
-          width={money ? 56 : 34}
-          tickFormatter={(value: number) => (money ? formatCompact(value) : formatNumber(value, { max: 0 }))}
+          width={axisWidth(ticks.map(tickText))}
+          tickFormatter={tickText}
           ticks={ticks}
           domain={[ticks[0]!, ticks.at(-1)!]}
           interval={0}

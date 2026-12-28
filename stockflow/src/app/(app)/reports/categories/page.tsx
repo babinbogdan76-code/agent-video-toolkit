@@ -76,7 +76,9 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
                   <TableHead className="w-full">Категорія</TableHead>
                   <TableHead numeric>Виручка</TableHead>
                   <TableHead numeric>Частка</TableHead>
-                  <TableHead numeric>Собівартість</TableHead>
+                  <TableHead numeric from="medium">
+                    Собівартість
+                  </TableHead>
                   <TableHead numeric>Націнка</TableHead>
                   <TableHead numeric>Маржинальність</TableHead>
                   <TableHead numeric>Валовий прибуток</TableHead>
@@ -90,7 +92,9 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
                     <TableCell numeric>
                       {revenue.greaterThan(0) ? formatPercent(dec(row.revenue).div(revenue).times(100)) : "–"}
                     </TableCell>
-                    <TableCell numeric>{formatMoney(row.cost)}</TableCell>
+                    <TableCell numeric from="medium">
+                      {formatMoney(row.cost)}
+                    </TableCell>
                     <TableCell numeric>{formatPercent(row.markup)}</TableCell>
                     <TableCell numeric>{formatPercent(row.margin)}</TableCell>
                     <TableCell numeric className="font-semibold">
@@ -104,7 +108,9 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
                   <TableCell>Разом</TableCell>
                   <TableCell numeric>{formatMoney(revenue)}</TableCell>
                   <TableCell numeric />
-                  <TableCell numeric>{formatMoney(cost)}</TableCell>
+                  <TableCell numeric from="medium">
+                    {formatMoney(cost)}
+                  </TableCell>
                   <TableCell numeric>{formatPercent(markup(revenue, cost))}</TableCell>
                   <TableCell numeric>{formatPercent(margin(revenue, cost))}</TableCell>
                   <TableCell numeric>{formatMoney(revenue.minus(cost))}</TableCell>

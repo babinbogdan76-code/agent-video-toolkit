@@ -47,7 +47,7 @@ export function QuickActions({
           <Link
             key={href}
             href={href}
-            className="flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 py-2.5 text-center text-xs leading-tight font-medium transition-colors hover:bg-accent/60 active:bg-accent"
+            className="flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card px-1 py-2.5 text-center text-xs leading-tight font-medium transition-colors hover:bg-accent/60 active:bg-accent max-[359px]:text-2xs"
           >
             <Icon aria-hidden className="size-5" />
             {label}

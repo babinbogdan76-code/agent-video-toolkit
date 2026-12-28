@@ -1,114 +1,7 @@
-import { expect, isPhone, open, test as base, watch } from "./support/fixtures";
-import { overflow, violations } from "./support/page-checks";
+import { test } from "./support/filled";
+import { expect, isPhone, open, watch } from "./support/fixtures";
+import { brokenWords, cutText, overflow, overlappingText, violations, wideTable } from "./support/page-checks";
 import { Shop } from "./support/shop";
-
-const today = new Date().toISOString().slice(0, 10);
-
-/** Одна крамниця з даними кожного виду на весь процес: сторінки її лише читають. */
-const test = base.extend<object, { filled: { shop: Shop; paths: string[] } }>({
-  filled: [
-    async ({}, provide) => {
-      const shop = await Shop.create();
-      const category = (await shop.call("POST", "/api/categories", { name: "Посуд і кухонне приладдя", parentId: "" }))
-        .id;
-      const supplierId = (
-        await shop.call("POST", "/api/suppliers", {
-          name: "Гончарна майстерня «Полтавський глечик»",
-          contactName: "Олексій",
-          phone: "+380 67 123 45 67",
-          email: "",
-          address: "",
-          currency: "UAH",
-          notes: "",
-        })
-      ).id;
-      const jug = await shop.product({
-        name: "Глечик керамічний ручної роботи з дуже довгою назвою для перевірки перенесення",
-        categoryId: category,
-        price: "1249,50",
-        cost: "480",
-        quantity: "7",
-        barcode: "4820000000017",
-      });
-      const low = await shop.product({ name: "Чашка", minStock: "5", quantity: "2" });
-      const item = { variantId: jug.variantId, quantity: "5", unitPrice: "480" };
-      const purchase = (
-        await shop.call("POST", "/api/purchases", {
-          supplierId,
-          warehouseId: shop.warehouseId,
-          orderDate: today,
-          expectedDate: "",
-          currency: "USD",
-          exchangeRate: "41,50",
-          allocationMethod: "BY_VALUE",
-          comment: "Терміново",
-          items: [item],
-          costs: [{ type: "SHIPPING", amount: "35", currency: "UAH", exchangeRate: "1", comment: "" }],
-          place: true,
-        })
-      ).id;
-      const sale = ((await (await shop.sell(jug, "2", "2499")).json()) as { id: string }).id;
-      await shop.sell(low);
-      const inventory = (
-        await shop.call("POST", "/api/inventory", { warehouseId: shop.warehouseId, categoryId: "", comment: "" })
-      ).id;
-      await shop.call("POST", `/api/inventory/${inventory}/items`, { variantId: jug.variantId, quantity: "4" });
-      await shop.employee("MANAGER");
-      const paths = [
-        "/",
-        "/products",
-        `/products/${jug.id}`,
-        `/products/${jug.id}/edit`,
-        "/products/new",
-        "/products/categories",
-        "/sale",
-        "/sales",
-        `/sales/${sale}`,
-        `/sales/${sale}/return`,
-        "/returns",
-        "/stock",
-        "/stock/movements",
-        "/stock/operation?type=WRITE_OFF",
-        "/inventory",
-        `/inventory/${inventory}`,
-        `/inventory/${inventory}/review`,
-        "/purchases",
-        "/purchases/new",
-        `/purchases/${purchase}`,
-        `/purchases/${purchase}/edit`,
-        `/purchases/${purchase}/receive`,
-        "/suppliers",
-        `/suppliers/${supplierId}`,
-        "/calculator",
-        "/finance",
-        "/expenses",
-        "/expenses/categories",
-        "/reports",
-        "/reports/categories",
-        "/data",
-        "/data/import",
-        "/notifications",
-        "/more",
-        "/settings",
-        "/settings/organization",
-        "/settings/warehouses",
-        "/settings/rates",
-        "/settings/costing",
-        "/settings/notifications",
-        "/settings/users",
-        "/settings/roles",
-        "/settings/audit",
-        "/settings/integrity",
-        "/settings/profile",
-        "/settings/install",
-      ];
-      await provide({ shop, paths });
-      await shop.http.dispose();
-    },
-    { scope: "worker" },
-  ],
-  storageState: async ({ filled }, provide) => provide(await filled.shop.http.storageState()),
-});
 
 /** Сторінки поділено на частини, щоб вони перевірялися паралельно. */
 const PARTS = 4;
@@ -125,10 +18,18 @@ for (let part = 0; part < PARTS; part++) {
         await open(page, path);
         await expect(page.locator("main h1").first(), path).toBeVisible();
         const found = await violations(page, theme);
-        for (const width of theme === "dark" ? [] : isPhone(page) ? [320, 375, 430, 768] : [1024, 1440]) {
+        for (const width of theme === "dark" ? [] : isPhone(page) ? [320, 375, 430, 768] : [1024, 1280, 1440]) {
           await page.setViewportSize({ width, height: 800 });
           const wide = await overflow(page);
           if (wide) found.push(`ширина ${width}: ${wide}`);
+          const broken = await brokenWords(page);
+          if (broken.length > 0) found.push(`ширина ${width}, розірвані слова: ${broken.join(", ")}`);
+          const cut = await cutText(page);
+          if (cut.length > 0) found.push(`ширина ${width}, обрізаний текст: ${cut.join(", ")}`);
+          const overlapping = await overlappingText(page);
+          if (overlapping.length > 0) found.push(`ширина ${width}, текст поверх тексту: ${overlapping.join(", ")}`);
+          const table = await wideTable(page);
+          if (table) found.push(`ширина ${width}, таблиця не вміщається: ${table}`);
         }
         if (theme === "light")
           await page.setViewportSize(isPhone(page) ? { width: 393, height: 852 } : { width: 1440, height: 900 });

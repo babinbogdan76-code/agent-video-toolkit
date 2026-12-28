@@ -65,22 +65,22 @@ export function ResponsiveDialog({
         onInteractOutside={persistent ? (event) => event.preventDefault() : undefined}
         {...(description ? {} : { "aria-describedby": undefined })}
       >
-        <div className="flex items-start justify-between gap-3 px-5 pt-2 pb-3">
-          <div className="min-w-0">
-            <DrawerTitle>{title}</DrawerTitle>
-            {description && <DrawerDescription className="mt-0.5">{description}</DrawerDescription>}
+        <div className="px-5 pt-2 pb-3">
+          <div className="flex items-start justify-between gap-3">
+            <DrawerTitle className="min-w-0">{title}</DrawerTitle>
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="-my-1.5 -mr-2 h-10 shrink-0 rounded-lg px-2 text-sm font-medium text-muted-foreground"
+            >
+              Закрити
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="-mt-1 -mr-2 h-10 shrink-0 rounded-lg px-2 text-sm font-medium text-muted-foreground"
-          >
-            Закрити
-          </button>
+          {description && <DrawerDescription className="mt-0.5">{description}</DrawerDescription>}
         </div>
         {body}
         {footer && (
-          <div className="flex gap-2 border-t px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] *:flex-1 keyboard:pb-3">
+          <div className="flex flex-wrap-reverse gap-2 border-t px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] *:flex-1 keyboard:pb-3">
             {footer}
           </div>
         )}

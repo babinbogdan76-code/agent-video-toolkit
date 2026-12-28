@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type * as React from "react";
+import { Split } from "@/components/layout/split";
 import { dec, maxDec } from "@/lib/decimal";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +34,13 @@ export function RankedBars({
           <>
             {item.leading}
             <span className="min-w-0 flex-1">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="line-clamp-1 min-w-0 text-sm font-medium break-all">{item.name}</span>
-                <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">{item.text}</span>
-              </span>
+              <Split
+                as="span"
+                className="items-baseline"
+                end={<span className="text-sm font-semibold whitespace-nowrap tabular-nums">{item.text}</span>}
+              >
+                <span className="line-clamp-2 text-sm font-medium break-words">{item.name}</span>
+              </Split>
               <span className="mt-1.5 flex items-center gap-3">
                 <span aria-hidden className="h-2 flex-1">
                   <span

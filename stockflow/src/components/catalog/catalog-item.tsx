@@ -1,3 +1,4 @@
+import { Split } from "@/components/layout/split";
 import { ProductThumb } from "@/components/product-thumb";
 import type { CatalogItem } from "@/hooks/use-catalog-search";
 import { dec } from "@/lib/decimal";
@@ -33,32 +34,37 @@ export function CatalogItemContent({ item, price = "sale", badge, className }: C
           </span>
         )}
       </span>
-      <span className="min-w-0 flex-1">
+      <Split
+        as="span"
+        className="items-center"
+        end={
+          <>
+            {price === "sale" && (
+              <span className="block text-sm font-semibold tabular-nums">
+                {formatMoney(item.sale_price, item.sale_currency)}
+              </span>
+            )}
+            {price === "purchase" && item.purchase_price && (
+              <span className="block text-sm font-semibold tabular-nums">
+                {formatMoney(item.purchase_price, item.purchase_currency)}
+              </span>
+            )}
+            <span
+              className={cn(
+                "block text-xs tabular-nums",
+                quantity.greaterThan(0) ? "text-muted-foreground" : "font-medium text-destructive",
+              )}
+            >
+              {quantity.isZero() ? "немає" : formatQuantity(quantity, item.unit)}
+            </span>
+          </>
+        }
+      >
         <span className="line-clamp-2 text-sm font-medium break-words">{item.product_name}</span>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-xs text-muted-foreground contain-inline-size">
           {label ? `${label}, ${item.sku}` : item.sku}
         </span>
-      </span>
-      <span className="shrink-0 text-right">
-        {price === "sale" && (
-          <span className="block text-sm font-semibold tabular-nums">
-            {formatMoney(item.sale_price, item.sale_currency)}
-          </span>
-        )}
-        {price === "purchase" && item.purchase_price && (
-          <span className="block text-sm font-semibold tabular-nums">
-            {formatMoney(item.purchase_price, item.purchase_currency)}
-          </span>
-        )}
-        <span
-          className={cn(
-            "block text-xs tabular-nums",
-            quantity.greaterThan(0) ? "text-muted-foreground" : "font-medium text-destructive",
-          )}
-        >
-          {quantity.isZero() ? "немає" : formatQuantity(quantity, item.unit)}
-        </span>
-      </span>
+      </Split>
     </span>
   );
 }

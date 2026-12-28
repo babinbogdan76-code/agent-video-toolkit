@@ -55,7 +55,7 @@ guest(
       await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stockflow:"))),
       "чернетки на пристрої стерто",
     ).toEqual([]);
-    await page.goto("/products");
+    await open(page, "/products");
     await expect(page).toHaveURL(/\/login/);
   },
 );

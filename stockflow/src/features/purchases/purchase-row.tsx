@@ -25,7 +25,10 @@ export function PurchaseRow({ purchase, showSupplier = true }: { purchase: Purch
       detail={
         active &&
         (outstanding.greaterThan(0) ? (
-          <span className="font-medium text-warning">не оплачено {formatMoney(outstanding, purchase.currency)}</span>
+          <span className="font-medium text-warning">
+            не оплачено <br className="sm:hidden" />
+            {formatMoney(outstanding, purchase.currency)}
+          </span>
         ) : (
           "оплачено"
         ))

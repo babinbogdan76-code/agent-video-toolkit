@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
+import { Split } from "@/components/layout/split";
 import { LinkPressed } from "@/components/list/link-pressed";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,8 @@ interface PageHeaderProps {
 export function PageHeader({ title, back, actions, children }: PageHeaderProps) {
   return (
     <header className="sticky top-0 z-30 -mx-4 mb-4 bg-background/94 px-4 pt-[env(safe-area-inset-top)] pb-1 backdrop-blur-md sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-5 lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
-      <div className="flex min-h-14 items-center gap-2 lg:min-h-11 lg:gap-3">
+      {/* На вузькому екрані кнопки переходять під заголовок, а не стискають його до розірваних слів. */}
+      <div className="flex min-h-14 flex-wrap items-center gap-2 py-1 lg:min-h-11 lg:gap-3 lg:py-0">
         {back && (
           <Button asChild variant="ghost" size="icon" className="-ml-3 lg:-ml-2">
             <Link href={back.href} aria-label={`Назад: ${back.label}`}>
@@ -24,10 +26,8 @@ export function PageHeader({ title, back, actions, children }: PageHeaderProps) 
             </Link>
           </Button>
         )}
-        <h1 className="line-clamp-2 min-w-0 flex-1 text-xl leading-[1.15] font-display break-words lg:text-2xl">
-          {title}
-        </h1>
-        {actions && <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">{actions}</div>}
+        <h1 className="line-clamp-2 flex-word text-xl leading-[1.15] font-display break-words lg:text-2xl">{title}</h1>
+        {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:gap-2">{actions}</div>}
       </div>
       {children && <div className="pb-2 lg:mt-4 lg:pb-0">{children}</div>}
     </header>
@@ -83,12 +83,12 @@ export function Fact({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-baseline justify-between gap-4", strong && "font-semibold", className)}>
-      <dt className={cn("min-w-0 flex-1", !strong && "text-muted-foreground")}>
+    <div className={cn("flex flex-wrap items-baseline gap-x-4", strong && "font-semibold", className)}>
+      <dt className={cn("flex-word", !strong && "text-muted-foreground")}>
         {label}
         {hint && <span className="block text-xs font-normal text-muted-foreground">{hint}</span>}
       </dt>
-      <dd className="max-w-[65%] shrink-0 text-right break-words tabular-nums">{children}</dd>
+      <dd className="ml-auto max-w-[65%] text-right break-words tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -128,16 +128,23 @@ export function Row({
   const content = (
     <>
       {leading}
-      <span className="min-w-0 flex-1">
+      <Split
+        as="span"
+        className="items-center"
+        end={
+          (value !== undefined || detail) && (
+            <>
+              {value !== undefined && (
+                <span className="block font-semibold whitespace-nowrap tabular-nums">{value}</span>
+              )}
+              {detail && <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>}
+            </>
+          )
+        }
+      >
         <span className="line-clamp-2 font-medium break-words">{title}</span>
         {subtitle && <span className="mt-0.5 block text-xs text-muted-foreground">{subtitle}</span>}
-      </span>
-      {(value !== undefined || detail) && (
-        <span className="shrink-0 text-right">
-          {value !== undefined && <span className="block font-semibold whitespace-nowrap tabular-nums">{value}</span>}
-          {detail && <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>}
-        </span>
-      )}
+      </Split>
       {chevron && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
     </>
   );

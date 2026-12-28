@@ -205,13 +205,23 @@
     display: none;
   }
 
+  /* Рідне поле дати на iPhone саме задає собі найменшу ширину й відступи і вилазить за край форми. */
   input[type="date"] {
     min-height: 2.75rem;
+    appearance: none;
   }
 
   input[type="date"]::-webkit-date-and-time-value {
     text-align: left;
   }
+}
+
+/* Назва в одному рядку з сумою: займає все вільне місце, але не вужча за своє найдовше слово. */
+@utility flex-word {
+  flex: 1 0 auto;
+  width: min-content;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Заголовки та великі суми: вужче накреслення того самого шрифту. */
@@ -248,7 +258,8 @@
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Саме нуль: навіть сота частка мілісекунди робить перехід із кожної зміни стилів і затримує макет на кадр. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

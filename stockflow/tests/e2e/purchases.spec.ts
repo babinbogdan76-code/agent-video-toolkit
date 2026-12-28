@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
+import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { type Product, type Shop, query } from "./support/shop";
-
-const today = new Date().toISOString().slice(0, 10);
 
 async function supplier(shop: Shop, currency = "UAH"): Promise<string> {
   return (
@@ -26,7 +25,7 @@ async function purchase(
   const { id } = await shop.call("POST", "/api/purchases", {
     supplierId: await supplier(shop),
     warehouseId: shop.warehouseId,
-    orderDate: today,
+    orderDate: today(),
     expectedDate: "",
     currency: "UAH",
     exchangeRate: "1",

@@ -85,10 +85,12 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                 <tr>
                   <TableHead>Номер</TableHead>
                   <TableHead>Постачальник</TableHead>
-                  <TableHead>Замовлено</TableHead>
-                  <TableHead>Очікується</TableHead>
+                  <TableHead from="medium">Замовлено</TableHead>
+                  <TableHead from="medium">Очікується</TableHead>
                   <TableHead>Стан</TableHead>
-                  <TableHead numeric>Отримано</TableHead>
+                  <TableHead numeric from="medium">
+                    Отримано
+                  </TableHead>
                   <TableHead numeric>Сума</TableHead>
                   <TableHead numeric>Не оплачено</TableHead>
                 </tr>
@@ -104,18 +106,21 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                       >
                         {item.number}
                       </Link>
+                      <span className="block text-xs font-normal text-muted-foreground @min-[54rem]:hidden">
+                        {formatDate(item.order_date, "UTC", { short: true })}
+                      </span>
                     </TableCell>
                     <TableCell>{item.supplier_name}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {formatDate(item.order_date)}
+                    <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(item.order_date, "UTC", { short: true })}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {item.expected_date ? formatDate(item.expected_date) : "–"}
+                    <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
+                      {item.expected_date ? formatDate(item.expected_date, "UTC", { short: true }) : "–"}
                     </TableCell>
                     <TableCell>
                       <PurchaseStatusBadge status={item.status} />
                     </TableCell>
-                    <TableCell numeric className="text-muted-foreground">
+                    <TableCell numeric from="medium" className="text-muted-foreground">
                       {formatQuantity(item.received)} з {formatQuantity(item.ordered)}
                     </TableCell>
                     <TableCell numeric>{formatMoney(item.total, item.currency)}</TableCell>

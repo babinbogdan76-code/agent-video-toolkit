@@ -15,7 +15,7 @@ export function SubmitBar({ className, children, ...props }: React.ComponentProp
       )}
       {...props}
     >
-      <div className="flex items-center gap-2 *:data-[slot=button]:flex-1 lg:justify-end lg:*:data-[slot=button]:flex-none">
+      <div className="flex flex-wrap-reverse items-center gap-2 *:data-[slot=button]:flex-1 lg:justify-end lg:*:data-[slot=button]:flex-none">
         {children}
       </div>
     </div>

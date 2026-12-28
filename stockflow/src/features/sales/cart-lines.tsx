@@ -4,6 +4,7 @@ import { Percent, X } from "lucide-react";
 import { useState } from "react";
 import { itemName } from "@/components/catalog/catalog-item";
 import { QuantityStepper } from "@/components/form/quantity-stepper";
+import { Split } from "@/components/layout/split";
 import { Button } from "@/components/ui/button";
 import type { CartLine, CartTotals } from "@/features/sales/cart";
 import { DiscountEditor } from "@/features/sales/discount-editor";
@@ -53,27 +54,28 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
         const name = itemName(item);
         return (
           <li key={item.id} className="py-3.5 first:pt-0">
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words">{item.product_name}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                  {[variantLabel(item), price && `${formatMoney(price)} за ${UNIT_INFO[item.unit].short}`]
-                    .filter(Boolean)
-                    .join(", ")}
+            <Split
+              end={
+                <p className="tabular-nums">
+                  <span className="block font-semibold">
+                    {priced ? formatMoney(priced.gross.minus(priced.itemDiscount)) : "–"}
+                  </span>
+                  {priced?.itemDiscount.greaterThan(0) && (
+                    <s className="block text-xs text-muted-foreground">
+                      <span className="sr-only">Без знижки </span>
+                      {formatMoney(priced.gross)}
+                    </s>
+                  )}
                 </p>
-              </div>
-              <p className="shrink-0 text-right tabular-nums">
-                <span className="block font-semibold">
-                  {priced ? formatMoney(priced.gross.minus(priced.itemDiscount)) : "–"}
-                </span>
-                {priced?.itemDiscount.greaterThan(0) && (
-                  <s className="block text-xs text-muted-foreground">
-                    <span className="sr-only">Без знижки </span>
-                    {formatMoney(priced.gross)}
-                  </s>
-                )}
+              }
+            >
+              <p className="text-sm font-medium break-words">{item.product_name}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                {[variantLabel(item), price && `${formatMoney(price)} за ${UNIT_INFO[item.unit].short}`]
+                  .filter(Boolean)
+                  .join(", ")}
               </p>
-            </div>
+            </Split>
             <div className="mt-2 flex items-center gap-1.5">
               <QuantityStepper
                 value={line.quantity}

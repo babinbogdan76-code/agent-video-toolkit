@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import type { APIResponse } from "@playwright/test";
 import type { PermissionKey } from "@/lib/permissions";
+import { today } from "../support/dates";
 import { expect, guest } from "./support/fixtures";
 import { Client, Shop, query } from "./support/shop";
 
@@ -20,7 +21,6 @@ interface Rule {
   idempotent?: true;
 }
 
-const today = new Date().toISOString().slice(0, 10);
 const variant = (over: object = {}) => ({
   sku: "",
   barcode: "",
@@ -50,7 +50,7 @@ const product = (ids: Ids) => ({
 const purchase = (ids: Ids) => ({
   supplierId: ids.supplier,
   warehouseId: ids.warehouse,
-  orderDate: today,
+  orderDate: today(),
   expectedDate: "",
   currency: "UAH",
   exchangeRate: "1",
@@ -67,7 +67,7 @@ const payment = {
   currency: "UAH",
   exchangeRate: "1",
   settledAmount: "",
-  paidAt: today,
+  paidAt: today(),
   comment: "",
 };
 const expense = (ids: Ids) => ({
@@ -75,7 +75,7 @@ const expense = (ids: Ids) => ({
   amount: "1",
   currency: "UAH",
   exchangeRate: "1",
-  expenseDate: today,
+  expenseDate: today(),
   description: "",
   supplierId: "",
   payment: null,
@@ -231,7 +231,7 @@ const RULES: Record<string, Rule> = {
   "DELETE expenses/[id]": { needs: "expenses.manage" },
   "POST expenses/[id]/pay": {
     needs: "expenses.manage",
-    body: () => ({ method: "CASH", paidAt: today }),
+    body: () => ({ method: "CASH", paidAt: today() }),
     idempotent: true,
   },
   "POST expense-categories": { needs: "expenses.manage", own: true, body: () => ({ name: "Чужа", isOperating: true }) },

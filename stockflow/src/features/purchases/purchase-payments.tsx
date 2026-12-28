@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { DELETE } from "@/app/api/purchases/[id]/payments/[paymentId]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { Fact, Facts, Section } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { Button } from "@/components/ui/button";
 import { PaymentDialog } from "@/features/purchases/payment-dialog";
 import { dec } from "@/lib/decimal";
@@ -83,7 +84,23 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
             const voided = Boolean(payment.voidedAt);
             return (
               <li key={payment.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="min-w-0 flex-1">
+                <Split
+                  as="span"
+                  className="items-center"
+                  end={
+                    <span className={cn("tabular-nums", voided && "text-muted-foreground line-through")}>
+                      <span className="block text-sm font-semibold">
+                        {payment.direction === "IN" && "+"}
+                        {formatMoney(payment.amount, payment.currency)}
+                      </span>
+                      {payment.currency !== currency && (
+                        <span className="block text-xs text-muted-foreground">
+                          {money(payment.settledAmount ?? "0")}
+                        </span>
+                      )}
+                    </span>
+                  }
+                >
                   <span className={cn("block text-sm font-medium", voided && "text-muted-foreground line-through")}>
                     {payment.direction === "OUT" ? "Оплата" : "Повернення від постачальника"}
                   </span>
@@ -97,18 +114,7 @@ export function PurchasePayments({ purchase, canPay, rates, today, timezone }: P
                       .filter(Boolean)
                       .join(", ")}
                   </span>
-                </span>
-                <span
-                  className={cn("shrink-0 text-right tabular-nums", voided && "text-muted-foreground line-through")}
-                >
-                  <span className="block text-sm font-semibold">
-                    {payment.direction === "IN" && "+"}
-                    {formatMoney(payment.amount, payment.currency)}
-                  </span>
-                  {payment.currency !== currency && (
-                    <span className="block text-xs text-muted-foreground">{money(payment.settledAmount ?? "0")}</span>
-                  )}
-                </span>
+                </Split>
                 {canPay && !voided && (
                   <ConfirmAction<typeof DELETE>
                     method="DELETE"

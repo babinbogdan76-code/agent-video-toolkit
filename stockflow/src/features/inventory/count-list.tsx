@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { SubmitBar } from "@/components/form/submit-bar";
 import { Rows } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { ProductThumb } from "@/components/product-thumb";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                   const state = stateOf(item);
                   return (
                     <TableRow key={item.variant_id}>
-                      <TableCell className="min-w-56">
+                      <TableCell className="min-w-44">
                         <span className="flex items-center gap-3">
                           <ProductThumb id={item.thumb_id} alt="" className="size-9" />
                           <span className="min-w-0">
@@ -166,22 +167,27 @@ function CountRow({
   const content = (
     <>
       <ProductThumb id={item.thumb_id} alt="" className="size-11" />
-      <span className="min-w-0 flex-1">
+      <Split
+        as="span"
+        className="items-center"
+        end={
+          state.counted !== null && (
+            <>
+              <span className="block font-semibold whitespace-nowrap tabular-nums">
+                {formatQuantity(state.counted, item.unit)}
+              </span>
+              <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
+              {showCosts && !dec(state.counted).equals(dec(state.expected)) && (
+                <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>
+              )}
+            </>
+          )
+        }
+      >
         <span className="line-clamp-2 font-medium break-words">{nameOf(item)}</span>
         <span className="block text-xs text-muted-foreground">{detailOf(item)}</span>
         <span className="block text-xs">За обліком {expected}</span>
-      </span>
-      {state.counted !== null && (
-        <span className="shrink-0 text-right">
-          <span className="block font-semibold whitespace-nowrap tabular-nums">
-            {formatQuantity(state.counted, item.unit)}
-          </span>
-          <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
-          {showCosts && !dec(state.counted).equals(dec(state.expected)) && (
-            <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>
-          )}
-        </span>
-      )}
+      </Split>
     </>
   );
   if (!editable) return <li className="flex items-center gap-3 px-4 py-3">{content}</li>;

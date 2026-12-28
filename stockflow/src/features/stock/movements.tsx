@@ -9,6 +9,7 @@ import {
   Undo2,
 } from "lucide-react";
 import Link from "next/link";
+import { Split } from "@/components/layout/split";
 import { LinkPressed } from "@/components/list/link-pressed";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dec } from "@/lib/decimal";
@@ -87,7 +88,17 @@ export function Movements({
               >
                 <Icon className="size-[1.125rem]" />
               </span>
-              <span className="min-w-0 flex-1">
+              <Split
+                as="span"
+                end={
+                  <>
+                    <Amount item={item} className="block text-sm" />
+                    <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+                      стало {formatQuantity(item.quantity_after, item.unit)}
+                    </span>
+                  </>
+                }
+              >
                 <span className="line-clamp-2 text-sm font-medium break-words">
                   {showProduct
                     ? label
@@ -108,13 +119,7 @@ export function Movements({
                 {item.reason && (
                   <span className="mt-0.5 block text-xs break-words text-muted-foreground">{item.reason}</span>
                 )}
-              </span>
-              <span className="shrink-0 text-right">
-                <Amount item={item} className="block text-sm" />
-                <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
-                  стало {formatQuantity(item.quantity_after, item.unit)}
-                </span>
-              </span>
+              </Split>
             </>
           );
           const layout = "flex items-start gap-3 px-4 py-3";
@@ -147,12 +152,16 @@ export function Movements({
                 <TableHead>Дата</TableHead>
                 <TableHead>Операція</TableHead>
                 {showProduct && <TableHead>Товар</TableHead>}
-                {showWarehouse && <TableHead>Склад</TableHead>}
+                {showWarehouse && <TableHead from="medium">Склад</TableHead>}
                 <TableHead numeric>Було</TableHead>
                 <TableHead numeric>Зміна</TableHead>
                 <TableHead numeric>Стало</TableHead>
-                {showCosts && <TableHead numeric>Собівартість</TableHead>}
-                <TableHead>Користувач</TableHead>
+                {showCosts && (
+                  <TableHead numeric from="medium">
+                    Собівартість
+                  </TableHead>
+                )}
+                <TableHead from="wide">Користувач</TableHead>
               </tr>
             </TableHeader>
             <TableBody>
@@ -194,7 +203,11 @@ export function Movements({
                         </span>
                       </TableCell>
                     )}
-                    {showWarehouse && <TableCell className="text-muted-foreground">{item.warehouse_name}</TableCell>}
+                    {showWarehouse && (
+                      <TableCell from="medium" className="text-muted-foreground">
+                        {item.warehouse_name}
+                      </TableCell>
+                    )}
                     <TableCell numeric className="text-muted-foreground">
                       {formatQuantity(item.quantity_before)}
                     </TableCell>
@@ -203,11 +216,13 @@ export function Movements({
                     </TableCell>
                     <TableCell numeric>{formatQuantity(item.quantity_after)}</TableCell>
                     {showCosts && (
-                      <TableCell numeric className="text-muted-foreground">
+                      <TableCell numeric from="medium" className="text-muted-foreground">
                         {item.total_cost ? formatMoney(dec(item.total_cost).abs()) : "–"}
                       </TableCell>
                     )}
-                    <TableCell className="text-muted-foreground">{item.user_name ?? "Система"}</TableCell>
+                    <TableCell from="wide" className="text-muted-foreground">
+                      {item.user_name ?? "Система"}
+                    </TableCell>
                   </TableRow>
                 );
               })}

@@ -8,6 +8,7 @@ import { exportDataset, importTemplate } from "@/server/services/exports";
 import { commitImport, previewImport, uploadImport } from "@/server/services/imports";
 import { bulkProducts } from "@/server/services/products";
 import { checkIntegrity } from "@/server/services/settings";
+import { today } from "../support/dates";
 import {
   addMember,
   addProduct,
@@ -357,9 +358,12 @@ describe("експорт", () => {
         const { response, bytes } = await download(ctx, dataset, format, {
           period: "custom",
           from: "2026-01-01",
-          to: "2027-12-31",
+          to: today(),
         });
-        expect(response.headers.get("content-disposition"), dataset).toMatch(/attachment; filename\*?=/);
+        // Назва файла має дату крамниці, а не сервера, який живе за UTC.
+        expect(decodeURIComponent(response.headers.get("content-disposition") ?? ""), dataset).toMatch(
+          new RegExp(`^attachment; .*${today()}\\.${format}$`),
+        );
         const table = await parseTable(bytes).catch((error: Error) =>
           dataset === "expenses" ? null : Promise.reject(error),
         );

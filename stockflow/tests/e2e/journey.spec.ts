@@ -1,4 +1,5 @@
 import { type Page } from "@playwright/test";
+import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale";
 import { query } from "./support/shop";
@@ -112,8 +113,8 @@ test("закупівля, отримання частинами, продаж, �
       amount: "50",
       currency: "UAH",
       exchangeRate: "1",
-      expenseDate: new Date().toISOString().slice(0, 10),
-      payment: { method: "CASH", paidAt: new Date().toISOString().slice(0, 10) },
+      expenseDate: today(),
+      payment: { method: "CASH", paidAt: today() },
     });
     await open(page, "/");
     await expect(fact(page, "Виручка")).toContainText("270 ₴");

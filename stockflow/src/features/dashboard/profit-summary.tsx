@@ -84,14 +84,14 @@ export function ProfitSummary({
           <div
             key={line.label}
             className={cn(
-              "relative flex min-h-13 items-center gap-2 py-2.5",
+              "relative flex min-h-13 flex-wrap items-center gap-x-2 py-2.5",
               index > 0 && "border-t xl:border-t-0 xl:border-l",
               profit && "xl:grid xl:content-start xl:gap-0 xl:px-5 xl:py-4",
             )}
           >
             <dt
               className={cn(
-                "flex min-w-0 flex-1 items-center gap-2",
+                "flex flex-word items-center gap-2 xl:w-auto",
                 line.main ? "font-semibold" : "text-muted-foreground",
                 "xl:font-normal xl:text-muted-foreground",
               )}
@@ -106,7 +106,7 @@ export function ProfitSummary({
               )}
               {line.label}
             </dt>
-            <dd className="flex shrink-0 flex-col items-end xl:mt-0.5 xl:items-start">
+            <dd className="ml-auto flex flex-col items-end xl:mt-0.5 xl:ml-0 xl:items-start">
               <span
                 className={cn(
                   "whitespace-nowrap tabular-nums",
@@ -125,10 +125,12 @@ export function ProfitSummary({
       </dl>
       <dl className="grid grid-cols-[1fr_1.25fr_1fr] divide-x border-t xl:grid-cols-3">
         {counts.map((item) => (
-          <div key={item.label} className="px-3.5 py-3 first:pl-4 xl:px-5 xl:first:pl-5">
+          <div key={item.label} className="px-3 py-3 first:pl-4 min-[360px]:px-3.5 xl:px-5 xl:first:pl-5">
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
             <dd className="mt-0.5">
-              <span className="block text-lg font-semibold whitespace-nowrap tabular-nums">{item.value}</span>
+              <span className="block font-semibold whitespace-nowrap tabular-nums min-[360px]:text-lg">
+                {item.value}
+              </span>
               {item.delta}
             </dd>
           </div>

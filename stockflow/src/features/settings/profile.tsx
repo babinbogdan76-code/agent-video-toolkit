@@ -35,7 +35,7 @@ export function ProfileName({ name, email }: { name: string; email: string }) {
       >
         <TextField form={form} name="name" label="Ім'я" hint="Його видно в чеках і журналах." autoComplete="name" />
         <p className="text-sm">
-          <span className="text-muted-foreground">Email для входу:</span> <span className="break-all">{email}</span>
+          <span className="text-muted-foreground">Email для входу:</span> <span className="break-words">{email}</span>
         </p>
         <Button
           type="submit"

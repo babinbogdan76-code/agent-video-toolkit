@@ -2,6 +2,7 @@ import { ArrowLeftRight, Undo2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Columns, Fact, Facts, PageHeader, Rows, Section, Stack } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { Button } from "@/components/ui/button";
 import { SaleStatusBadge } from "@/features/sales/sale-status";
 import { dec, sum } from "@/lib/decimal";
@@ -58,8 +59,8 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
               {sale.items.map((item) => {
                 const reduced = dec(item.itemDiscount).plus(item.cartDiscount);
                 return (
-                  <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
+                  <li key={item.id} className="px-4 py-3">
+                    <Split end={<p className="text-sm font-semibold tabular-nums">{formatMoney(item.total)}</p>}>
                       <p className="text-sm font-medium break-words">{item.productName}</p>
                       <p className="text-xs text-muted-foreground">
                         {[item.variantName, item.sku].filter(Boolean).join(", ")}
@@ -79,8 +80,7 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
                           {formatMoney(item.returnedTotal)}
                         </p>
                       )}
-                    </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(item.total)}</p>
+                    </Split>
                   </li>
                 );
               })}
@@ -92,25 +92,24 @@ export default async function SaleDetailsPage({ params }: PageProps<"/sales/[id]
               <Rows className="rounded-none border-0">
                 {sale.returns.map((entry) => (
                   <li key={entry.id} className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          {entry.settlement === "EXCHANGE" ? "Обмін" : "Повернення"} {entry.number}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {[
-                            formatDateTime(entry.returnedAt, timezone),
-                            RETURN_REASON_LABELS[entry.reason].toLowerCase(),
-                            entry.createdBy?.name,
-                          ]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-sm font-semibold tabular-nums">
-                        {formatMoney(dec(entry.total).negated())}
+                    <Split
+                      end={
+                        <p className="text-sm font-semibold tabular-nums">{formatMoney(dec(entry.total).negated())}</p>
+                      }
+                    >
+                      <p className="text-sm font-medium">
+                        {entry.settlement === "EXCHANGE" ? "Обмін" : "Повернення"} {entry.number}
                       </p>
-                    </div>
+                      <p className="text-xs text-muted-foreground">
+                        {[
+                          formatDateTime(entry.returnedAt, timezone),
+                          RETURN_REASON_LABELS[entry.reason].toLowerCase(),
+                          entry.createdBy?.name,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                    </Split>
                     <ul className="mt-1.5 grid gap-0.5 text-xs text-muted-foreground">
                       {entry.items.map((line) => {
                         const item = sale.items.find((candidate) => candidate.id === line.saleItemId);

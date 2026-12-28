@@ -1,10 +1,21 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Другорядні стовпці з'являються, коли таблиці вистачає місця: рахується її власна ширина, а не ширина екрана.
+ * Без них вона вміщається на планшеті, а головні числа не ховаються за прокручуванням.
+ */
+const FROM = { medium: "hidden @min-[54rem]:table-cell", wide: "hidden @min-[66rem]:table-cell" };
+
+interface ColumnProps {
+  numeric?: boolean;
+  from?: keyof typeof FROM;
+}
+
 /** Таблиці показуються лише на широких екранах. На телефоні ті самі дані подаються списком. */
 export function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="overflow-x-auto rounded-2xl border bg-card">
+    <div data-slot="table-container" className="@container relative overflow-x-auto rounded-2xl border bg-card">
       <table data-slot="table" className={cn("w-full text-sm", className)} {...props} />
     </div>
   );
@@ -29,23 +40,25 @@ export const TableRow = ({ className, ...props }: React.ComponentProps<"tr">) =>
   />
 );
 
-export const TableHead = ({ className, numeric, ...props }: React.ComponentProps<"th"> & { numeric?: boolean }) => (
+export const TableHead = ({ className, numeric, from, ...props }: React.ComponentProps<"th"> & ColumnProps) => (
   <th
     scope="col"
     className={cn(
-      "h-10 px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4",
+      "h-10 px-2 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-4 last:pr-4 @min-[54rem]:px-3",
       numeric && "text-right",
+      from && FROM[from],
       className,
     )}
     {...props}
   />
 );
 
-export const TableCell = ({ className, numeric, ...props }: React.ComponentProps<"td"> & { numeric?: boolean }) => (
+export const TableCell = ({ className, numeric, from, ...props }: React.ComponentProps<"td"> & ColumnProps) => (
   <td
     className={cn(
-      "px-3 py-2.5 align-middle first:pl-4 last:pr-4",
+      "px-2 py-2.5 align-middle first:pl-4 last:pr-4 @min-[54rem]:px-3",
       numeric && "text-right whitespace-nowrap tabular-nums",
+      from && FROM[from],
       className,
     )}
     {...props}

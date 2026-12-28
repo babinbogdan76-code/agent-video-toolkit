@@ -11,6 +11,7 @@ import { NumberField, SelectField, TextField } from "@/components/form/fields";
 import { FormDialog } from "@/components/form/form-dialog";
 import { PriceField } from "@/components/form/price-field";
 import { Columns, Fact, Facts, Section, Stack } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import {
@@ -185,18 +186,23 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
                     onClick={() => open(item)}
                     className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-accent/60 focus-visible:-outline-offset-2"
                   >
-                    <span className="min-w-0 flex-1">
+                    <Split
+                      as="span"
+                      className="items-center"
+                      end={
+                        <>
+                          <span className="block text-sm font-semibold tabular-nums">
+                            {formatMoney(item.result.unitCost)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">за одиницю</span>
+                        </>
+                      }
+                    >
                       <span className="line-clamp-2 text-sm font-medium break-words">{item.title}</span>
                       <span className="block text-xs text-muted-foreground">
                         {[item.supplier?.name, formatDate(item.updatedAt, timezone)].filter(Boolean).join(", ")}
                       </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-sm font-semibold tabular-nums">
-                        {formatMoney(item.result.unitCost)}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">за одиницю</span>
-                    </span>
+                    </Split>
                   </button>
                   {can("purchases.manage") && (
                     <DropdownMenu>

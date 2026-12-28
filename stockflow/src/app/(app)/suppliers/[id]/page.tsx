@@ -115,7 +115,10 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
                 </a>
               )}
               {supplier.email && (
-                <a href={`mailto:${supplier.email}`} className="flex min-h-11 items-center gap-3 rounded-lg break-all">
+                <a
+                  href={`mailto:${supplier.email}`}
+                  className="flex min-h-11 items-center gap-3 rounded-lg wrap-anywhere"
+                >
                   <Mail aria-hidden className="size-[1.125rem] shrink-0 text-muted-foreground" /> {supplier.email}
                 </a>
               )}

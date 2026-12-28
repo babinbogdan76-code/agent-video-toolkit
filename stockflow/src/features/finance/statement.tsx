@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { Delta } from "@/components/delta";
+import { Split } from "@/components/layout/split";
 import { dec } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -25,12 +26,12 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
         <div
           key={index}
           className={cn(
-            "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 py-2.5 first:pt-0 last:pb-0",
+            "flex flex-wrap items-start gap-x-2 py-2.5 first:pt-0 last:pb-0",
             line.level && "border-t border-foreground/25",
             !line.level && index > 0 && !lines[index - 1]?.level && "border-t",
           )}
         >
-          <dt className={cn("flex gap-2", line.level && "font-semibold")}>
+          <dt className={cn("flex flex-word gap-2", line.level && "font-semibold")}>
             <span aria-hidden className="w-3.5 shrink-0 text-center font-normal text-muted-foreground">
               {line.sign}
             </span>
@@ -41,7 +42,7 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
               )}
             </span>
           </dt>
-          <dd className="text-right">
+          <dd className="ml-auto text-right">
             <span
               className={cn(
                 "block whitespace-nowrap tabular-nums",
@@ -54,12 +55,16 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
             {line.previous !== undefined && <Delta current={line.value} previous={line.previous} good={line.good} />}
           </dd>
           {line.parts && line.parts.length > 0 && (
-            <dd className="col-span-2 mt-1.5 ml-5.5">
+            <dd className="mt-1.5 w-full pl-5.5">
               <ul className="grid gap-1 text-xs text-muted-foreground">
                 {line.parts.map((part) => (
-                  <li key={part.id} className="flex justify-between gap-3">
-                    <span className="min-w-0 break-words">{part.label}</span>
-                    <span className="shrink-0 whitespace-nowrap tabular-nums">{formatMoney(part.value)}</span>
+                  <li key={part.id}>
+                    <Split
+                      as="span"
+                      end={<span className="whitespace-nowrap tabular-nums">{formatMoney(part.value)}</span>}
+                    >
+                      <span className="break-words">{part.label}</span>
+                    </Split>
                   </li>
                 ))}
               </ul>

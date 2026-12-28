@@ -5,6 +5,7 @@ import { ChartCard } from "@/components/charts/chart-card";
 import { chartPoints } from "@/components/charts/chart-points";
 import { DownloadButton } from "@/components/download-button";
 import { Columns, PageHeader, Section, Stack } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { LinkPressed } from "@/components/list/link-pressed";
 import { withParams } from "@/components/list/pagination";
 import { PeriodTabs } from "@/components/list/period";
@@ -268,18 +269,23 @@ function Obligation({
 }) {
   const content = (
     <>
-      <span className="min-w-0 flex-1">
+      <Split
+        as="span"
+        className="items-center"
+        end={
+          <span
+            className={cn(
+              "font-semibold whitespace-nowrap tabular-nums",
+              alert && dec(value).greaterThan(0) && "text-warning",
+            )}
+          >
+            {formatMoney(value)}
+          </span>
+        }
+      >
         <span className="block text-sm font-medium">{label}</span>
         <span className="block text-xs text-muted-foreground">{hint}</span>
-      </span>
-      <span
-        className={cn(
-          "shrink-0 font-semibold whitespace-nowrap tabular-nums",
-          alert && dec(value).greaterThan(0) && "text-warning",
-        )}
-      >
-        {formatMoney(value)}
-      </span>
+      </Split>
       {href && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
     </>
   );

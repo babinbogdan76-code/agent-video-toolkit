@@ -194,12 +194,18 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                 <tr>
                   <TableHead>Товар</TableHead>
                   <TableHead>Артикул</TableHead>
-                  <TableHead>Категорія</TableHead>
+                  <TableHead from="wide">Категорія</TableHead>
                   <TableHead>Місце</TableHead>
                   {query.stock === "slow" && <TableHead numeric>Без продажів</TableHead>}
-                  <TableHead numeric>Мінімум</TableHead>
+                  <TableHead numeric from="medium">
+                    Мінімум
+                  </TableHead>
                   <TableHead numeric>Залишок</TableHead>
-                  {showCosts && <TableHead numeric>Собівартість одиниці</TableHead>}
+                  {showCosts && (
+                    <TableHead numeric from="medium">
+                      Собівартість одиниці
+                    </TableHead>
+                  )}
                   {showCosts && <TableHead numeric>Вартість запасу</TableHead>}
                 </tr>
               </TableHeader>
@@ -222,19 +228,21 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                       </Link>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.sku}</TableCell>
-                    <TableCell className="text-muted-foreground">{item.category_name ?? "Без категорії"}</TableCell>
+                    <TableCell from="wide" className="text-muted-foreground">
+                      {item.category_name ?? "Без категорії"}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{item.storage_location}</TableCell>
                     {item.idle_days !== null && (
                       <TableCell numeric>{formatCount(item.idle_days, DAYS_FORMS)}</TableCell>
                     )}
-                    <TableCell numeric className="text-muted-foreground">
+                    <TableCell numeric from="medium" className="text-muted-foreground">
                       {dec(item.min_stock).isZero() ? "–" : formatQuantity(item.min_stock)}
                     </TableCell>
                     <TableCell numeric>
                       <StockLevel quantity={item.quantity} unit={item.unit} low={isLow(item)} />
                     </TableCell>
                     {showCosts && (
-                      <TableCell numeric className="text-muted-foreground">
+                      <TableCell numeric from="medium" className="text-muted-foreground">
                         {dec(item.quantity).greaterThan(0) ? formatMoney(dec(item.cost).div(item.quantity)) : "–"}
                       </TableCell>
                     )}

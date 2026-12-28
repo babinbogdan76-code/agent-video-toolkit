@@ -28,7 +28,7 @@ export function CopyLink({ url, label, title }: { url: string; label: string; ti
   return (
     <div className="grid gap-2">
       <Input readOnly value={url} aria-label={label} onFocus={selectOnFocus} className="text-sm" />
-      <div className="flex gap-2 *:flex-1">
+      <div className="flex flex-wrap-reverse gap-2 *:flex-1">
         <Button variant={canShare ? "outline" : "default"} onClick={() => void copy()}>
           {copied ? <Check /> : <Copy />} {copied ? "Скопійовано" : "Скопіювати"}
         </Button>

@@ -55,7 +55,8 @@ export function ConfirmDialog({
           )}
         </div>
         {children}
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        {/* Довгі назви не вміщаються поруч: тоді головна дія стає над скасуванням. */}
+        <div className="flex flex-wrap-reverse gap-2 *:flex-1 sm:justify-end sm:*:flex-none">
           <AlertDialogCancel asChild>
             <Button variant="secondary" disabled={pending}>
               {cancelLabel}

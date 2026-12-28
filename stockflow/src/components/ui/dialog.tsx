@@ -54,7 +54,11 @@ export function DialogContent({
 }
 
 export const DialogTitle = ({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) => (
-  <DialogPrimitive.Title data-slot="dialog-title" className={cn("text-lg font-semibold", className)} {...props} />
+  <DialogPrimitive.Title
+    data-slot="dialog-title"
+    className={cn("text-lg font-semibold wrap-anywhere", className)}
+    {...props}
+  />
 );
 
 export const DialogDescription = ({

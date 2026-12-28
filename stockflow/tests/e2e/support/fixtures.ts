@@ -43,9 +43,18 @@ export const test = guest.extend<{ shop: Shop }>({
   storageState: async ({ shop }, provide) => provide(await shop.http.storageState()),
 });
 
+/** Так WebKit відповідає на адресу, введену, поки застосунок ще сам переходить на іншу сторінку. */
+const INTERRUPTED = /interrupted by another navigation|WebKit encountered an internal error/;
+
 /** Сторінка завантажилася, а React уже слухає кнопки. */
 export async function open(page: Page, path: string): Promise<void> {
-  await page.goto(path);
+  try {
+    await page.goto(path);
+  } catch (error) {
+    if (!INTERRUPTED.test(String(error))) throw error;
+    await page.waitForLoadState("networkidle");
+    await page.goto(path);
+  }
   await page.waitForLoadState("networkidle");
 }
 

@@ -28,6 +28,7 @@ import {
 import { getSale } from "@/server/services/sales";
 import { switchCostingMethod, checkIntegrity } from "@/server/services/settings";
 import { stockOperation } from "@/server/services/stock";
+import { today } from "../support/dates";
 import {
   addMember,
   addProduct,
@@ -41,7 +42,6 @@ import {
 } from "./support/factory";
 
 type Ctx = Awaited<ReturnType<typeof createOrg>>;
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv" }).format(new Date());
 const categoryId = async (ctx: Ctx, name: string) =>
   (await inTenant(ctx, listExpenseCategories)).find((c) => c.name === name)!.id;
 const expense = async (ctx: Ctx, category: string, amount: string, paid = true) =>
@@ -50,8 +50,8 @@ const expense = async (ctx: Ctx, category: string, amount: string, paid = true) 
     expenseSchema.parse({
       categoryId: await categoryId(ctx, category),
       amount,
-      expenseDate: today,
-      payment: paid ? { method: "CASHLESS", paidAt: today } : null,
+      expenseDate: today(),
+      payment: paid ? { method: "CASHLESS", paidAt: today() } : null,
     }),
     key(),
   );
@@ -162,9 +162,9 @@ describe("фінанси", () => {
     const input = expenseSchema.parse({
       categoryId: await categoryId(ctx, "Реклама"),
       amount: "120",
-      expenseDate: today,
+      expenseDate: today(),
       description: "Банер",
-      payment: { method: "CASH", paidAt: today },
+      payment: { method: "CASH", paidAt: today() },
     });
     await updateExpense(ctx, id, input);
     const payments = await db().payment.findMany({ where: { expenseId: id }, orderBy: { createdAt: "asc" } });
@@ -174,7 +174,7 @@ describe("фінанси", () => {
     ]);
     await updateExpense(ctx, id, input); // нічого не змінилося, новий платіж не потрібен
     expect(await db().payment.count({ where: { expenseId: id } })).toBe(2);
-    await expect(payExpense(ctx, id, { method: "CASH", paidAt: today }, key())).rejects.toMatchObject({
+    await expect(payExpense(ctx, id, { method: "CASH", paidAt: today() }, key())).rejects.toMatchObject({
       code: "CONFLICT",
     });
     const period = resolvePeriod({ period: "today" }, ctx.settings.timezone);
@@ -226,7 +226,7 @@ describe("фінанси", () => {
       amount: "10",
       currency: "USD",
       exchangeRate: "41,25",
-      expenseDate: today,
+      expenseDate: today(),
       payment: null,
     });
     await createExpense(ctx, input, key());

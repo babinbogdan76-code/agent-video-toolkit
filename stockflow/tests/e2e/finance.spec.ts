@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { type Product, type Shop, query } from "./support/shop";
 
@@ -142,7 +143,7 @@ test("власна категорія витрат, яка не зменшує �
     amount: "5000",
     currency: "UAH",
     exchangeRate: "1",
-    expenseDate: new Date().toISOString().slice(0, 10),
+    expenseDate: today(),
     payment: null,
   });
   const cup = await shop.product({ name: "Склянка" });

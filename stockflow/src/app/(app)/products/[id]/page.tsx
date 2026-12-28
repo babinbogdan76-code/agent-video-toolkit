@@ -126,7 +126,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
               </Facts>
             )}
             {!archived && (can(ctx, "stock.adjust") || can(ctx, "stock.transfer")) && (
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-4 flex flex-wrap gap-2 *:flex-1">
                 {can(ctx, "stock.adjust") && (
                   <>
                     <OperationLink href={operation("RECEIPT")} icon={<ArrowDownToLine />} label="Надходження" />

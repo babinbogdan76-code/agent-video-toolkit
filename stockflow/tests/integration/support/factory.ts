@@ -14,6 +14,7 @@ import { addPurchasePayment, createPurchase, getPurchase, receivePurchase } from
 import { createReturn } from "@/server/services/returns";
 import { createSale } from "@/server/services/sales";
 import { createSupplier } from "@/server/services/suppliers";
+import { today } from "../../support/dates";
 
 /** Ключ операції, як його створює браузер. */
 export const key = (): string => randomUUID();
@@ -216,7 +217,7 @@ export const payPurchase = (
       currency: "UAH",
       exchangeRate: "1",
       settledAmount: null,
-      paidAt: new Date().toISOString().slice(0, 10),
+      paidAt: today(),
       comment: null,
       ...values,
     },

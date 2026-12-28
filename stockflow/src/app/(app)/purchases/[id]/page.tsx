@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/components/feedback/notice";
 import { Columns, Fact, Facts, PageHeader, Rows, Section, Stack } from "@/components/layout/page";
+import { Split } from "@/components/layout/split";
 import { ProductThumb } from "@/components/product-thumb";
 import { PurchaseActions } from "@/features/purchases/purchase-actions";
 import { PurchasePayments } from "@/features/purchases/purchase-payments";
@@ -83,7 +84,19 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                   <li key={item.id} className="px-4 py-3">
                     <div className="flex items-start gap-3">
                       <ProductThumb id={item.thumbId} className="size-11" />
-                      <div className="min-w-0 flex-1">
+                      <Split
+                        end={
+                          <>
+                            <p className="text-sm font-semibold tabular-nums">
+                              {formatMoney(item.lineTotal, currency)}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                              {formatMoney(item.landedUnitCost)}
+                              <span className="block">собівартість</span>
+                            </p>
+                          </>
+                        }
+                      >
                         <Link
                           href={`/products/${item.variant.product.id}`}
                           prefetch={false}
@@ -98,14 +111,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                           {formatQuantity(item.quantity, item.variant.product.unit)} по{" "}
                           {formatMoney(item.unitPrice, currency)}
                         </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-semibold tabular-nums">{formatMoney(item.lineTotal, currency)}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          {formatMoney(item.landedUnitCost)}
-                          <span className="block">собівартість</span>
-                        </p>
-                      </div>
+                      </Split>
                     </div>
                     {started && (
                       <p
@@ -130,8 +136,8 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
             <Section title="Отримання" flush className="max-xl:order-2">
               <Rows className="rounded-none border-0">
                 {purchase.receipts.map((receipt) => (
-                  <li key={receipt.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
+                  <li key={receipt.id} className="px-4 py-3">
+                    <Split end={<p className="text-sm font-semibold tabular-nums">{formatMoney(receipt.totalCost)}</p>}>
                       <p className="text-sm font-medium">{formatDateTime(receipt.receivedAt, timezone)}</p>
                       <p className="text-xs text-muted-foreground">
                         {[receipt.warehouse.name, receipt.createdBy && `оформлено: ${receipt.createdBy.name}`]
@@ -150,8 +156,7 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
                         })}
                       </ul>
                       {receipt.comment && <p className="mt-1 text-xs break-words">{receipt.comment}</p>}
-                    </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(receipt.totalCost)}</p>
+                    </Split>
                   </li>
                 ))}
               </Rows>

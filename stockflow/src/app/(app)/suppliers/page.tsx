@@ -88,10 +88,12 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
               <TableHeader>
                 <tr>
                   <TableHead>Постачальник</TableHead>
-                  <TableHead>Контакт</TableHead>
+                  <TableHead from="medium">Контакт</TableHead>
                   <TableHead>Телефон</TableHead>
                   <TableHead>Валюта</TableHead>
-                  <TableHead numeric>Товарів</TableHead>
+                  <TableHead numeric from="medium">
+                    Товарів
+                  </TableHead>
                   {showMoney && <TableHead numeric>Закуплено</TableHead>}
                   {showMoney && <TableHead numeric>Борг</TableHead>}
                 </tr>
@@ -104,10 +106,14 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                         {item.name}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{item.contact_name}</TableCell>
+                    <TableCell from="medium" className="text-muted-foreground">
+                      {item.contact_name}
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{item.phone}</TableCell>
                     <TableCell>{item.currency}</TableCell>
-                    <TableCell numeric>{item.product_count}</TableCell>
+                    <TableCell numeric from="medium">
+                      {item.product_count}
+                    </TableCell>
                     {showMoney && (
                       <TableCell numeric>
                         {formatMoney(item.purchased_base)}

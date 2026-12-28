@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { dec } from "@/lib/decimal";
 import { margin, markup } from "@/lib/domain/finance";
 import { IMPORT_FIELDS } from "@/lib/domain/product-import";
-import { formatDayShort, formatMonth } from "@/lib/format";
+import { formatDayShort, formatMonth, localDate } from "@/lib/format";
 import { MOVEMENT_LABELS, PURCHASE_STATUS_LABELS, SALE_STATUS_LABELS } from "@/lib/labels";
 import { type Period, resolvePeriod } from "@/lib/period";
 import { EXPORT_DATASETS, type ExportDataset, type exportQuerySchema } from "@/lib/schemas/exports";
@@ -453,7 +453,7 @@ export async function exportDataset(ctx: RequestContext, key: ExportDataset, que
   });
   const name = dataset.period
     ? `${dataset.name} ${period.from === period.to ? period.from : `${period.from} ${period.to}`}`
-    : `${dataset.name} ${new Date().toISOString().slice(0, 10)}`;
+    : `${dataset.name} ${localDate(new Date(), timezone)}`;
   return fileResponse(file, name, query.format);
 }
 

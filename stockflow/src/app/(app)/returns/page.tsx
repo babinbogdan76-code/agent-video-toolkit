@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dec } from "@/lib/decimal";
-import { formatCount, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatCount, formatMoney, formatQuantity, formatRelative } from "@/lib/format";
 import { RETURN_CONDITION_LABELS, RETURN_REASON_LABELS } from "@/lib/labels";
 import { resolvePeriod } from "@/lib/period";
 import { page } from "@/lib/schemas/common";
@@ -82,7 +82,7 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                 title={`${entry.settlement === "EXCHANGE" ? "Обмін" : "Повернення"} ${entry.number}`}
                 subtitle={
                   <>
-                    <span className="block tabular-nums">{formatDateTime(entry.returned_at, timezone)}</span>
+                    <span className="block tabular-nums">{formatRelative(entry.returned_at, timezone)}</span>
                     <span className="mt-1 block">
                       <Items entry={entry} />
                     </span>
@@ -110,9 +110,13 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                   <TableHead>Чек</TableHead>
                   <TableHead>Товар</TableHead>
                   <TableHead>Причина</TableHead>
-                  <TableHead>Розрахунок</TableHead>
-                  <TableHead>Оформлено</TableHead>
-                  {showCosts && <TableHead numeric>Збиток</TableHead>}
+                  <TableHead from="medium">Розрахунок</TableHead>
+                  <TableHead from="wide">Оформлено</TableHead>
+                  {showCosts && (
+                    <TableHead numeric from="medium">
+                      Збиток
+                    </TableHead>
+                  )}
                   <TableHead numeric>Сума</TableHead>
                 </tr>
               </TableHeader>
@@ -120,8 +124,8 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                 {list.items.map((entry) => (
                   <TableRow key={entry.id}>
                     <TableCell className="font-medium whitespace-nowrap">{entry.number}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                      {formatDateTime(entry.returned_at, timezone)}
+                    <TableCell className="text-muted-foreground tabular-nums">
+                      {formatRelative(entry.returned_at, timezone)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <Link
@@ -139,12 +143,14 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                       {RETURN_REASON_LABELS[entry.reason]}
                       {entry.comment && <span className="block text-xs break-words">{entry.comment}</span>}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell from="medium" className="text-muted-foreground">
                       {entry.settlement === "EXCHANGE" ? "Обмін" : "Гроші"}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{entry.user_name}</TableCell>
+                    <TableCell from="wide" className="text-muted-foreground">
+                      {entry.user_name}
+                    </TableCell>
                     {showCosts && (
-                      <TableCell numeric>
+                      <TableCell numeric from="medium">
                         {entry.loss && !dec(entry.loss).isZero() ? (
                           <span className="font-medium text-destructive">{formatMoney(entry.loss)}</span>
                         ) : (

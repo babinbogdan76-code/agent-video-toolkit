@@ -36,7 +36,7 @@ export function CostingMethod({ method, changed, owner }: { method: Method; chan
         <ul className="divide-y">
           {(Object.keys(METHODS) as Method[]).map((key) => (
             <li key={key} className="px-4 py-3.5">
-              <p className="flex items-center justify-between gap-3">
+              <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="font-semibold">{METHODS[key].name}</span>
                 {key === method && <Badge variant="success">Використовується</Badge>}
               </p>

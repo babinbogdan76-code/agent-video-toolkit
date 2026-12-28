@@ -210,7 +210,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
                 aria-label="Склад, з якого продаємо"
                 value={warehouse?.id}
                 disabled={locked}
-                wrapperClassName="w-40 lg:w-52"
+                wrapperClassName="w-[min(12rem,calc(100vw-11.5rem))] lg:w-52"
                 onChange={(event) => {
                   const warehouseId = event.target.value;
                   edit((cart) => ({ ...cart, warehouseId }));
@@ -266,7 +266,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
           {popular.length > 0 ? (
             <section>
               <h2 className="mb-2 px-1 text-base font-semibold">Часто купують</h2>
-              <ul className="divide-y overflow-hidden rounded-2xl border bg-card lg:grid lg:grid-cols-2 lg:gap-2 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent 2xl:grid-cols-3">
+              <ul className="divide-y overflow-hidden rounded-2xl border bg-card lg:grid lg:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] lg:gap-2 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent 2xl:grid-cols-3">
                 {popular.map((entry) => {
                   const item = fresh.get(entry.id) ?? entry;
                   const inCart = quantityInCart(state.lines, item.id);

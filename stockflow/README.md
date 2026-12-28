@@ -63,7 +63,7 @@ npm run dev          # http://localhost:3000
 |---|---|---|
 | `npm run test:unit` | розрахунки, пошук, міграції, опис Railway | нічого |
 | `npm run test:integration` | закупівлі, продажі, повернення, права, ізоляція організацій, одночасні операції, копії | PostgreSQL і `pg_dump` тієї ж версії або Docker |
-| `npm run build && npm run test:e2e` | сценарії в браузері на телефоні та комп'ютері | PostgreSQL, Chromium (`npx playwright install chromium`) |
+| `npm run build && npm run test:e2e` | сценарії в браузері на телефоні та комп'ютері; на кожній сторінці доступність, вміст на вузькому екрані та дія кожної кнопки | PostgreSQL, Chromium (`npx playwright install chromium`) |
 | `E2E_SAFARI=1 npm run test:e2e -- --project=safari` | ті самі сценарії на рушії Safari | WebKit (`npx playwright install webkit`) |
 | `npm run build && npm run test:performance` | швидкість на великій базі | PostgreSQL |
 | `docker build -t stockflow . && bash scripts/check-image.sh stockflow` | образ: запуск, заміна версії, збій бази, копія, важкий файл при 1 ГБ пам'яті | Docker |

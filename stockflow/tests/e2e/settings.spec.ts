@@ -14,10 +14,7 @@ test("запрошення працівника, доступ лише до ок
   const hat = await shop.product({ name: "Шапка" });
   await open(page, "/settings/users");
   await page.getByRole("button", { name: "Запросити працівника" }).click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Email")
-    .fill(`seller-${shop.tenantId.slice(0, 8)}@example.test`);
+  await page.getByRole("dialog").getByLabel("Email").fill(`seller-${shop.tenantId}@example.test`);
   await page.getByRole("dialog").getByLabel("Роль").selectOption({ label: "Працівник" });
   await page.getByRole("button", { name: "Запросити", exact: true }).click();
   const link = await page.getByLabel("Посилання-запрошення").inputValue();
@@ -61,7 +58,7 @@ test("запрошення працівника, доступ лише до ок
   await page.getByRole("switch", { name: "Доступ до обліку" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Зберегти" }).click();
   await expect(page.getByText("Вимкнено").filter({ visible: true }).first()).toBeVisible();
-  await seller.goto("/products");
+  await open(seller, "/products");
   await expect(seller.getByText("Чашка")).toHaveCount(0);
   await context.close();
 });
@@ -217,7 +214,7 @@ test("тема: вибір зберігається після перезава�
 
 guest("гостя з будь-якої сторінки ведуть на вхід", async ({ page }) => {
   for (const path of ["/", "/finance", "/products/00000000-0000-4000-8000-000000000000", "/settings/users"]) {
-    await page.goto(path);
+    await open(page, path);
     await expect(page, path).toHaveURL(/\/login/);
   }
 });
