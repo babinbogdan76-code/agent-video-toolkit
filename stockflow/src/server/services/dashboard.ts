@@ -26,7 +26,7 @@ export async function loadDashboard(ctx: RequestContext, period: Period) {
     const visible = (report: typeof current) =>
       report && {
         revenue: report.revenue, salesCount: report.salesCount, averageCheck: report.averageCheck, returnsCount: report.returnsCount,
-        profit: finance ? { gross: report.grossProfit, net: report.netProfit, expenses: report.expenses, operating: report.operatingExpenses, losses: report.stockLosses } : null,
+        profit: finance ? { cost: report.costOfGoods, gross: report.grossProfit, net: report.netProfit, expenses: report.expenses, operating: report.operatingExpenses, losses: report.stockLosses } : null,
       };
     return {
       stock,
@@ -40,3 +40,14 @@ export async function loadDashboard(ctx: RequestContext, period: Period) {
   });
 }
 export type DashboardData = Awaited<ReturnType<typeof loadDashboard>>;
+
+/** Що вже зроблено в новій організації: поки не проведено першого продажу, головна підказує наступний крок. */
+export const loadSetup = (ctx: RequestContext) =>
+  withTenant(ctx.tenantId, async (tx) => {
+    const rows = await tx.$queryRaw<{ products: boolean; stock: boolean; sales: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM products WHERE tenant_id = ${ctx.tenantId}::uuid) AS products,
+        EXISTS (SELECT 1 FROM stock_movements WHERE tenant_id = ${ctx.tenantId}::uuid) AS stock,
+        EXISTS (SELECT 1 FROM sales WHERE tenant_id = ${ctx.tenantId}::uuid) AS sales`;
+    return rows[0]!;
+  });
+export type SetupState = Awaited<ReturnType<typeof loadSetup>>;

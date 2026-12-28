@@ -1,0 +1,76 @@
+import type * as React from "react";
+import { Delta } from "@/components/delta";
+import { dec } from "@/lib/decimal";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export interface StatementLine {
+  label: React.ReactNode;
+  value: string;
+  sign?: "+" | "−" | "=";
+  hint?: React.ReactNode;
+  previous?: string;
+  good?: "up" | "down";
+  /** Проміжний підсумок і головний результат. */
+  level?: "total" | "result";
+  /** З чого складається рядок. */
+  parts?: { id: string; label: React.ReactNode; value: string }[];
+}
+
+/** Обчислення у стовпчик: знак, назва з поясненням, сума. Так само, як його писали б на папері. */
+export function Statement({ lines, className }: { lines: StatementLine[]; className?: string }) {
+  return (
+    <dl className={cn("grid", className)}>
+      {lines.map((line, index) => (
+        <div key={index} className={cn("py-2.5 first:pt-0 last:pb-0", line.level && "border-t border-foreground/25", !line.level && index > 0 && !lines[index - 1]?.level && "border-t")}>
+          <div className="flex items-start gap-2">
+            <span aria-hidden className="w-3.5 shrink-0 text-center text-muted-foreground">
+              {line.sign}
+            </span>
+            <dt className={cn("min-w-0 flex-1", line.level ? "font-semibold" : undefined)}>
+              {line.label}
+              {line.hint && <span className="mt-0.5 block text-xs font-normal text-pretty text-muted-foreground">{line.hint}</span>}
+            </dt>
+            <dd className="shrink-0 text-right">
+              <span
+                className={cn(
+                  "block whitespace-nowrap tabular-nums",
+                  line.level === "result" ? "font-display text-xl" : line.level ? "font-semibold" : undefined,
+                  line.level && dec(line.value).isNegative() && "text-destructive",
+                )}
+              >
+                {formatMoney(line.value)}
+              </span>
+              {line.previous !== undefined && <Delta current={line.value} previous={line.previous} good={line.good} />}
+            </dd>
+          </div>
+          {line.parts && line.parts.length > 0 && (
+            <dd className="mt-1.5 ml-5.5">
+              <ul className="grid gap-1 text-xs text-muted-foreground">
+                {line.parts.map((part) => (
+                  <li key={part.id} className="flex justify-between gap-3">
+                    <span className="min-w-0 break-words">{part.label}</span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums">{formatMoney(part.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Співвідношення: значення, назва і те, як його рахують. */
+export function Ratio({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd>
+        <span className="font-display text-xl whitespace-nowrap tabular-nums">{value}</span>
+        <span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{hint}</span>
+      </dd>
+    </div>
+  );
+}

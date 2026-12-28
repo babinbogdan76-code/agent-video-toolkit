@@ -159,6 +159,22 @@ export const formatDayShort = (isoDay: string): string => {
   return `${Number(day)} ${MONTHS_SHORT[Number(month) - 1]}`;
 };
 
+const WEEKDAYS = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота"];
+
+/** Підпис проміжку на осі графіка: «14:00», «5 бер», «бер 2026». */
+export const bucketLabel = (bucket: string, granularity: "hour" | "day" | "month"): string => {
+  if (granularity === "hour") return `${bucket.slice(11, 13)}:00`;
+  if (granularity === "day") return formatDayShort(bucket);
+  return `${MONTHS_SHORT[Number(bucket.slice(5, 7)) - 1]} ${bucket.slice(0, 4)}`;
+};
+
+/** Повна назва того самого проміжку: «14:00–15:00», «Вівторок, 5 березня 2026», «Березень 2026». */
+export const bucketTitle = (bucket: string, granularity: "hour" | "day" | "month"): string => {
+  if (granularity === "hour") return `${bucket.slice(11, 13)}:00–${two((Number(bucket.slice(11, 13)) + 1) % 24)}:00`;
+  if (granularity === "month") return formatMonth(bucket);
+  return `${WEEKDAYS[new Date(`${bucket}T00:00:00Z`).getUTCDay()]}, ${formatDate(bucket)}`;
+};
+
 export interface VariantAttributes {
   color?: string | null;
   size?: string | null;

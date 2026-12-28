@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { emptyProduct } from "@/features/products/defaults";
 import { PhotoPicker, uploadPhotos } from "@/features/products/photo-picker";
 import { useAction } from "@/hooks/use-action";
+import { useAddParam } from "@/hooks/use-add-param";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { productSchema } from "@/lib/schemas/catalog";
 
@@ -110,7 +111,7 @@ export function QuickAddDialog({ onClose, photosEnabled, barcode = "", name = ""
 }
 
 export function QuickAddButton({ photosEnabled }: { photosEnabled: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useAddParam();
   return (
     <>
       <Button onClick={() => setOpen(true)} className="max-lg:size-11 max-lg:px-0" aria-label="Додати товар">

@@ -30,7 +30,7 @@ export function sum(values: Iterable<Numeric>): Dec {
 }
 
 export const minDec = (a: Dec, b: Dec): Dec => (a.lessThan(b) ? a : b);
-export const maxDec = (a: Dec, b: Dec): Dec => (a.greaterThan(b) ? a : b);
+export const maxDec = (first: Dec, ...rest: Dec[]): Dec => rest.reduce((a, b) => (a.greaterThan(b) ? a : b), first);
 
 /** Рядок для JSON і бази без експоненти. */
 export const toPlain = (value: Numeric): string => dec(value).toFixed();

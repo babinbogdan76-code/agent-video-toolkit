@@ -103,6 +103,13 @@ export function resolvePeriod(
 const shiftEnd = (key: PeriodKey, start: Date, end: Date, previousStart: Date): Date =>
   key === "lastMonth" || key === "month" ? start : addDays(previousStart, differenceInCalendarDays(end, start));
 
+/** Проміжок, який триває зараз. Пізніші ще не настали, тому нулів за них на графіку бути не повинно. */
+export function currentBucket(granularity: Period["granularity"], timezone: string, now: Date = new Date()): string {
+  const local = new TZDate(now.getTime(), timezone);
+  if (granularity === "hour") return `${iso(local)}T${String(local.getHours()).padStart(2, "0")}`;
+  return granularity === "month" ? iso(local).slice(0, 7) : iso(local);
+}
+
 /** Усі проміжки періоду для осі графіка, щоб дні без продажів теж було видно. */
 export function buckets(period: Period, timezone: string): string[] {
   const out: string[] = [];
