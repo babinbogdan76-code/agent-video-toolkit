@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { fixel } from "@/app/fonts";
+import "@/app/globals.css";
+import { ServiceWorker } from "@/components/shell/service-worker";
+import { Toaster } from "@/components/ui/toaster";
+import { themeScript } from "@/lib/theme";
+
+export const metadata: Metadata = {
+  title: { default: "StockFlow", template: "%s | StockFlow" },
+  description: "Облік товарів, складу, закупівель і продажів",
+  applicationName: "StockFlow",
+  appleWebApp: { capable: true, title: "StockFlow", statusBarStyle: "default" },
+  // Safari не перетворює артикули та штрихкоди на телефонні номери.
+  formatDetection: { telephone: false, date: false, address: false, email: false },
+  icons: {
+    icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  colorScheme: "light dark",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  return (
+    <html lang="uk" className={fixel.variable} suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>
+        {children}
+        <Toaster />
+        <ServiceWorker />
+      </body>
+    </html>
+  );
+}

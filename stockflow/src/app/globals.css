@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+/* Відкрито екранну клавіатуру: нижнє меню ховається, а панель дій піднімається над клавіатурою. */
+@custom-variant keyboard (&:where([data-keyboard="open"] *));
+
+/*
+ * Дизайн-система StockFlow.
+ *
+ * Основа нейтральна, головні дії чорнильні. Жовтий колір цінника означає лише продаж: кнопка «Продаж»,
+ * оплата чека, логотип. Зелений, бурштиновий і червоний повідомляють стан і завжди йдуть разом зі словом
+ * або значком. Синій, бірюзовий і помаранчевий належать графікам. Контраст тексту перевірено на WCAG AA.
+ */
+:root {
+  color-scheme: light;
+  --background: #f1f3f5;
+  --foreground: #14171c;
+  --card: #ffffff;
+  --card-foreground: #14171c;
+  --popover: #ffffff;
+  --popover-foreground: #14171c;
+  --primary: #14171c;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e9ed;
+  --secondary-foreground: #14171c;
+  --muted: #e6e9ed;
+  --muted-foreground: #59606b;
+  --accent: #eceff2;
+  --accent-foreground: #14171c;
+  --border: #dfe3e8;
+  --input: #868d98;
+  --ring: #14171c;
+  --sale: #ffd021;
+  --sale-strong: #f7c600;
+  --sale-foreground: #14171c;
+  --success: #0b7540;
+  --success-soft: #e2f3e9;
+  --warning: #8f5400;
+  --warning-soft: #fdf0d6;
+  --destructive: #bf2a1f;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fce9e7;
+  --info: #1c5bb8;
+  --info-soft: #e6effb;
+  --chart-1: #257de0;
+  --chart-2: #00a07d;
+  --chart-3: #e4611c;
+  --chart-grid: #e6e9ed;
+  --chart-axis: #c0c6ce;
+  --overlay: rgb(15 18 23 / 0.45);
+  --nav: 4rem;
+  --keyboard: 0px;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #f3f5f7;
+  --card: #16181b;
+  --card-foreground: #f3f5f7;
+  --popover: #1f2226;
+  --popover-foreground: #f3f5f7;
+  --primary: #f3f5f7;
+  --primary-foreground: #14171c;
+  --secondary: #282c32;
+  --secondary-foreground: #f3f5f7;
+  --muted: #282c32;
+  --muted-foreground: #a3aab4;
+  --accent: #22262b;
+  --accent-foreground: #f3f5f7;
+  --border: #2b2f35;
+  --input: #6f7680;
+  --ring: #f3f5f7;
+  --success: #51c684;
+  --success-soft: #11301f;
+  --warning: #f2b54c;
+  --warning-soft: #35270c;
+  --destructive: #ff8377;
+  --destructive-foreground: #14171c;
+  --destructive-soft: #401a16;
+  --info: #84b5ff;
+  --info-soft: #15273f;
+  --chart-1: #338ced;
+  --chart-2: #00a888;
+  --chart-3: #e76624;
+  --chart-grid: #282c32;
+  --chart-axis: #4a5059;
+  --overlay: rgb(0 0 0 / 0.65);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sale: var(--sale);
+  --color-sale-strong: var(--sale-strong);
+  --color-sale-foreground: var(--sale-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-overlay: var(--overlay);
+  --font-sans: var(--font-fixel);
+}
+
+@theme {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 2.375rem;
+  --text-figure: 2.875rem;
+  --text-figure--line-height: 3rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    font-stretch: 100%;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 5rem);
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  a,
+  button,
+  label,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Стрілки в числових полях заважають на телефоні й псують вирівнювання. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  input[type="date"] {
+    min-height: 2.75rem;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
+/* Заголовки та великі суми: вужче накреслення того самого шрифту. */
+@utility font-display {
+  font-stretch: 87.5%;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Цінник: скошені верхні кути та отвір для нитки. */
+@utility tag-shape {
+  clip-path: polygon(22% 0, 78% 0, 100% 30%, 100% 100%, 0 100%, 0 30%);
+}
+
+/* Нижній край паперового чека. */
+@utility receipt-edge {
+  --tooth: 10px;
+  mask:
+    conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  :root,
+  .dark {
+    --background: #ffffff;
+    --card: #ffffff;
+    --foreground: #000000;
+    --muted-foreground: #333333;
+    --border: #bbbbbb;
+  }
+}
+
+@keyframes scan-flash {
+  0% {
+    border-color: var(--flash);
+    background: color-mix(in srgb, var(--flash) 35%, transparent);
+  }
+}

@@ -124,7 +124,10 @@ export const getContext = cache(async (): Promise<RequestContext | null> => {
 /** Для сторінок: гостя веде на вхід, користувача без організації на створення, без дозволу показує 403. */
 export async function requirePage(...permissions: PermissionKey[]): Promise<RequestContext> {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) {
+    const path = (await headers()).get("x-path");
+    redirect(path && path !== "/" ? `/login?next=${encodeURIComponent(path)}` : "/login");
+  }
   const ctx = await getContext();
   if (!ctx) redirect("/welcome");
   if (!permissions.every((permission) => ctx.permissions.has(permission))) forbidden();

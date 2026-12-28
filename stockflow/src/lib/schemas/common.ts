@@ -86,6 +86,6 @@ export const optionalDate = () =>
     .optional()
     .transform((value) => value || null);
 
-export const email = z.string({ error: "Вкажіть email" }).trim().toLowerCase().pipe(z.email("Перевірте адресу пошти").max(200));
+export const email = z.string({ error: "Вкажіть email" }).trim().toLowerCase().min(1, "Вкажіть email").pipe(z.email("Перевірте адресу пошти").max(200));
 
 export const page = z.coerce.number().int().min(1).max(100_000).catch(1);

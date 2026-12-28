@@ -99,12 +99,23 @@ export function publicRoute<T, BS extends ZodType = ZodType<undefined>, QS exten
       if (options.rateLimit) await consumeRateLimit(options.rateLimit, info.ip);
       const parsed = await parseInput(request, options as Options<z.output<BS>, z.output<QS>>);
       const ctx = await readSession(request, responseHeaders);
-      const result = await handler({ ctx, params: await params, request, info, responseHeaders, ...parsed });
+      const result = await handler({ ctx, params: checkIds(await params), request, info, responseHeaders, ...parsed });
       return respond(result, responseHeaders);
     } catch (error) {
       return fail(error, request, responseHeaders, null);
     }
   };
+}
+
+/** Маршрут для будь-якого користувача, який увійшов, навіть якщо він ще не має організації. */
+export function userRoute<T, BS extends ZodType = ZodType<undefined>>(
+  options: Omit<Options<z.output<BS>, undefined>, "body" | "query"> & { body?: BS },
+  handler: (args: Args<Record<string, string>, z.output<BS>, undefined, SessionUser>) => Promise<T>,
+): Handler<T, z.input<BS>> {
+  return publicRoute(options, ({ ctx, ...args }) => {
+    if (!ctx) throw new AppError("UNAUTHENTICATED", "Сеанс завершено. Увійдіть знову.");
+    return handler({ ...args, ctx, query: undefined });
+  });
 }
 
 export function requestInfo(request: NextRequest): RequestInfo {
@@ -204,8 +215,12 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
   return Buffer.concat(chunks);
 }
 
-/** Усі параметри шляху з назвою id або *Id є UUID: інше значення означає, що запису немає. */
-function checkIds(params: Record<string, string>): Record<string, string> {
+/**
+ * Усі параметри шляху з назвою id або *Id є UUID: інше значення означає, що запису немає.
+ * Для маршруту без параметрів Next.js передає undefined.
+ */
+function checkIds(params: Record<string, string> | undefined): Record<string, string> {
+  if (!params) return {};
   for (const [name, value] of Object.entries(params)) {
     if (/^id$|Id$/.test(name) && !UUID.test(value)) throw new AppError("NOT_FOUND", "Запис не знайдено.");
   }

@@ -1,6 +1,6 @@
 /**
  * Довідник дозволів. Має збігатися з таблицею permissions, яку наповнює міграція
- * (рівність перевіряє tests/integration/permissions.test.ts).
+ * (рівність перевіряє tests/integration/access.test.ts).
  *
  * Цей файл можна імпортувати в інтерфейсі, щоб сховати недоступні дії. Рішення про доступ
  * завжди ухвалює сервер: див. src/server/api/route.ts і src/server/auth/context.ts.

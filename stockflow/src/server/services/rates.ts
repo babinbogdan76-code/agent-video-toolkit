@@ -15,7 +15,7 @@ export async function loadRates(tx: Tx, ctx: Pick<RequestContext, "tenantId" | "
   return table;
 }
 
-export function updateRates(ctx: RequestContext, input: z.output<typeof ratesSchema>) {
+export async function updateRates(ctx: RequestContext, input: z.output<typeof ratesSchema>) {
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await loadRates(tx, ctx);
     for (const currency of ["USD", "EUR", "CNY"] as const) {

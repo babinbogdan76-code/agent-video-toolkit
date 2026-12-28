@@ -92,6 +92,7 @@ export async function insertProduct(tx: Tx, ctx: RequestContext, input: ProductI
 async function receiveOpeningStock(tx: Tx, ctx: RequestContext, product: ProductInput, entries: { id: string; variant: VariantInput }[]): Promise<void> {
   const stocked = entries.filter(({ variant }) => dec(variant.openingQuantity).greaterThan(0));
   if (stocked.length === 0) return;
+  assertCan(ctx, "stock.adjust");
   const warehouse = await assertWarehouse(tx, null);
   const rates = await loadRates(tx, ctx);
   await applyStock(
