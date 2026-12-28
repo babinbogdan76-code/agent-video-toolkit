@@ -150,10 +150,15 @@ export async function saveExpenseCategory(ctx: RequestContext, id: string | null
       if (!existing) throw notFound("Категорію витрат");
       if (existing.key) throw conflict("Стандартну категорію змінити не можна: на неї спираються звіти.");
       await tx.expenseCategory.update({ where: { id }, data: input, select: { id: true } });
+      // Від ознаки «зменшує прибуток» залежать і вже показані звіти, тому зміна має лишити слід.
+      const changes = diffFields(existing, input);
+      if (changes) await audit(tx, ctx, { action: "expense.category.update", entityType: "expense_category", entityId: id, summary: `Змінено категорію витрат «${input.name}»`, changes });
       return { id };
     }
     const last = await tx.expenseCategory.aggregate({ _max: { sortOrder: true } });
-    return tx.expenseCategory.create({ data: { ...input, tenantId: ctx.tenantId, sortOrder: (last._max.sortOrder ?? 0) + 1 }, select: { id: true } });
+    const created = await tx.expenseCategory.create({ data: { ...input, tenantId: ctx.tenantId, sortOrder: (last._max.sortOrder ?? 0) + 1 }, select: { id: true } });
+    await audit(tx, ctx, { action: "expense.category.create", entityType: "expense_category", entityId: created.id, summary: `Додано категорію витрат «${input.name}»` });
+    return created;
   });
 }
 
@@ -166,6 +171,7 @@ export async function deleteExpenseCategory(ctx: RequestContext, id: string) {
     if (category.key) throw invalid("Стандартну категорію видалити не можна.");
     if (category._count.expenses > 0) await tx.expenseCategory.update({ where: { id }, data: { archivedAt: new Date() }, select: { id: true } });
     else await tx.expenseCategory.delete({ where: { id }, select: { id: true } });
+    await audit(tx, ctx, { action: "expense.category.delete", entityType: "expense_category", entityId: id, summary: `Видалено категорію витрат «${category.name}»` });
     return { ok: true };
   });
 }

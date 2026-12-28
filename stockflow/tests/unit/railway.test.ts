@@ -16,8 +16,8 @@ describe("опис інфраструктури Railway", () => {
   it("вебсервіс збирається з Dockerfile, спершу застосовує міграції і стає доступним лише готовим", async () => {
     const { web } = await define("production");
     expect(web.build).toMatchObject({ builder: "DOCKERFILE", dockerfilePath: "Dockerfile" });
-    expect(web.deploy).toMatchObject({ healthcheckPath: "/api/ready", restartPolicyType: "ON_FAILURE", sleepApplication: false });
-    expect(existsSync("src/app/api/ready/route.ts")).toBe(true);
+    expect(web.deploy).toMatchObject({ healthcheckPath: "/api/health", restartPolicyType: "ON_FAILURE", sleepApplication: false });
+    expect(existsSync("src/app/api/health/route.ts")).toBe(true);
     const [command] = web.deploy!.preDeployCommand!;
     const script = /^node migrate\/(\S+)$/.exec(command!)![1]!;
     expect(existsSync(script), "сценарій міграцій існує").toBe(true);
@@ -30,6 +30,14 @@ describe("опис інфраструктури Railway", () => {
     for (const name of ["DATABASE_URL", "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]) expect(web.variables![name], name).toMatchObject({ type: "reference" });
     expect(all.map(({ type }) => type).sort()).toEqual(["bucket", "database", "service"]);
     expect(web.networking?.tcpProxies ?? {}, "порти назовні не відкрито").toEqual({});
+  });
+
+  it("обмежений логін бази: адресу з паролем файл не чіпає, а міграції виконує власник бази", async () => {
+    expect((await define("production")).web.variables).not.toHaveProperty("MIGRATION_DATABASE_URL");
+    vi.stubEnv("STOCKFLOW_LIMITED_LOGIN", "true");
+    const { web } = await define("production");
+    expect(web.variables!.DATABASE_URL).toEqual({ type: "preserve" });
+    expect(web.variables!.MIGRATION_DATABASE_URL).toMatchObject({ type: "reference" });
   });
 
   it("копії тому вмикаються лише на прохання, бо потребують тарифу Pro, а тестове середовище засинає", async () => {

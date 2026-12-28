@@ -7,7 +7,7 @@ import { db } from "@/server/db/client";
 import { cashFlow, categoryProfit, expensesByCategory, obligations, productProfit, profitReport, profitSeries } from "@/server/repositories/reports";
 import { createCategory } from "@/server/services/categories";
 import { loadDashboard } from "@/server/services/dashboard";
-import { createExpense, deleteExpense, listExpenseCategories, listExpenses, payExpense, updateExpense } from "@/server/services/expenses";
+import { createExpense, deleteExpense, deleteExpenseCategory, listExpenseCategories, listExpenses, payExpense, saveExpenseCategory, updateExpense } from "@/server/services/expenses";
 import { getSale } from "@/server/services/sales";
 import { switchCostingMethod, checkIntegrity } from "@/server/services/settings";
 import { stockOperation } from "@/server/services/stock";
@@ -83,6 +83,27 @@ describe("фінанси", () => {
     await deleteExpense(ctx, id);
     const after = await inTenant(ctx, async (tx) => [await cashFlow(tx, ctx, period), await profitReport(tx, ctx, period), await listExpenses(tx, ctx, { q: "", page: 1 })] as const);
     expect([after[0].outgoing, after[1].operatingExpenses, after[2].count]).toEqual(["0", "0", 0]);
+  });
+
+  it("власна категорія: ознака «зменшує прибуток» змінює звіт і лишає слід у журналі, використана категорія не зникає", async () => {
+    const ctx = await createOrg();
+    const { id } = await saveExpenseCategory(ctx, null, { name: "Навчання", isOperating: true });
+    await expense(ctx, "Навчання", "70");
+    const period = resolvePeriod({ period: "7d" }, ctx.settings.timezone);
+    const net = async () => (await inTenant(ctx, (tx) => profitReport(tx, ctx, period))).netProfit;
+    expect(await net()).toBe("-70");
+    await saveExpenseCategory(ctx, id, { name: "Навчання", isOperating: false });
+    expect(await net()).toBe("0");
+    await saveExpenseCategory(ctx, id, { name: "Навчання", isOperating: false });
+    await deleteExpenseCategory(ctx, id);
+    expect((await db().expenseCategory.findUniqueOrThrow({ where: { id } })).archivedAt).not.toBeNull();
+    const log = await db().auditLog.findMany({ where: { tenantId: ctx.tenantId, entityId: id }, orderBy: { seq: "asc" }, select: { action: true, changes: true } });
+    expect(log).toEqual([
+      { action: "expense.category.create", changes: null },
+      { action: "expense.category.update", changes: { isOperating: { before: "true", after: "false" } } },
+      { action: "expense.category.delete", changes: null },
+    ]);
+    await expect(saveExpenseCategory(ctx, await categoryId(ctx, "Реклама"), { name: "Інша", isOperating: false })).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("валютна витрата враховується за своїм курсом", async () => {

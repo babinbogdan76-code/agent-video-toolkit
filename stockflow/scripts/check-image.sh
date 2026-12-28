@@ -25,11 +25,13 @@ settings=(-e DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres -e BET
 docker run --rm --network "$name" "${settings[@]}" "$image" node migrate/scripts/migrate.ts
 echo "Міграції застосовано."
 
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://localhost:$port$1"; }
+# Як і Railway, чекаємо на успішну відповідь /api/health.
 start() {
   docker rm -f "$name-app" > /dev/null 2>&1 || true
   docker run -d --name "$name-app" --network "$name" -p "$port:8080" "${settings[@]}" "$image" > /dev/null
   for _ in $(seq 1 60); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/api/ready")" = 200 ] && return
+    [ "$(code /api/health)" = 200 ] && return
     sleep 0.5
   done
   fail "застосунок не став готовим за 30 с"
@@ -39,7 +41,8 @@ call() { curl -sS -o "$work/body" -w '%{http_code}' -b "$work/cookies" -c "$work
 start
 echo "Застосунок готовий: $(curl -s "http://localhost:$port/api/health")"
 [ "$(docker exec "$name-app" id -u)" != 0 ] || fail "процес працює від імені root"
-docker exec "$name-app" sh -c 'pg_dump --format=custom "$DATABASE_URL" | pg_restore --list' | grep -q "TABLE DATA public organizations" || fail "pg_dump не створює копію бази"
+# grep без -q: інакше він закриває канал після першого збігу, а pipefail вважає це помилкою.
+docker exec "$name-app" sh -c 'pg_dump --format=custom "$DATABASE_URL" | pg_restore --list' | grep "TABLE DATA public organizations" > /dev/null || fail "pg_dump не створює копію бази"
 
 status="$(call -H 'content-type: application/json' -d '{"name":"Перевірка","organizationName":"Перевірка","email":"check@example.test","password":"перевірка-образу-1"}' "http://localhost:$port/api/auth/register")"
 [ "$status" = 200 ] || fail "реєстрація: $status $(cat "$work/body")"
@@ -54,4 +57,13 @@ status="$(call "http://localhost:$port/suppliers")"
 [ "$status" = 200 ] && grep -q "Постачальник" "$work/body" || fail "після нового контейнера дані або сеанс втрачено: $status"
 echo "Новий контейнер бачить попередні дані, сеанс діє."
 docker logs "$name-app" 2>&1 | grep -iE "error|warn|помилк" && fail "у журналі є помилки" || true
+
+# Збій бази: Railway постійно опитує /api/health, і відповідь має лишатися успішною, інакше він марно перезапускатиме застосунок.
+docker stop "$name-db" > /dev/null
+[ "$(code /api/health) $(code /api/ready)" = "200 503" ] || fail "без бази очікувалося 200 і 503, маємо $(code /api/health) і $(code /api/ready)"
+docker start "$name-db" > /dev/null
+for _ in $(seq 1 60); do [ "$(code /api/ready)" = 200 ] && break; sleep 0.5; done
+status="$(call "http://localhost:$port/suppliers")"
+[ "$status" = 200 ] && grep -q "Постачальник" "$work/body" || fail "після повернення бази застосунок не працює: $status"
+echo "Збій бази застосунок пережив без перезапуску."
 echo "Образ перевірено."

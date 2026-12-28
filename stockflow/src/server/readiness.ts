@@ -4,6 +4,10 @@ import { db } from "@/server/db/client";
 import { logger } from "@/server/logger";
 
 type CheckState = "ok" | "unavailable" | "pending";
+export interface Readiness {
+  database: CheckState;
+  migrations: CheckState;
+}
 
 const TIMEOUT_MS = 5_000;
 
@@ -13,7 +17,7 @@ const TIMEOUT_MS = 5_000;
  * Останню міграцію, потрібну цій версії, вписує збірка (next.config.ts). Тому нова версія не почне приймати
  * користувачів зі старою схемою, а попередня лишається готовою, навіть коли міграція наступної не вдалася.
  */
-export async function checkReadiness(client: PrismaClient = db(), required = process.env.REQUIRED_MIGRATION): Promise<{ database: CheckState; migrations: CheckState }> {
+export async function checkReadiness(client: PrismaClient = db(), required = process.env.REQUIRED_MIGRATION): Promise<Readiness> {
   try {
     const rows = await withTimeout(
       client.$queryRaw<{ applied: boolean }[]>`
@@ -27,6 +31,20 @@ export async function checkReadiness(client: PrismaClient = db(), required = pro
     logger.error("Застосунок не готовий: база даних недоступна", error);
     return { database: "unavailable", migrations: "pending" };
   }
+}
+
+export const isReady = (checks: Readiness): boolean => checks.database === "ok" && checks.migrations === "ok";
+
+/**
+ * Чи почала ця копія застосунку працювати: база й міграції перевіряються лише до першого успіху.
+ *
+ * Railway звертається до /api/health двічі по-різному. Під час розгортання чекає на успіх, перш ніж спрямувати сюди
+ * користувачів. Далі опитує постійно і перезапускає копію, що не відповідає. Якби відповідь і тоді залежала від бази,
+ * її короткий збій спричинив би марні перезапуски, а після кількох спроб сервіс лишився б зупиненим.
+ */
+export function startGate(check: () => Promise<Readiness>): () => Promise<boolean> {
+  let started = false;
+  return async () => (started ||= isReady(await check()));
 }
 
 function withTimeout<T>(work: Promise<T>): Promise<T> {

@@ -14,7 +14,7 @@ const securityHeaders = [
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
-/** Остання міграція, без якої ця версія не працюватиме: /api/ready перевіряє, що її застосовано. */
+/** Остання міграція, без якої ця версія не працюватиме: src/server/readiness.ts перевіряє, що її застосовано. */
 const requiredMigration = readdirSync(path.join(import.meta.dirname, "prisma/migrations"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)

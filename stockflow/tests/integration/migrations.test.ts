@@ -6,7 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
-import { checkReadiness } from "@/server/readiness";
+import { type Readiness, checkReadiness, startGate } from "@/server/readiness";
 import { TEST_DATABASE_URL } from "./support/database";
 
 const URL_OF_COPY = TEST_DATABASE_URL.replace(/\/([^/?]+)_test/, "/$1_migrations_test");
@@ -47,10 +47,26 @@ describe("міграції production", () => {
   });
 
   it("порожня база стає готовою лише після міграцій, повторний запуск нічого не змінює", async () => {
+    const hasStarted = startGate(() => checkReadiness(client, LAST));
     expect(await checkReadiness(client, LAST)).toEqual({ database: "ok", migrations: "pending" });
+    expect(await hasStarted(), "нова версія не отримує користувачів до міграцій").toBe(false);
     expect(migrate()).toMatchObject({ status: 0 });
     expect(await checkReadiness(client, LAST)).toEqual({ database: "ok", migrations: "ok" });
+    expect(await hasStarted()).toBe(true);
     expect(migrate()).toMatchObject({ status: 0, output: expect.stringContaining("Нових міграцій немає") });
+  });
+
+  it("збій бази не дає почати роботу, але не зупиняє копію застосунку, яка вже працює", async () => {
+    const lost = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL_OF_COPY.replace(/:\d+\//, ":1/"), connectionTimeoutMillis: 1_000 }) });
+    let database: () => Promise<Readiness> = () => checkReadiness(lost, LAST);
+    const hasStarted = startGate(() => database());
+    expect(await database()).toEqual({ database: "unavailable", migrations: "pending" });
+    expect(await hasStarted()).toBe(false);
+    database = () => checkReadiness(client, LAST);
+    expect(await hasStarted()).toBe(true);
+    database = () => checkReadiness(lost, LAST);
+    expect(await hasStarted()).toBe(true);
+    await lost.$disconnect();
   });
 
   it("міграція, що видаляє дані, не запускається без дозволу саме для неї", async () => {

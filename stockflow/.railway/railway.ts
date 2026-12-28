@@ -14,6 +14,8 @@ const REPOSITORY = process.env.STOCKFLOW_REPOSITORY ?? "babinbogdan76-code/agent
 const DIRECTORY = process.env.STOCKFLOW_DIRECTORY ?? "stockflow";
 /** Копії тому PostgreSQL Railway робить лише на тарифі Pro. Копії у сховищі StockFlow щодня створює сам на будь-якому. */
 const VOLUME_BACKUPS = process.env.STOCKFLOW_VOLUME_BACKUPS === "true";
+/** Застосунок працює під обліковим записом із мінімальними правами: docs/SECURITY.md, розділ «Мінімальні права в базі». */
+const LIMITED_LOGIN = process.env.STOCKFLOW_LIMITED_LOGIN === "true";
 
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
@@ -31,7 +33,8 @@ export default defineRailway((ctx) => {
     deploy: {
       preDeployCommand: ["node migrate/scripts/migrate.ts"],
       preDeployTimeoutSeconds: 600,
-      healthcheckPath: "/api/ready",
+      // Під час розгортання чекає на базу та міграції, далі показує лише, що застосунок живий (src/server/readiness.ts).
+      healthcheckPath: "/api/health",
       healthcheckTimeout: 120,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
@@ -44,8 +47,9 @@ export default defineRailway((ctx) => {
       sleepApplication: !production,
     },
     env: {
-      // Приватна адреса бази: з інтернету вона недоступна.
-      DATABASE_URL: database.env.DATABASE_URL,
+      // Приватна адреса бази: з інтернету вона недоступна. Адресу з обмеженим логіном власник задає сам, бо в ній пароль.
+      DATABASE_URL: LIMITED_LOGIN ? preserve() : database.env.DATABASE_URL,
+      ...(LIMITED_LOGIN && { MIGRATION_DATABASE_URL: database.env.DATABASE_URL }),
       // Секрет власник задає сам (openssl rand -hex 32), файл його лише не чіпає. ctx.randomString для секретів не годиться:
       // це хеш від назви середовища, який може порахувати будь-хто.
       BETTER_AUTH_SECRET: preserve(),
