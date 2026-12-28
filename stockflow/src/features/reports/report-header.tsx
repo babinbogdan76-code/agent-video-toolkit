@@ -1,9 +1,9 @@
 import { Download } from "lucide-react";
 import Link from "next/link";
+import { DownloadButton } from "@/components/download-button";
 import { PageHeader } from "@/components/layout/page";
 import { withParams } from "@/components/list/pagination";
 import { PeriodTabs } from "@/components/list/period";
-import { Button } from "@/components/ui/button";
 import type { Period } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
@@ -26,11 +26,11 @@ export function ReportHeader({ active, period, canExport, children }: { active: 
       title="Звіти"
       actions={
         canExport && (
-          <Button asChild variant="outline" className="max-lg:size-11 max-lg:px-0">
-            <a href={withParams(`/api/export/report-${active}`, { ...params, period: period.key, format: "xlsx" })} download aria-label="Завантажити звіт у Excel">
-              <Download /> <span className="max-lg:hidden">Excel</span>
-            </a>
-          </Button>
+          <DownloadButton
+            url={withParams(`/api/export/report-${active}`, { ...params, period: period.key, format: "xlsx" })} className="max-lg:size-11 max-lg:px-0" aria-label="Завантажити звіт у Excel"
+          >
+            <Download /> <span className="max-lg:hidden">Excel</span>
+          </DownloadButton>
         )
       }
     >

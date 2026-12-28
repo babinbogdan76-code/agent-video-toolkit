@@ -133,6 +133,8 @@ export function listNotifications(ctx: RequestContext, page: number, filter: "al
   });
 }
 
+export type NotificationItem = Awaited<ReturnType<typeof listNotifications>>["items"][number];
+
 /** Позначає прочитаними вказані сповіщення або всі, які бачить користувач. */
 export function markRead(ctx: RequestContext, ids: string[] | "all") {
   return withTenant(ctx.tenantId, async (tx) => {

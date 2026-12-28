@@ -92,8 +92,8 @@ const summarySql = (tenantId: string, id: string): Prisma.Sql => Prisma.sql`
     COUNT(*) FILTER (WHERE i.counted_quantity <> i.expected_quantity)::int AS different,
     COALESCE(SUM(i.counted_quantity - i.expected_quantity) FILTER (WHERE i.counted_quantity > i.expected_quantity), 0) AS surplus_quantity,
     COALESCE(SUM(i.expected_quantity - i.counted_quantity) FILTER (WHERE i.counted_quantity < i.expected_quantity), 0) AS shortage_quantity,
-    COALESCE(SUM(ROUND((i.counted_quantity - i.expected_quantity) * i.unit_cost, 2)) FILTER (WHERE i.counted_quantity > i.expected_quantity), 0) AS surplus_value,
-    COALESCE(SUM(ROUND((i.expected_quantity - i.counted_quantity) * i.unit_cost, 2)) FILTER (WHERE i.counted_quantity < i.expected_quantity), 0) AS shortage_value
+    COALESCE(SUM(ROUND((i.counted_quantity - i.expected_quantity) * i.unit_cost, 4)) FILTER (WHERE i.counted_quantity > i.expected_quantity), 0) AS surplus_value,
+    COALESCE(SUM(ROUND((i.expected_quantity - i.counted_quantity) * i.unit_cost, 4)) FILTER (WHERE i.counted_quantity < i.expected_quantity), 0) AS shortage_value
   FROM inventory_items i WHERE i.tenant_id = ${tenantId}::uuid AND i.count_id = ${id}::uuid`;
 
 /** Застосовує різницю до залишків. Непораховані товари лишаються без змін. */
@@ -198,7 +198,7 @@ export async function listInventoryItems(tx: Tx, ctx: RequestContext, id: string
     { variant_id: string; product_name: string; unit: Unit; sku: string; barcode: string | null; color: string | null; size: string | null; model: string | null; configuration: string | null; storage_location: string | null; expected_quantity: Prisma.Decimal; counted_quantity: Prisma.Decimal | null; difference_cost: Prisma.Decimal | null; thumb_id: string | null; total_rows: number }[]
   >`
     SELECT i.variant_id, p.name AS product_name, p.unit::text AS unit, v.sku, v.barcode, v.color, v.size, v.model, v.configuration, v.storage_location,
-      i.expected_quantity, i.counted_quantity, COALESCE(i.difference_cost, ROUND((i.counted_quantity - i.expected_quantity) * i.unit_cost, 2)) AS difference_cost,
+      i.expected_quantity, i.counted_quantity, COALESCE(i.difference_cost, ROUND((i.counted_quantity - i.expected_quantity) * i.unit_cost, 4)) AS difference_cost,
       (SELECT a.id FROM attachments a WHERE a.tenant_id = p.tenant_id AND a.product_id = p.id ORDER BY a.sort_order, a.id LIMIT 1) AS thumb_id, COUNT(*) OVER ()::int AS total_rows
     FROM inventory_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id
     WHERE i.tenant_id = ${ctx.tenantId}::uuid AND i.count_id = ${id}::uuid AND ${filter} AND ${matchesSearch(query.q, Prisma.sql`v.search_text`)}

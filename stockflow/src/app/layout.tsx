@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { fixel } from "@/app/fonts";
 import "@/app/globals.css";
 import { ServiceWorker } from "@/components/shell/service-worker";
+import { ThemeSync } from "@/components/shell/theme-sync";
 import { Toaster } from "@/components/ui/toaster";
 import { themeScript } from "@/lib/theme";
 
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <ThemeSync />
         {children}
         <Toaster />
         <ServiceWorker />

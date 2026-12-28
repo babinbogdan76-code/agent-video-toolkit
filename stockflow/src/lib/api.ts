@@ -70,6 +70,24 @@ export function uploadFile<H>(url: string, file: Blob, headers: Record<string, s
   }) as Promise<ApiResult<H>>;
 }
 
+/** Файл, який готує сервер. Помилка приходить як звичайна відповідь API, а не як файл із текстом помилки. */
+export async function fetchFile(url: string): Promise<File> {
+  let response: Response;
+  let content: Blob;
+  try {
+    response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: withTimeout(undefined, 120_000) });
+    content = await response.blob();
+  } catch {
+    throw new NoResponseError();
+  }
+  if (!response.ok) {
+    const problem = await content.text().then((text) => (JSON.parse(text) as { error?: ApiProblem }).error).catch(() => undefined);
+    throw problem ? new ApiError(response.status, problem) : new NoResponseError();
+  }
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  return new File([content], encoded ? decodeURIComponent(encoded) : "stockflow", { type: content.type });
+}
+
 const withTimeout = (signal?: AbortSignal, timeoutMs = 30_000): AbortSignal =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 

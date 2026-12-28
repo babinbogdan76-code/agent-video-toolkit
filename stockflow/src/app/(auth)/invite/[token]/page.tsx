@@ -25,7 +25,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   }
 
   const user = await getSessionUser();
-  const title = `Приєднатися до «${invitation.organizationName}»`;
+  const title = "Вас запрошено до роботи";
   const path = `/invite/${token}`;
   if (user && user.email.toLowerCase() !== invitation.email) {
     return (
@@ -37,7 +37,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       </AuthScreen>
     );
   }
-  const description = `Ваша роль: ${invitation.roleName}. Вхід за адресою ${invitation.email}.`;
+  const description = `Організація: ${invitation.organizationName}. Ваша роль: ${invitation.roleName.toLowerCase()}. Вхід за адресою ${invitation.email}.`;
   if (user) {
     return (
       <AuthScreen title={title} description={description}>

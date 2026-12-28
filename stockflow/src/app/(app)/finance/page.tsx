@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartCard } from "@/components/charts/chart-card";
 import { chartPoints } from "@/components/charts/chart-points";
+import { DownloadButton } from "@/components/download-button";
 import { Columns, PageHeader, Section, Stack } from "@/components/layout/page";
 import { withParams } from "@/components/list/pagination";
 import { PeriodTabs } from "@/components/list/period";
@@ -50,11 +51,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
         title="Фінанси"
         actions={
           can(ctx, "data.export") && (
-            <Button asChild variant="outline" className="max-lg:size-11 max-lg:px-0">
-              <a href={withParams("/api/export/report-profit", { ...periodParams, format: "xlsx" })} download aria-label="Завантажити звіт у Excel">
-                <Download /> <span className="max-lg:hidden">Excel</span>
-              </a>
-            </Button>
+            <DownloadButton url={withParams("/api/export/report-profit", { ...periodParams, format: "xlsx" })} className="max-lg:size-11 max-lg:px-0" aria-label="Завантажити звіт у Excel">
+              <Download /> <span className="max-lg:hidden">Excel</span>
+            </DownloadButton>
           )
         }
       >

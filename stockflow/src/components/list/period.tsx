@@ -4,6 +4,7 @@ import { CalendarRange } from "lucide-react";
 import { useState } from "react";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Field } from "@/components/form/field";
+import { pillClass, pillRow } from "@/components/list/pills";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFilters } from "@/hooks/use-filters";
@@ -71,7 +72,7 @@ export function PeriodTabs({ value, fallback = "30d", className }: { value: Acti
   };
   return (
     <>
-      <div role="group" aria-label="Період" aria-busy={pending || undefined} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0", className)}>
+      <div role="group" aria-label="Період" aria-busy={pending || undefined} className={cn(pillRow, className)}>
         {PERIODS.map(({ key, label }) => {
           const active = key === value.key;
           return (
@@ -84,10 +85,7 @@ export function PeriodTabs({ value, fallback = "30d", className }: { value: Acti
                 // Вибраний період завжди видно, навіть якщо він у кінці рядка.
                 if (active && node && node.parentElement && node.offsetLeft + node.offsetWidth > node.parentElement.clientWidth) node.parentElement.scrollLeft = node.offsetLeft - 16;
               }}
-              className={cn(
-                "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors lg:h-9",
-                active ? "bg-primary text-primary-foreground" : "border border-input bg-card text-foreground hover:bg-accent",
-              )}
+              className={pillClass(active)}
             >
               {key === "custom" && <CalendarRange aria-hidden className="size-4" />}
               {key === "custom" && active ? formatRange(value.from, value.to) : label}

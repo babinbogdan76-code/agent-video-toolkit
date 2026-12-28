@@ -5,7 +5,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useTheme } from "@/hooks/use-theme";
 
 const OPTIONS = [
-  { value: "system", label: "Як у системі", icon: <Monitor /> },
+  { value: "system", label: "Системна", icon: <Monitor /> },
   { value: "light", label: "Світла", icon: <Sun /> },
   { value: "dark", label: "Темна", icon: <Moon /> },
 ] as const;

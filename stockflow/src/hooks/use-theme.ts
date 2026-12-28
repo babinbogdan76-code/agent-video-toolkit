@@ -20,7 +20,13 @@ const isDark = (theme: Theme): boolean => theme === "dark" || (theme === "system
 export function applyTheme(): void {
   const dark = isDark(read());
   document.documentElement.classList.toggle("dark", dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? THEME_COLOR.dark : THEME_COLOR.light);
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+  }
+  meta.content = dark ? THEME_COLOR.dark : THEME_COLOR.light;
 }
 
 export function subscribeTheme(onChange: () => void): () => void {

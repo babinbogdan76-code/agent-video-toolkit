@@ -41,7 +41,7 @@ export const NAV_GROUPS: readonly { title: string; items: readonly NavItem[] }[]
     title: "Керування",
     items: [
       { href: "/data", label: "Імпорт та експорт", icon: ArrowLeftRight, needs: ["data.import", "data.export"], description: "CSV та Excel" },
-      { href: "/settings", label: "Налаштування", icon: Settings, description: "Організація, доступ, профіль" },
+      { href: "/settings", label: "Налаштування", icon: Settings, description: "Профіль, вигляд, параметри обліку" },
     ],
   },
 ];
