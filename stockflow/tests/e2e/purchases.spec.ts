@@ -159,3 +159,51 @@ test("калькулятор імпорту: повна собівартість
   await expect(page.getByText("Розрахунок видалено")).toBeVisible();
   expect(await query("SELECT 1 FROM cost_calculations WHERE tenant_id = $1", [shop.tenantId])).toHaveLength(0);
 });
+
+test("постачальник: зміна реквізитів, архів, повернення і захист історії від видалення", async ({ page, shop }) => {
+  const product = await shop.product({ name: "Глечик", quantity: "0" });
+  await purchase(shop, product);
+  await open(page, "/suppliers");
+  await page
+    .getByRole("link", { name: /Гончарня/ })
+    .filter({ visible: true })
+    .click();
+  const action = async (name: string): Promise<void> => {
+    await page.getByRole("button", { name: "Дії з постачальником" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await action("Змінити");
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Назва").fill("Гончарня Опішні");
+  await form.getByLabel("Телефон").fill("+380 50 123 45 67");
+  await form.getByLabel("Email").fill("не пошта");
+  await form.getByRole("button", { name: "Зберегти" }).click();
+  await expect(form.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await form.getByLabel("Email").fill("opishnia@example.test");
+  await form.getByRole("button", { name: "Зберегти" }).click();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Гончарня Опішні" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /50 123 45 67/ })).toHaveAttribute("href", "tel:+380501234567");
+
+  await action("Видалити");
+  await confirm(page).getByRole("button", { name: "Видалити" }).click();
+  await expect(page.getByText(/Перенесіть його в архів, історія/)).toBeVisible();
+  await expect(confirm(page)).toBeHidden();
+
+  await action("Перенести в архів");
+  await confirm(page).getByRole("button", { name: "Перенести" }).click();
+  await expect(page.getByText("Його не можна вибрати в новій закупівлі.")).toBeVisible();
+  await open(page, "/purchases/new");
+  await expect(page.getByLabel("Постачальник").locator("option", { hasText: "Гончарня" })).toHaveCount(0);
+
+  await open(page, "/suppliers?archived=1");
+  await page
+    .getByRole("link", { name: /Гончарня Опішні/ })
+    .filter({ visible: true })
+    .click();
+  await action("Повернути з архіву");
+  await confirm(page).getByRole("button", { name: "Повернути" }).click();
+  await expect(page.getByText("Його не можна вибрати в новій закупівлі.")).toBeHidden();
+  await open(page, "/purchases/new");
+  await expect(page.getByLabel("Постачальник").locator("option", { hasText: "Гончарня Опішні" })).toHaveCount(1);
+});

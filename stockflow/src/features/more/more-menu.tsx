@@ -23,6 +23,7 @@ export function MoreMenu() {
         <ul className="divide-y">
           <Row
             href="/settings/profile"
+            prefetch
             leading={
               <span
                 aria-hidden
@@ -37,6 +38,7 @@ export function MoreMenu() {
           />
           <Row
             href="/notifications"
+            prefetch
             leading={<Bell aria-hidden className="mx-2.5 size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />}
             title="Сповіщення"
             value={
@@ -61,6 +63,7 @@ export function MoreMenu() {
                 <Row
                   key={href}
                   href={href}
+                  prefetch
                   leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />}
                   title={label}
                   subtitle={description}

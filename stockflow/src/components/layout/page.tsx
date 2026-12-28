@@ -106,12 +106,25 @@ interface RowProps {
   value?: React.ReactNode;
   detail?: React.ReactNode;
   chevron?: boolean;
+  /** Для короткого меню: заготовка сторінки завантажується наперед і з'являється одразу після дотику. */
+  prefetch?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
 
 /** Рядок списку: зображення, назва з поясненням, значення праворуч. З адресою весь рядок є посиланням. */
-export function Row({ href, leading, title, subtitle, value, detail, chevron = false, className, children }: RowProps) {
+export function Row({
+  href,
+  leading,
+  title,
+  subtitle,
+  value,
+  detail,
+  chevron = false,
+  prefetch = false,
+  className,
+  children,
+}: RowProps) {
   const content = (
     <>
       {leading}
@@ -134,7 +147,7 @@ export function Row({ href, leading, title, subtitle, value, detail, chevron = f
       {href ? (
         <Link
           href={href}
-          prefetch={false}
+          prefetch={prefetch ? "auto" : false}
           className={cn(
             layout,
             "transition-colors hover:bg-accent/60 focus-visible:-outline-offset-2 active:bg-accent",

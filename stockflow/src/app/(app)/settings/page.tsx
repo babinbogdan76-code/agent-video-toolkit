@@ -39,6 +39,7 @@ const Group = ({ title, items }: { title: string; items: Item[] }) =>
           <Row
             key={href}
             href={href}
+            prefetch
             leading={<Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />}
             title={label}
             detail={value && <span className="max-[359px]:hidden">{value}</span>}
