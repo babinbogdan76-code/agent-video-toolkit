@@ -57,7 +57,7 @@ export async function getSupplier(tx: Tx, ctx: RequestContext, id: string) {
 }
 export type SupplierDetails = Awaited<ReturnType<typeof getSupplier>>;
 
-export function createSupplier(ctx: RequestContext, input: SupplierInput) {
+export async function createSupplier(ctx: RequestContext, input: SupplierInput) {
   assertCan(ctx, "suppliers.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const supplier = await tx.supplier.create({ data: { ...input, tenantId: ctx.tenantId }, select: { id: true, name: true, currency: true } });
@@ -66,7 +66,7 @@ export function createSupplier(ctx: RequestContext, input: SupplierInput) {
   });
 }
 
-export function updateSupplier(ctx: RequestContext, id: string, input: SupplierInput) {
+export async function updateSupplier(ctx: RequestContext, id: string, input: SupplierInput) {
   assertCan(ctx, "suppliers.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await tx.supplier.findFirst({ where: { id } });
@@ -80,7 +80,7 @@ export function updateSupplier(ctx: RequestContext, id: string, input: SupplierI
   });
 }
 
-export function setSupplierArchived(ctx: RequestContext, id: string, archived: boolean) {
+export async function setSupplierArchived(ctx: RequestContext, id: string, archived: boolean) {
   assertCan(ctx, "suppliers.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const supplier = await tx.supplier.findFirst({ where: { id }, select: { name: true } });
@@ -91,7 +91,7 @@ export function setSupplierArchived(ctx: RequestContext, id: string, archived: b
   });
 }
 
-export function deleteSupplier(ctx: RequestContext, id: string) {
+export async function deleteSupplier(ctx: RequestContext, id: string) {
   assertCan(ctx, "suppliers.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const supplier = await tx.supplier.findFirst({

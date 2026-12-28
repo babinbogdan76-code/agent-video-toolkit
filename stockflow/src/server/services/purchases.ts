@@ -2,7 +2,7 @@ import "server-only";
 import type { PurchaseStatus } from "@/generated/prisma/client";
 import { type Dec, dec, roundMoney, sum, toPlain } from "@/lib/decimal";
 import { type PurchaseTotals, calculatePurchase, receiptCost } from "@/lib/domain/purchase";
-import { formatCount, formatMoney, formatQuantity, POSITIONS_FORMS, variantLabel } from "@/lib/format";
+import { formatCount, formatMoney, formatQuantity, POSITIONS_FORMS, sentence, variantLabel } from "@/lib/format";
 import type { PurchaseInput, PurchasePaymentInput } from "@/lib/schemas/purchases";
 import { json } from "@/server/api/json";
 import { audit, diffFields } from "@/server/audit";
@@ -87,7 +87,7 @@ async function writeLines(tx: Tx, ctx: RequestContext, purchaseId: string, input
   });
 }
 
-export function createPurchase(ctx: RequestContext, input: PurchaseInput, operationKey: string) {
+export async function createPurchase(ctx: RequestContext, input: PurchaseInput, operationKey: string) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "purchase.create", request: input }, async () => {
@@ -108,7 +108,7 @@ export function createPurchase(ctx: RequestContext, input: PurchaseInput, operat
   );
 }
 
-export function updatePurchase(ctx: RequestContext, id: string, input: PurchaseInput) {
+export async function updatePurchase(ctx: RequestContext, id: string, input: PurchaseInput) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await lockPurchase(tx, id);
@@ -130,7 +130,7 @@ export function updatePurchase(ctx: RequestContext, id: string, input: PurchaseI
   });
 }
 
-export function updatePurchaseNotes(ctx: RequestContext, id: string, input: { comment: string | null; expectedDate: string | null }) {
+export async function updatePurchaseNotes(ctx: RequestContext, id: string, input: { comment: string | null; expectedDate: string | null }) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     await lockPurchase(tx, id);
@@ -139,7 +139,7 @@ export function updatePurchaseNotes(ctx: RequestContext, id: string, input: { co
   });
 }
 
-export function placePurchase(ctx: RequestContext, id: string) {
+export async function placePurchase(ctx: RequestContext, id: string) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const purchase = await lockPurchase(tx, id);
@@ -151,7 +151,7 @@ export function placePurchase(ctx: RequestContext, id: string) {
   });
 }
 
-export function cancelPurchase(ctx: RequestContext, id: string) {
+export async function cancelPurchase(ctx: RequestContext, id: string) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const purchase = await lockPurchase(tx, id);
@@ -166,7 +166,7 @@ export function cancelPurchase(ctx: RequestContext, id: string) {
 }
 
 /** Чернетку, з якою ще нічого не відбулося, можна видалити. Усі інші закупівлі лише скасовуються. */
-export function deletePurchase(ctx: RequestContext, id: string) {
+export async function deletePurchase(ctx: RequestContext, id: string) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const purchase = await lockPurchase(tx, id);
@@ -178,7 +178,7 @@ export function deletePurchase(ctx: RequestContext, id: string) {
   });
 }
 
-export function receivePurchase(
+export async function receivePurchase(
   ctx: RequestContext,
   id: string,
   input: { warehouseId: string; comment: string | null; items: { itemId: string; quantity: string }[] },
@@ -203,7 +203,7 @@ export function receivePurchase(
         assertQuantityFitsUnit(quantity, item.variant.product.unit, item.variant.product.name);
         const left = dec(item.quantity).minus(dec(item.receivedQuantity));
         if (dec(quantity).greaterThan(left)) {
-          throw invalid(`«${item.variant.product.name}»: залишилося отримати ${formatQuantity(left, item.variant.product.unit)}.`);
+          throw invalid(sentence(`«${item.variant.product.name}»: залишилося отримати ${formatQuantity(left, item.variant.product.unit)}`));
         }
         return { item, quantity: dec(quantity), cost: receiptCost(item, quantity) };
       });
@@ -292,7 +292,7 @@ function shortageOf(items: { quantity: unknown; receivedQuantity: unknown; unitP
  * Завершення закупівлі з недопоставкою. Постачальнику винні лише за отриманий товар, а доставка й комісії,
  * що припадали на недоотримані одиниці, стають операційною витратою: інакше ці гроші зникли б з обліку.
  */
-export function closePurchase(ctx: RequestContext, id: string, operationKey: string) {
+export async function closePurchase(ctx: RequestContext, id: string, operationKey: string) {
   assertCan(ctx, "purchases.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "purchase.close", request: { id } }, async () => {
@@ -333,7 +333,7 @@ export function closePurchase(ctx: RequestContext, id: string, operationKey: str
   );
 }
 
-export function addPurchasePayment(ctx: RequestContext, id: string, input: PurchasePaymentInput, operationKey: string) {
+export async function addPurchasePayment(ctx: RequestContext, id: string, input: PurchasePaymentInput, operationKey: string) {
   assertCan(ctx, "purchases.pay");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "purchase.pay", request: { id, ...input } }, async () => {
@@ -374,7 +374,7 @@ export function addPurchasePayment(ctx: RequestContext, id: string, input: Purch
 }
 
 /** Помилковий платіж анулюється: запис лишається в історії, але не впливає на борг і рух грошей. */
-export function voidPurchasePayment(ctx: RequestContext, purchaseId: string, paymentId: string) {
+export async function voidPurchasePayment(ctx: RequestContext, purchaseId: string, paymentId: string) {
   assertCan(ctx, "purchases.pay");
   return withTenant(ctx.tenantId, async (tx) => {
     const purchase = await lockPurchase(tx, purchaseId);

@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { RequestContext } from "@/server/auth/context";
 import type { Tx } from "@/server/db/tenant";
 import { AppError } from "@/server/errors";
-import { toJson } from "@/server/api/json";
+import { type Json, toJson } from "@/server/api/json";
 
 export interface OperationKey {
   key: string;
@@ -21,7 +21,7 @@ const hash = (value: unknown): string => createHash("sha256").update(JSON.string
  * Ключ вставляється першим у тій самій транзакції. Паралельний запит із тим самим ключем чекає на унікальному
  * індексі: якщо перший завершився успішно, другий отримує його відповідь, а якщо відкотився, виконує операцію сам.
  */
-export async function once<T>(tx: Tx, ctx: RequestContext, op: OperationKey, work: () => Promise<T>): Promise<T> {
+export async function once<T>(tx: Tx, ctx: RequestContext, op: OperationKey, work: () => Promise<T>): Promise<Json<T>> {
   const requestHash = hash(op.request);
   const inserted = await tx.$executeRaw`
     INSERT INTO idempotency_keys (tenant_id, key, operation, request_hash, user_id)
@@ -33,7 +33,7 @@ export async function once<T>(tx: Tx, ctx: RequestContext, op: OperationKey, wor
     if (!existing || existing.operation !== op.operation || existing.requestHash !== requestHash || existing.userId !== ctx.userId) {
       throw new AppError("CONFLICT", "Цю операцію вже виконано з іншими даними. Оновіть сторінку.");
     }
-    return existing.response as T;
+    return existing.response as Json<T>;
   }
 
   const result = toJson(await work()) as Prisma.InputJsonValue;
@@ -42,5 +42,5 @@ export async function once<T>(tx: Tx, ctx: RequestContext, op: OperationKey, wor
     data: { response: result },
     select: { key: true },
   });
-  return result as T;
+  return result as Json<T>;
 }

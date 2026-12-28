@@ -42,7 +42,7 @@ const pay = (tx: Tx, ctx: RequestContext, expenseId: string, data: { amount: str
 const voidPayments = (tx: Tx, ctx: RequestContext, expenseId: string) =>
   tx.payment.updateMany({ where: { expenseId, voidedAt: null }, data: { voidedAt: new Date(), voidedById: ctx.userId } });
 
-export function createExpense(ctx: RequestContext, input: ExpenseInput, operationKey: string) {
+export async function createExpense(ctx: RequestContext, input: ExpenseInput, operationKey: string) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "expense.create", request: input }, async () => {
@@ -67,7 +67,7 @@ async function lockExpense(tx: Tx, id: string) {
 }
 
 /** Зміна суми або оплати анулює попередній платіж і створює новий: рух грошей зберігає повну історію. */
-export function updateExpense(ctx: RequestContext, id: string, input: ExpenseInput) {
+export async function updateExpense(ctx: RequestContext, id: string, input: ExpenseInput) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await lockExpense(tx, id);
@@ -91,7 +91,7 @@ export function updateExpense(ctx: RequestContext, id: string, input: ExpenseInp
   });
 }
 
-export function payExpense(ctx: RequestContext, id: string, payment: ExpensePayment, operationKey: string) {
+export async function payExpense(ctx: RequestContext, id: string, payment: ExpensePayment, operationKey: string) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "expense.pay", request: { id, ...payment } }, async () => {
@@ -104,7 +104,7 @@ export function payExpense(ctx: RequestContext, id: string, payment: ExpensePaym
   );
 }
 
-export function deleteExpense(ctx: RequestContext, id: string) {
+export async function deleteExpense(ctx: RequestContext, id: string) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const expense = await lockExpense(tx, id);
@@ -142,7 +142,7 @@ export type ExpenseListItem = Awaited<ReturnType<typeof listExpenses>>["items"][
 export const listExpenseCategories = (tx: Tx) =>
   tx.expenseCategory.findMany({ where: { archivedAt: null }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, key: true, name: true, isOperating: true } });
 
-export function saveExpenseCategory(ctx: RequestContext, id: string | null, input: z.output<typeof expenseCategorySchema>) {
+export async function saveExpenseCategory(ctx: RequestContext, id: string | null, input: z.output<typeof expenseCategorySchema>) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     if (id) {
@@ -158,7 +158,7 @@ export function saveExpenseCategory(ctx: RequestContext, id: string | null, inpu
 }
 
 /** Категорія з витратами архівується: старі звіти мають і далі показувати її назву. */
-export function deleteExpenseCategory(ctx: RequestContext, id: string) {
+export async function deleteExpenseCategory(ctx: RequestContext, id: string) {
   assertCan(ctx, "expenses.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const category = await tx.expenseCategory.findFirst({ where: { id }, include: { _count: { select: { expenses: true } } } });

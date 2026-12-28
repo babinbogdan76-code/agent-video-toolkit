@@ -62,7 +62,7 @@ export async function assignSkus(tx: Tx, tenantId: string, variants: { sku: stri
   return variants.map((variant) => variant.sku ?? generated.shift()!);
 }
 
-export function createProduct(ctx: RequestContext, input: ProductInput, operationKey: string) {
+export async function createProduct(ctx: RequestContext, input: ProductInput, operationKey: string) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "product.create", request: input }, () => insertProduct(tx, ctx, input)),
@@ -106,7 +106,7 @@ async function receiveOpeningStock(tx: Tx, ctx: RequestContext, product: Product
   );
 }
 
-export function updateProduct(ctx: RequestContext, id: string, input: ProductInput) {
+export async function updateProduct(ctx: RequestContext, id: string, input: ProductInput) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     await assertInScope(tx, ctx, [id]);
@@ -176,7 +176,7 @@ async function hasHistory(tx: Tx, variantIds: string[]): Promise<boolean> {
   return rows[0]?.used ?? true;
 }
 
-export function duplicateProduct(ctx: RequestContext, id: string, operationKey: string) {
+export async function duplicateProduct(ctx: RequestContext, id: string, operationKey: string) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "product.duplicate", request: { id } }, async () => {

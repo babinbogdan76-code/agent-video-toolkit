@@ -157,7 +157,7 @@ export async function insertSale(
   };
 }
 
-export function createSale(ctx: RequestContext, input: SaleInput, operationKey: string) {
+export async function createSale(ctx: RequestContext, input: SaleInput, operationKey: string) {
   assertCan(ctx, "sales.create");
   return withTenant(ctx.tenantId, async (tx) =>
     json(

@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma, type NotificationSeverity, type NotificationType } from "@/generated/prisma/client";
 import { dec } from "@/lib/decimal";
-import { formatQuantity, variantLabel } from "@/lib/format";
+import { formatQuantity, sentence, variantLabel } from "@/lib/format";
 import type { PermissionKey } from "@/lib/permissions";
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
@@ -81,10 +81,10 @@ export async function evaluateStockAlerts(tx: Tx, ctx: Pick<RequestContext, "ten
     const link = `/products/${row.product_id}`;
     const active = new Set(row.active ?? []);
     if (isOut && !active.has(out)) {
-      created.push({ type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Товар закінчився", body: `${name}: залишок ${formatQuantity(total, row.unit)}.`, link, permission: "stock.view", key: out });
+      created.push({ type: "OUT_OF_STOCK", severity: "CRITICAL", title: "Товар закінчився", body: sentence(`${name}: залишок ${formatQuantity(total, row.unit)}`), link, permission: "stock.view", key: out });
     }
     if (isLow && !active.has(low)) {
-      created.push({ type: "LOW_STOCK", severity: "WARNING", title: "Низький залишок", body: `${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}.`, link, permission: "stock.view", key: low });
+      created.push({ type: "LOW_STOCK", severity: "WARNING", title: "Низький залишок", body: sentence(`${name}: залишилося ${formatQuantity(total, row.unit)}, мінімум ${formatQuantity(minimum, row.unit)}`), link, permission: "stock.view", key: low });
     }
     if (!isOut && active.has(out)) solved.push(out);
     if (!isLow && active.has(low)) solved.push(low);

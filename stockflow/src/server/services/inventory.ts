@@ -30,7 +30,7 @@ async function lockCount(tx: Tx, id: string, forUpdate = true) {
   return count;
 }
 
-export function startInventory(ctx: RequestContext, input: z.output<typeof inventoryStartSchema>, operationKey: string) {
+export async function startInventory(ctx: RequestContext, input: z.output<typeof inventoryStartSchema>, operationKey: string) {
   assertCan(ctx, "inventory.count");
   return withTenant(
     ctx.tenantId,
@@ -62,7 +62,7 @@ export function startInventory(ctx: RequestContext, input: z.output<typeof inven
  * Записує фактичну кількість. Облікова кількість фіксується в цей самий момент, тому продажі, проведені
  * після підрахунку товару, не створюють хибної нестачі.
  */
-export function countItem(ctx: RequestContext, id: string, input: z.output<typeof inventoryCountSchema>) {
+export async function countItem(ctx: RequestContext, id: string, input: z.output<typeof inventoryCountSchema>) {
   assertCan(ctx, "inventory.count");
   return withTenant(ctx.tenantId, async (tx) => {
     const count = await lockCount(tx, id, false);
@@ -97,7 +97,7 @@ const summarySql = (tenantId: string, id: string): Prisma.Sql => Prisma.sql`
   FROM inventory_items i WHERE i.tenant_id = ${tenantId}::uuid AND i.count_id = ${id}::uuid`;
 
 /** Застосовує різницю до залишків. Непораховані товари лишаються без змін. */
-export function applyInventory(ctx: RequestContext, id: string, operationKey: string) {
+export async function applyInventory(ctx: RequestContext, id: string, operationKey: string) {
   assertCan(ctx, "inventory.approve");
   return withTenant(
     ctx.tenantId,
@@ -140,7 +140,7 @@ export function applyInventory(ctx: RequestContext, id: string, operationKey: st
   );
 }
 
-export function cancelInventory(ctx: RequestContext, id: string) {
+export async function cancelInventory(ctx: RequestContext, id: string) {
   assertCan(ctx, "inventory.count");
   return withTenant(ctx.tenantId, async (tx) => {
     const count = await lockCount(tx, id);

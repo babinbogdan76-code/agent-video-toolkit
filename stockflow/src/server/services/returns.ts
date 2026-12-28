@@ -23,7 +23,7 @@ import { type StockLine, applyStock, assertQuantityFitsUnit, lockStock } from "@
  * на склад не потрапляє: його собівартість лишається у витратах, тому прибуток показує справжній збиток.
  * Обмін проводить повернення і новий чек однією транзакцією: або відбувається все, або нічого.
  */
-export function createReturn(ctx: RequestContext, saleId: string, input: ReturnInput, operationKey: string) {
+export async function createReturn(ctx: RequestContext, saleId: string, input: ReturnInput, operationKey: string) {
   assertCan(ctx, "returns.create");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: "return.create", request: { saleId, ...input } }, async () => {

@@ -16,7 +16,7 @@ export function assertOwner(ctx: RequestContext): void {
   if (ctx.roleKey !== "OWNER") throw new AppError("FORBIDDEN", "Цю дію може виконати лише власник організації.");
 }
 
-export function updateOrganization(ctx: RequestContext, input: z.output<typeof organizationSettingsSchema>) {
+export async function updateOrganization(ctx: RequestContext, input: z.output<typeof organizationSettingsSchema>) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const organization = await tx.organization.findFirstOrThrow({ include: { settings: true } });
@@ -31,7 +31,7 @@ export function updateOrganization(ctx: RequestContext, input: z.output<typeof o
   });
 }
 
-export function updateNotificationSettings(ctx: RequestContext, input: NotificationSettingsInput) {
+export async function updateNotificationSettings(ctx: RequestContext, input: NotificationSettingsInput) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await tx.settings.findFirstOrThrow();
@@ -52,7 +52,7 @@ export type SettingsDetails = Awaited<ReturnType<typeof getSettings>>;
  * Перехід на FIFO: поточний залишок стає однією партією за своєю середньою вартістю.
  * Перехід на середньозважену: відкриті партії закриваються, а вартість залишку лишається тією самою.
  */
-export function switchCostingMethod(ctx: RequestContext, method: CostingMethod) {
+export async function switchCostingMethod(ctx: RequestContext, method: CostingMethod) {
   assertOwner(ctx);
   return withTenant(
     ctx.tenantId,
@@ -90,7 +90,7 @@ const mismatches = (tx: Tx, ctx: RequestContext) =>
  * Перевірка обліку. Журнал рухів є джерелом істини: із ним звіряються залишки, з рядками чеків звіряються
  * підсумки, а з оплатами звіряються суми чеків. У справній системі всі переліки порожні.
  */
-export function checkIntegrity(ctx: RequestContext) {
+export async function checkIntegrity(ctx: RequestContext) {
   assertCan(ctx, "settings.manage");
   return withTenant(
     ctx.tenantId,
@@ -140,7 +140,7 @@ export function checkIntegrity(ctx: RequestContext) {
 export type IntegrityReport = Awaited<ReturnType<typeof checkIntegrity>>;
 
 /** Відновлює залишки з журналу рухів. Сам журнал не змінюється ніколи. */
-export function rebuildBalances(ctx: RequestContext) {
+export async function rebuildBalances(ctx: RequestContext) {
   assertOwner(ctx);
   return withTenant(
     ctx.tenantId,
@@ -168,7 +168,7 @@ export function rebuildBalances(ctx: RequestContext) {
 
 type WarehouseInput = z.output<typeof warehouseSchema>;
 
-export function createWarehouse(ctx: RequestContext, input: WarehouseInput) {
+export async function createWarehouse(ctx: RequestContext, input: WarehouseInput) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const warehouse = await tx.warehouse.create({ data: { ...input, tenantId: ctx.tenantId }, select: { id: true, name: true } });
@@ -177,7 +177,7 @@ export function createWarehouse(ctx: RequestContext, input: WarehouseInput) {
   });
 }
 
-export function updateWarehouse(ctx: RequestContext, id: string, input: WarehouseInput) {
+export async function updateWarehouse(ctx: RequestContext, id: string, input: WarehouseInput) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await tx.warehouse.findFirst({ where: { id } });
@@ -190,7 +190,7 @@ export function updateWarehouse(ctx: RequestContext, id: string, input: Warehous
 }
 
 /** Основний склад використовується для продажу та початкових залишків, коли інший не обрано. */
-export function makeDefaultWarehouse(ctx: RequestContext, id: string) {
+export async function makeDefaultWarehouse(ctx: RequestContext, id: string) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const warehouse = await tx.warehouse.findFirst({ where: { id, archivedAt: null }, select: { name: true, isDefault: true } });
@@ -204,7 +204,7 @@ export function makeDefaultWarehouse(ctx: RequestContext, id: string) {
 }
 
 /** Порожній склад без операцій видаляється, з історією переходить в архів. */
-export function removeWarehouse(ctx: RequestContext, id: string) {
+export async function removeWarehouse(ctx: RequestContext, id: string) {
   assertCan(ctx, "settings.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const warehouse = await tx.warehouse.findFirst({ where: { id }, select: { name: true, isDefault: true } });

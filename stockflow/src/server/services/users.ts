@@ -90,7 +90,7 @@ export async function invite(ctx: RequestContext, input: z.output<typeof invitat
   return { url, sent, expiresAt };
 }
 
-export function revokeInvitation(ctx: RequestContext, id: string) {
+export async function revokeInvitation(ctx: RequestContext, id: string) {
   assertCan(ctx, "users.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const invitation = await tx.invitation.findFirst({ where: { id, acceptedAt: null, revokedAt: null }, select: { email: true } });
@@ -111,7 +111,7 @@ async function manageableMember(tx: Tx, ctx: RequestContext, id: string) {
 }
 
 /** Вимкнений учасник втрачає доступ одразу: членство перевіряється на кожному запиті. */
-export function updateMember(ctx: RequestContext, id: string, input: z.output<typeof memberSchema>) {
+export async function updateMember(ctx: RequestContext, id: string, input: z.output<typeof memberSchema>) {
   assertCan(ctx, "users.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const member = await manageableMember(tx, ctx, id);
@@ -143,7 +143,7 @@ export async function createMemberResetLink(ctx: RequestContext, id: string) {
 }
 
 /** Права ролей змінює лише власник. Залежні дозволи додаються автоматично. */
-export function updateRolePermissions(ctx: RequestContext, roleId: string, input: z.output<typeof rolePermissionsSchema>) {
+export async function updateRolePermissions(ctx: RequestContext, roleId: string, input: z.output<typeof rolePermissionsSchema>) {
   assertOwner(ctx);
   return withTenant(ctx.tenantId, async (tx) => {
     const role = await tx.role.findFirst({ where: { id: roleId }, include: { permissions: { select: { permissionKey: true } } } });

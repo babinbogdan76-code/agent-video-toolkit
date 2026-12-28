@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
-import { formatCount, formatQuantity, variantLabel } from "@/lib/format";
+import { formatCount, formatQuantity, sentence, variantLabel } from "@/lib/format";
 import type { Unit } from "@/lib/units";
 import type { RequestContext } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
@@ -84,7 +84,7 @@ export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenant
       const label = variantLabel(row);
       return {
         type: "SLOW_MOVING", severity: "INFO", title: "Товар довго не продається",
-        body: `${row.name}${label ? ` (${label})` : ""}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}.`,
+        body: sentence(`${row.name}${label ? ` (${label})` : ""}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}`),
         link: `/products/${row.product_id}`, permission: "stock.view", key: `stock:slow:${row.id}`,
       };
     }),

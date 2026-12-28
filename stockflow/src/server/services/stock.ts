@@ -3,7 +3,7 @@ import { type CostingMethod, Prisma, type StockMovementType, type StockReference
 import { Dec, type Numeric, dec, roundCost, toPlain } from "@/lib/decimal";
 import { type CostLayer, type CostPiece, type StockState, currentUnitCost, issue, receive } from "@/lib/domain/costing";
 import { type Currency, rateOf } from "@/lib/domain/currency";
-import { formatQuantity, variantLabel } from "@/lib/format";
+import { formatQuantity, sentence, variantLabel } from "@/lib/format";
 import { newId } from "@/lib/id";
 import type { StockOperationInput } from "@/lib/schemas/stock";
 import { UNIT_INFO } from "@/lib/units";
@@ -242,7 +242,7 @@ async function assertAvailable(tx: Tx, positions: Map<string, Position>, lines: 
       text: `«${name}»: є ${formatQuantity(available, variant?.product.unit)}, потрібно ${formatQuantity(item.requested, variant?.product.unit)}`,
     };
   });
-  throw new AppError("INSUFFICIENT_STOCK", `Недостатньо товару на складі. ${details.map((d) => d.text).join("; ")}.`, {
+  throw new AppError("INSUFFICIENT_STOCK", sentence(`Недостатньо товару на складі. ${details.map((d) => d.text).join("; ")}`), {
     details: details.map(({ text: _text, ...rest }) => rest),
   });
 }
@@ -343,7 +343,7 @@ export async function assertWarehouse(tx: Tx, id: string | null | undefined): Pr
 const REASON_DEFAULT = { TRANSFER: "Переміщення між складами" };
 
 /** Ручні складські операції: надходження без закупівлі, списання, коригування, переміщення. */
-export function stockOperation(ctx: RequestContext, input: StockOperationInput, operationKey: string) {
+export async function stockOperation(ctx: RequestContext, input: StockOperationInput, operationKey: string) {
   assertCan(ctx, input.type === "TRANSFER" ? "stock.transfer" : "stock.adjust");
   return withTenant(ctx.tenantId, (tx) =>
     once(tx, ctx, { key: operationKey, operation: `stock.${input.type}`, request: input }, async () => {

@@ -9,7 +9,7 @@ import { stockTotals } from "@/server/repositories/stock";
  * Дані головної панелі. Показники, на які користувач не має дозволу, не обчислюються і не передаються:
  * менеджер бачить продажі та залишки, прибуток і витрати бачить лише той, кому відкрито фінанси.
  */
-export function loadDashboard(ctx: RequestContext, period: Period) {
+export async function loadDashboard(ctx: RequestContext, period: Period) {
   assertCan(ctx, "dashboard.view");
   const sales = can(ctx, "sales.viewAll");
   const finance = can(ctx, "finance.view");

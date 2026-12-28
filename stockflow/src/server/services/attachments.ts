@@ -62,7 +62,7 @@ export async function removeAttachment(ctx: RequestContext, id: string) {
 }
 
 /** Перше фото стає головним. */
-export function orderAttachments(ctx: RequestContext, productId: string, ids: string[]) {
+export async function orderAttachments(ctx: RequestContext, productId: string, ids: string[]) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const existing = await tx.attachment.findMany({ where: { productId, product: scoped(ctx, productId) }, select: { id: true } });

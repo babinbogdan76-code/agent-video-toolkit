@@ -56,7 +56,7 @@ async function assertParent(tx: Tx, parentId: string | null, selfId?: string): P
   }
 }
 
-export function createCategory(ctx: RequestContext, input: CategoryInput) {
+export async function createCategory(ctx: RequestContext, input: CategoryInput) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     if (ctx.categoryScope && (!input.parentId || !ctx.categoryScope.includes(input.parentId))) {
@@ -69,7 +69,7 @@ export function createCategory(ctx: RequestContext, input: CategoryInput) {
   });
 }
 
-export function updateCategory(ctx: RequestContext, id: string, input: CategoryInput) {
+export async function updateCategory(ctx: RequestContext, id: string, input: CategoryInput) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await tx.category.findFirst({ where: { id, ...(ctx.categoryScope ? { id: { in: [...ctx.categoryScope], equals: id } } : {}) } });
@@ -84,7 +84,7 @@ export function updateCategory(ctx: RequestContext, id: string, input: CategoryI
   });
 }
 
-export function deleteCategory(ctx: RequestContext, id: string) {
+export async function deleteCategory(ctx: RequestContext, id: string) {
   assertCan(ctx, "products.manage");
   return withTenant(ctx.tenantId, async (tx) => {
     const category = await tx.category.findFirst({

@@ -41,6 +41,9 @@ export function formatCompact(value: Numeric): string {
   return formatNumber(number, { max: 0 });
 }
 
+/** Закінчує речення крапкою. Скорочення одиниць («шт.», «упак.») уже мають її, і друга була б зайвою. */
+export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
+
 export const formatQuantity = (value: Numeric | null | undefined, unit?: Unit, options: { sign?: boolean } = {}): string =>
   value === null || value === undefined
     ? NO_VALUE

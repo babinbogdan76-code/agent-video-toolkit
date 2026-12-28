@@ -112,14 +112,14 @@ export function toAppError(error: unknown): AppError {
     if (code === "57014") return new AppError("UNAVAILABLE", "Операція тривала надто довго. Спробуйте ще раз.");
   }
   if (isConnectionError(error)) {
-    return new AppError("UNAVAILABLE", "База даних тимчасово недоступна. Дані не змінено, спробуйте ще раз.");
+    return new AppError("UNAVAILABLE", "База даних тимчасово недоступна. Спробуйте ще раз за хвилину.");
   }
-  return new AppError("INTERNAL", "Сталася помилка на сервері. Дані не змінено.");
+  return new AppError("INTERNAL", "Сталася помилка на сервері. Спробуйте ще раз.");
 }
 
 export function isConnectionError(error: unknown): boolean {
   const text = error instanceof Error ? `${error.name} ${error.message} ${(error as { code?: string }).code ?? ""}` : "";
-  return /P1001|P1002|P1008|P1017|P2024|P2028|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|Connection terminated|terminating connection|timeout exceeded when trying to connect|DatabaseNotReachable|SocketTimeout|the database system is/i.test(
+  return /P1001|P1002|P1008|P1017|P2024|P2028|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|Connection terminated|terminating connection|connection error and is not queryable|Client was closed|timeout exceeded when trying to connect|DatabaseNotReachable|SocketTimeout|the database system is/i.test(
     text,
   );
 }
