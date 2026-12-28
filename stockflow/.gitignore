@@ -1,0 +1,25 @@
+# залежності та збірка
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# згенерований клієнт Prisma (створюється командою prisma generate)
+src/generated/
+
+# секрети
+.env
+.env.*
+!.env.example
+
+# тести
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# резервні копії бази ніколи не потрапляють у репозиторій
+backups/
+*.dump
+*.sql.gz

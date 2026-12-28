@@ -1,0 +1,107 @@
+import "server-only";
+import { Prisma } from "@/generated/prisma/client";
+import { formatCount, formatQuantity, variantLabel } from "@/lib/format";
+import type { Unit } from "@/lib/units";
+import type { RequestContext } from "@/server/auth/context";
+import { type Tx, withTenant } from "@/server/db/tenant";
+import { logger } from "@/server/logger";
+import { purgeRateLimits } from "@/server/rate-limit";
+import { notify } from "@/server/services/notifications";
+
+const INTERVAL = "20 hours";
+const DAYS_FORMS = ["день", "дні", "днів"] as const;
+
+/**
+ * Щоденне обслуговування без окремого планувальника: його запускає перше за добу звернення користувача,
+ * вже після відповіді. Час останнього запуску оновлюється окремою короткою транзакцією з перевіркою, тому
+ * паралельні запити не виконають роботу двічі, а продажі не чекають на її завершення.
+ */
+export async function runDailyMaintenance(ctx: RequestContext): Promise<boolean> {
+  const claimed = await withTenant(ctx.tenantId, (tx) => tx.$executeRaw`
+    UPDATE settings SET last_maintenance_at = now()
+    WHERE tenant_id = ${ctx.tenantId}::uuid
+      AND (last_maintenance_at IS NULL OR last_maintenance_at < now() - ${Prisma.raw(`interval '${INTERVAL}'`)})`);
+  if (claimed === 0) return false;
+  try {
+    await withTenant(
+      ctx.tenantId,
+      async (tx) => {
+        await detectSlowMoving(tx, ctx);
+        await remind(tx, ctx);
+        await tx.$executeRaw`DELETE FROM idempotency_keys WHERE tenant_id = ${ctx.tenantId}::uuid AND created_at < now() - interval '30 days'`;
+        await tx.$executeRaw`DELETE FROM import_jobs WHERE tenant_id = ${ctx.tenantId}::uuid AND created_at < now() - interval '7 days'`;
+        await tx.$executeRaw`DELETE FROM notifications WHERE tenant_id = ${ctx.tenantId}::uuid
+          AND (active_key IS NULL OR type NOT IN ('LOW_STOCK', 'OUT_OF_STOCK', 'SLOW_MOVING')) AND reminded_at < now() - interval '180 days'`;
+      },
+      { timeout: 60_000 },
+    );
+  } catch (error) {
+    // Наступне звернення спробує ще раз, а не чекатиме до завтра.
+    await withTenant(ctx.tenantId, (tx) => tx.settings.updateMany({ data: { lastMaintenanceAt: null } }));
+    throw error;
+  }
+  await purgeRateLimits();
+  return true;
+}
+
+export const maintenanceInBackground = (ctx: RequestContext) => async (): Promise<void> => {
+  try {
+    await runDailyMaintenance(ctx);
+  } catch (error) {
+    logger.error("Щоденне обслуговування не завершено", error);
+  }
+};
+
+/** Товар є на складі, але останній продаж (або перше надходження) був давніше за налаштовану кількість днів. */
+export async function detectSlowMoving(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {
+  const { slowMovingDays, notifySlowMoving } = await tx.settings.findFirstOrThrow();
+  if (!notifySlowMoving) return;
+  const rows = await tx.$queryRaw<
+    { id: string; product_id: string; name: string; unit: Unit; total: Prisma.Decimal; days: number; color: string | null; size: string | null; model: string | null; configuration: string | null }[]
+  >`
+    WITH stock AS (
+      SELECT b.variant_id, SUM(b.quantity) AS total FROM stock_balances b
+      WHERE b.tenant_id = ${ctx.tenantId}::uuid GROUP BY b.variant_id HAVING SUM(b.quantity) > 0
+    )
+    SELECT v.id, v.product_id, p.name, p.unit::text AS unit, s.total, v.color, v.size, v.model, v.configuration,
+      EXTRACT(DAY FROM now() - activity.at)::int AS days
+    FROM stock s
+    JOIN product_variants v ON v.id = s.variant_id AND v.archived_at IS NULL
+    JOIN products p ON p.id = v.product_id AND p.archived_at IS NULL
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(
+        (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = v.tenant_id AND m.variant_id = v.id AND m.type = 'SALE' ORDER BY m.seq DESC LIMIT 1),
+        (SELECT m.occurred_at FROM stock_movements m WHERE m.tenant_id = v.tenant_id AND m.variant_id = v.id ORDER BY m.seq LIMIT 1)
+      ) AS at
+    ) activity
+    WHERE activity.at < now() - make_interval(days => ${slowMovingDays}::int)
+      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.tenant_id = v.tenant_id AND n.active_key = 'stock:slow:' || v.id)
+    ORDER BY activity.at LIMIT 100`;
+  await notify(
+    tx,
+    ctx,
+    rows.map((row) => {
+      const label = variantLabel(row);
+      return {
+        type: "SLOW_MOVING", severity: "INFO", title: "Товар довго не продається",
+        body: `${row.name}${label ? ` (${label})` : ""}: ${formatCount(row.days, DAYS_FORMS)} без продажів, на складі ${formatQuantity(row.total, row.unit)}.`,
+        link: `/products/${row.product_id}`, permission: "stock.view", key: `stock:slow:${row.id}`,
+      };
+    }),
+  );
+}
+
+/** Нагадування не створює нового запису: незакрите сповіщення знову стає непрочитаним. */
+async function remind(tx: Tx, ctx: Pick<RequestContext, "tenantId">): Promise<void> {
+  const { reminderFrequency } = await tx.settings.findFirstOrThrow();
+  if (reminderFrequency === "ONCE") return;
+  const interval = Prisma.raw(reminderFrequency === "DAILY" ? "interval '20 hours'" : "interval '7 days'");
+  await tx.$executeRaw`
+    WITH due AS (
+      UPDATE notifications SET reminded_at = now()
+      WHERE tenant_id = ${ctx.tenantId}::uuid AND active_key IS NOT NULL AND resolved_at IS NULL
+        AND type IN ('LOW_STOCK', 'OUT_OF_STOCK', 'SLOW_MOVING') AND reminded_at < now() - ${interval}
+      RETURNING id
+    )
+    DELETE FROM notification_reads r USING due WHERE r.notification_id = due.id`;
+}

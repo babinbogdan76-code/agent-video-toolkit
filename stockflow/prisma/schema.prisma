@@ -1,0 +1,1229 @@
+// StockFlow: схема бази даних.
+// Обмеження, тригери, RLS та права ролі stockflow_app описані у SQL-міграціях поруч і в DATABASE_DESIGN.md.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Перелічення ─────────────────────────────
+
+enum CurrencyCode {
+  UAH
+  USD
+  EUR
+  CNY
+}
+
+enum CostingMethod {
+  WEIGHTED_AVERAGE
+  FIFO
+}
+
+enum ReminderFrequency {
+  ONCE
+  DAILY
+  WEEKLY
+}
+
+enum MembershipStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum UnitOfMeasure {
+  PCS
+  PAIR
+  SET
+  PACK
+  KG
+  G
+  L
+  ML
+  M
+  M2
+}
+
+enum StockMovementType {
+  RECEIPT
+  SALE
+  RETURN
+  WRITE_OFF
+  ADJUSTMENT
+  TRANSFER
+  INVENTORY
+}
+
+enum StockReferenceType {
+  MANUAL
+  IMPORT
+  PURCHASE_RECEIPT
+  SALE
+  RETURN
+  TRANSFER
+  INVENTORY_COUNT
+}
+
+enum PurchaseStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum PurchaseCostType {
+  SHIPPING
+  PACKAGING
+  COMMISSION
+  OTHER
+}
+
+enum CostAllocationMethod {
+  BY_VALUE
+  BY_QUANTITY
+  BY_WEIGHT
+}
+
+enum SaleStatus {
+  COMPLETED
+  PARTIALLY_RETURNED
+  RETURNED
+}
+
+enum PaymentDirection {
+  IN
+  OUT
+}
+
+enum PaymentKind {
+  SALE
+  SALE_REFUND
+  PURCHASE
+  PURCHASE_REFUND
+  EXPENSE
+}
+
+enum PaymentMethod {
+  CASH
+  CASHLESS
+  EXCHANGE
+}
+
+enum ReturnReason {
+  NOT_SUITABLE
+  DEFECT
+  DAMAGED
+  WRONG_ITEM
+  CHANGED_MIND
+  OTHER
+}
+
+enum ReturnCondition {
+  RESALABLE
+  DAMAGED
+  DEFECTIVE
+}
+
+enum ReturnSettlement {
+  REFUND
+  EXCHANGE
+}
+
+enum InventoryStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  LOW_STOCK
+  OUT_OF_STOCK
+  SLOW_MOVING
+  OPERATION_FAILED
+  PURCHASE_RECEIVED
+  INVENTORY_COMPLETED
+  SYSTEM
+}
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ImportStatus {
+  UPLOADED
+  VALIDATED
+  COMPLETED
+}
+
+enum DocumentType {
+  SALE
+  RETURN
+  PURCHASE
+  INVENTORY
+  /// Автоматичні артикули.
+  PRODUCT
+}
+
+// ───────────────────────────── Автентифікація (Better Auth) ─────────────────────────────
+
+model User {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions             Session[]
+  accounts             Account[]
+  memberships          Membership[]
+  invitationsCreated   Invitation[]       @relation("InvitationCreator")
+  invitationsAccepted  Invitation[]       @relation("InvitationAcceptor")
+  productsCreated      Product[]
+  attachmentsCreated   Attachment[]
+  exchangeRatesUpdated ExchangeRate[]
+  stockMovements       StockMovement[]
+  purchasesCreated     Purchase[]
+  receiptsCreated      PurchaseReceipt[]
+  salesCreated         Sale[]
+  returnsCreated       Return[]
+  paymentsCreated      Payment[]          @relation("PaymentCreator")
+  paymentsVoided       Payment[]          @relation("PaymentVoider")
+  expensesCreated      Expense[]
+  countsStarted        InventoryCount[]   @relation("CountStarter")
+  countsCompleted      InventoryCount[]   @relation("CountCompleter")
+  countedItems         InventoryItem[]
+  auditLogs            AuditLog[]
+  notificationReads    NotificationRead[]
+  idempotencyKeys      IdempotencyKey[]
+  importJobs           ImportJob[]
+  costCalculations     CostCalculation[]
+
+  @@map("users")
+}
+
+model Session {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  token          String   @unique
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+  activeTenantId String?  @map("active_tenant_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeTenant Organization? @relation(fields: [activeTenantId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  userId                String    @map("user_id") @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+/// Лічильники обмеження частоти запитів. Спільні для всіх копій застосунку і переживають перезапуск.
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("rate_limits")
+}
+
+// ───────────────────────────── Організація та доступ ─────────────────────────────
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  settings          Settings?
+  sessions          Session[]
+  memberships       Membership[]
+  roles             Role[]
+  invitations       Invitation[]
+  exchangeRates     ExchangeRate[]
+  categories        Category[]
+  suppliers         Supplier[]
+  products          Product[]
+  variants          ProductVariant[]
+  attachments       Attachment[]
+  warehouses        Warehouse[]
+  stockBalances     StockBalance[]
+  stockMovements    StockMovement[]
+  costLayers        CostLayer[]
+  purchases         Purchase[]
+  sales             Sale[]
+  returns           Return[]
+  payments          Payment[]
+  expenseCategories ExpenseCategory[]
+  expenses          Expense[]
+  inventoryCounts   InventoryCount[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  idempotencyKeys   IdempotencyKey[]
+  documentCounters  DocumentCounter[]
+  importJobs        ImportJob[]
+  costCalculations  CostCalculation[]
+
+  @@map("organizations")
+}
+
+model Settings {
+  tenantId               String            @id @map("tenant_id") @db.Uuid
+  baseCurrency           CurrencyCode      @default(UAH) @map("base_currency")
+  timezone               String            @default("Europe/Kyiv")
+  costingMethod          CostingMethod     @default(WEIGHTED_AVERAGE) @map("costing_method")
+  costingMethodChangedAt DateTime?         @map("costing_method_changed_at") @db.Timestamptz(3)
+  allowNegativeStock     Boolean           @default(false) @map("allow_negative_stock")
+  slowMovingDays         Int               @default(60) @map("slow_moving_days")
+  notifyLowStock         Boolean           @default(true) @map("notify_low_stock")
+  notifyOutOfStock       Boolean           @default(true) @map("notify_out_of_stock")
+  notifySlowMoving       Boolean           @default(true) @map("notify_slow_moving")
+  notifyPurchases        Boolean           @default(true) @map("notify_purchases")
+  notifyInventory        Boolean           @default(true) @map("notify_inventory")
+  notifyFailures         Boolean           @default(true) @map("notify_failures")
+  notifySystem           Boolean           @default(true) @map("notify_system")
+  reminderFrequency      ReminderFrequency @default(ONCE) @map("reminder_frequency")
+  lastMaintenanceAt      DateTime?         @map("last_maintenance_at") @db.Timestamptz(3)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@map("settings")
+}
+
+/// Довідник дозволів, спільний для всіх організацій. Наповнюється міграцією.
+model Permission {
+  key         String @id
+  group       String @map("group_key")
+  name        String
+  description String
+  sortOrder   Int    @map("sort_order")
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model Role {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  key       String
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Organization     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  permissions RolePermission[]
+  memberships Membership[]
+  invitations Invitation[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("roles")
+}
+
+model RolePermission {
+  tenantId      String @map("tenant_id") @db.Uuid
+  roleId        String @map("role_id") @db.Uuid
+  permissionKey String @map("permission_key")
+
+  role       Role       @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: Restrict)
+
+  @@id([roleId, permissionKey])
+  @@index([tenantId])
+  @@map("role_permissions")
+}
+
+model Membership {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  userId        String           @map("user_id") @db.Uuid
+  roleId        String           @map("role_id") @db.Uuid
+  status        MembershipStatus @default(ACTIVE)
+  /// Порожній масив означає доступ до всіх категорій.
+  categoryScope String[]         @default([]) @map("category_scope") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role   Role         @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  email        String
+  roleId       String    @map("role_id") @db.Uuid
+  /// SHA-256 від токена. Сам токен існує лише в посиланні.
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdById  String    @map("created_by") @db.Uuid
+  acceptedById String?   @map("accepted_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant     Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  role       Role         @relation(fields: [tenantId, roleId], references: [tenantId, id], onDelete: Restrict)
+  createdBy  User         @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  acceptedBy User?        @relation("InvitationAcceptor", fields: [acceptedById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("invitations")
+}
+
+model ExchangeRate {
+  tenantId    String       @map("tenant_id") @db.Uuid
+  currency    CurrencyCode
+  /// Скільки одиниць базової валюти коштує одна одиниця цієї валюти.
+  rate        Decimal      @db.Decimal(18, 8)
+  updatedById String?      @map("updated_by") @db.Uuid
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  updatedBy User?        @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, currency])
+  @@map("exchange_rates")
+}
+
+// ───────────────────────────── Каталог ─────────────────────────────
+
+model Category {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
+  name      String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant          Organization     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  parent          Category?        @relation("CategoryTree", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  children        Category[]       @relation("CategoryTree")
+  products        Product[]
+  inventoryCounts InventoryCount[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, parentId])
+  @@map("categories")
+}
+
+model Supplier {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  name        String
+  contactName String?      @map("contact_name")
+  phone       String?
+  email       String?
+  address     String?
+  currency    CurrencyCode @default(UAH)
+  notes       String?
+  archivedAt  DateTime?    @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant           Organization      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  products         Product[]
+  purchases        Purchase[]
+  expenses         Expense[]
+  costCalculations CostCalculation[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, name])
+  @@map("suppliers")
+}
+
+model Product {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  name        String
+  description String?
+  categoryId  String?       @map("category_id") @db.Uuid
+  supplierId  String?       @map("supplier_id") @db.Uuid
+  unit        UnitOfMeasure @default(PCS)
+  notes       String?
+  archivedAt  DateTime?     @map("archived_at") @db.Timestamptz(3)
+  createdById String?       @map("created_by") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Organization     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category    Category?        @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  supplier    Supplier?        @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  createdBy   User?            @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  variants    ProductVariant[]
+  attachments Attachment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, archivedAt, name])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, createdAt])
+  @@map("products")
+}
+
+model ProductVariant {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  tenantId         String       @map("tenant_id") @db.Uuid
+  productId        String       @map("product_id") @db.Uuid
+  sku              String
+  barcode          String?
+  color            String?
+  size             String?
+  model            String?
+  configuration    String?
+  purchasePrice    Decimal?     @map("purchase_price") @db.Decimal(18, 4)
+  purchaseCurrency CurrencyCode @default(UAH) @map("purchase_currency")
+  salePrice        Decimal      @default(0) @map("sale_price") @db.Decimal(18, 2)
+  saleCurrency     CurrencyCode @default(UAH) @map("sale_currency")
+  minStock         Decimal      @default(0) @map("min_stock") @db.Decimal(18, 3)
+  weightKg         Decimal?     @map("weight_kg") @db.Decimal(12, 4)
+  storageLocation  String?      @map("storage_location")
+  sortOrder        Int          @default(0) @map("sort_order")
+  archivedAt       DateTime?    @map("archived_at") @db.Timestamptz(3)
+  /// Нормалізований текст для пошуку. Підтримується тригерами бази, застосунок його не пише.
+  searchText       String       @default("") @map("search_text")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant               Organization          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product              Product               @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  balances             StockBalance[]
+  movements            StockMovement[]
+  costLayers           CostLayer[]
+  purchaseItems        PurchaseItem[]
+  purchaseReceiptItems PurchaseReceiptItem[]
+  saleItems            SaleItem[]
+  returnItems          ReturnItem[]
+  inventoryItems       InventoryItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, sku])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, productId, sortOrder])
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("product_variants")
+}
+
+model Attachment {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  productId   String   @map("product_id") @db.Uuid
+  storageKey  String   @map("storage_key")
+  thumbKey    String   @map("thumb_key")
+  mimeType    String   @map("mime_type")
+  sizeBytes   Int      @map("size_bytes")
+  width       Int
+  height      Int
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdById String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product   Product      @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, productId, sortOrder])
+  @@map("attachments")
+}
+
+// ───────────────────────────── Склад ─────────────────────────────
+
+model Warehouse {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  name       String
+  address    String?
+  isDefault  Boolean   @default(false) @map("is_default")
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant           Organization      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  balances         StockBalance[]
+  movements        StockMovement[]
+  costLayers       CostLayer[]
+  purchases        Purchase[]
+  purchaseReceipts PurchaseReceipt[]
+  sales            Sale[]
+  returns          Return[]
+  inventoryCounts  InventoryCount[]
+
+  @@unique([tenantId, id])
+  @@map("warehouses")
+}
+
+/// Поточний залишок. Похідна величина: джерело істини — журнал stock_movements.
+model StockBalance {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  variantId   String   @map("variant_id") @db.Uuid
+  quantity    Decimal  @default(0) @db.Decimal(18, 3)
+  /// Собівартість усього залишку в базовій валюті.
+  totalCost   Decimal  @default(0) @map("total_cost") @db.Decimal(20, 4)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Organization   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse Warehouse      @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@id([warehouseId, variantId])
+  @@index([tenantId, variantId])
+  @@map("stock_balances")
+}
+
+/// Незмінний журнал руху товарів. UPDATE і DELETE заборонені тригером та правами ролі.
+model StockMovement {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  seq            BigInt             @unique @default(autoincrement())
+  tenantId       String             @map("tenant_id") @db.Uuid
+  warehouseId    String             @map("warehouse_id") @db.Uuid
+  variantId      String             @map("variant_id") @db.Uuid
+  type           StockMovementType
+  /// Зі знаком: додатна для надходження, від'ємна для вибуття.
+  quantity       Decimal            @db.Decimal(18, 3)
+  unitCost       Decimal            @map("unit_cost") @db.Decimal(18, 6)
+  totalCost      Decimal            @map("total_cost") @db.Decimal(20, 4)
+  quantityBefore Decimal            @map("quantity_before") @db.Decimal(18, 3)
+  quantityAfter  Decimal            @map("quantity_after") @db.Decimal(18, 3)
+  costBefore     Decimal            @map("cost_before") @db.Decimal(20, 4)
+  costAfter      Decimal            @map("cost_after") @db.Decimal(20, 4)
+  reason         String?
+  referenceType  StockReferenceType @map("reference_type")
+  referenceId    String?            @map("reference_id") @db.Uuid
+  /// Спільний ідентифікатор усіх рухів однієї операції (обидві частини переміщення, усі рядки чека).
+  operationId    String             @map("operation_id") @db.Uuid
+  userId         String?            @map("user_id") @db.Uuid
+  occurredAt     DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  tenant    Organization   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse Warehouse      @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, seq(sort: Desc)])
+  @@index([tenantId, variantId, seq(sort: Desc)])
+  @@index([tenantId, warehouseId, variantId, seq])
+  @@index([tenantId, type, occurredAt])
+  @@index([tenantId, referenceId])
+  @@map("stock_movements")
+}
+
+/// Партії для методу FIFO. За середньозваженого методу таблиця порожня.
+model CostLayer {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  seq           BigInt   @unique @default(autoincrement())
+  tenantId      String   @map("tenant_id") @db.Uuid
+  warehouseId   String   @map("warehouse_id") @db.Uuid
+  variantId     String   @map("variant_id") @db.Uuid
+  quantity      Decimal  @db.Decimal(18, 3)
+  remaining     Decimal  @db.Decimal(18, 3)
+  remainingCost Decimal  @map("remaining_cost") @db.Decimal(20, 4)
+  unitCost      Decimal  @map("unit_cost") @db.Decimal(18, 6)
+  receivedAt    DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  tenant    Organization   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse Warehouse      @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, warehouseId, variantId, seq])
+  @@map("cost_layers")
+}
+
+// ───────────────────────────── Закупівлі ─────────────────────────────
+
+model Purchase {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  tenantId         String               @map("tenant_id") @db.Uuid
+  number           String
+  supplierId       String               @map("supplier_id") @db.Uuid
+  warehouseId      String               @map("warehouse_id") @db.Uuid
+  status           PurchaseStatus       @default(DRAFT)
+  orderDate        DateTime             @map("order_date") @db.Date
+  expectedDate     DateTime?            @map("expected_date") @db.Date
+  currency         CurrencyCode         @default(UAH)
+  exchangeRate     Decimal              @default(1) @map("exchange_rate") @db.Decimal(18, 8)
+  allocationMethod CostAllocationMethod @default(BY_VALUE) @map("allocation_method")
+  /// Вартість товарів у валюті закупівлі.
+  subtotal         Decimal              @default(0) @db.Decimal(18, 2)
+  /// Додаткові витрати, перераховані у валюту закупівлі.
+  extraTotal       Decimal              @default(0) @map("extra_total") @db.Decimal(18, 2)
+  total            Decimal              @default(0) @db.Decimal(18, 2)
+  /// Повна вартість у базовій валюті.
+  totalBase        Decimal              @default(0) @map("total_base") @db.Decimal(18, 2)
+  /// Вартість фактично отриманого в базовій валюті.
+  receivedBase     Decimal              @default(0) @map("received_base") @db.Decimal(18, 2)
+  comment          String?
+  createdById      String?              @map("created_by") @db.Uuid
+  completedAt      DateTime?            @map("completed_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Organization      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  supplier  Supplier          @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  warehouse Warehouse         @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseItem[]
+  costs     PurchaseCost[]
+  receipts  PurchaseReceipt[]
+  payments  Payment[]
+  expenses  Expense[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, status, orderDate])
+  @@index([tenantId, supplierId, orderDate])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  tenantId         String  @map("tenant_id") @db.Uuid
+  purchaseId       String  @map("purchase_id") @db.Uuid
+  variantId        String  @map("variant_id") @db.Uuid
+  quantity         Decimal @db.Decimal(18, 3)
+  unitPrice        Decimal @map("unit_price") @db.Decimal(18, 4)
+  lineTotal        Decimal @map("line_total") @db.Decimal(18, 2)
+  /// Частка додаткових витрат у базовій валюті.
+  allocatedCost    Decimal @default(0) @map("allocated_cost") @db.Decimal(20, 4)
+  /// Повна собівартість усього рядка в базовій валюті.
+  landedTotal      Decimal @default(0) @map("landed_total") @db.Decimal(20, 4)
+  landedUnitCost   Decimal @default(0) @map("landed_unit_cost") @db.Decimal(18, 6)
+  receivedQuantity Decimal @default(0) @map("received_quantity") @db.Decimal(18, 3)
+  receivedCost     Decimal @default(0) @map("received_cost") @db.Decimal(20, 4)
+  sortOrder        Int     @default(0) @map("sort_order")
+
+  purchase     Purchase              @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Cascade)
+  variant      ProductVariant        @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  receiptItems PurchaseReceiptItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, purchaseId, sortOrder])
+  @@index([tenantId, variantId])
+  @@map("purchase_items")
+}
+
+model PurchaseCost {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  purchaseId   String           @map("purchase_id") @db.Uuid
+  type         PurchaseCostType
+  amount       Decimal          @db.Decimal(18, 2)
+  currency     CurrencyCode
+  exchangeRate Decimal          @map("exchange_rate") @db.Decimal(18, 8)
+  amountBase   Decimal          @map("amount_base") @db.Decimal(18, 2)
+  comment      String?
+  sortOrder    Int              @default(0) @map("sort_order")
+
+  purchase Purchase @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, purchaseId])
+  @@map("purchase_costs")
+}
+
+model PurchaseReceipt {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  purchaseId  String   @map("purchase_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  totalCost   Decimal  @map("total_cost") @db.Decimal(20, 4)
+  comment     String?
+  createdById String?  @map("created_by") @db.Uuid
+  receivedAt  DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  purchase  Purchase              @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
+  warehouse Warehouse             @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseReceiptItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, purchaseId, receivedAt])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptItem {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  receiptId      String  @map("receipt_id") @db.Uuid
+  purchaseItemId String  @map("purchase_item_id") @db.Uuid
+  variantId      String  @map("variant_id") @db.Uuid
+  quantity       Decimal @db.Decimal(18, 3)
+  unitCost       Decimal @map("unit_cost") @db.Decimal(18, 6)
+  totalCost      Decimal @map("total_cost") @db.Decimal(20, 4)
+
+  receipt      PurchaseReceipt @relation(fields: [tenantId, receiptId], references: [tenantId, id], onDelete: Restrict)
+  purchaseItem PurchaseItem    @relation(fields: [tenantId, purchaseItemId], references: [tenantId, id], onDelete: Restrict)
+  variant      ProductVariant  @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, receiptId])
+  @@index([tenantId, purchaseItemId])
+  @@map("purchase_receipt_items")
+}
+
+// ───────────────────────────── Продажі, повернення, гроші ─────────────────────────────
+
+model Sale {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  tenantId         String     @map("tenant_id") @db.Uuid
+  number           String
+  warehouseId      String     @map("warehouse_id") @db.Uuid
+  status           SaleStatus @default(COMPLETED)
+  /// Сума за цінами без знижок.
+  subtotal         Decimal    @db.Decimal(18, 2)
+  itemDiscount     Decimal    @default(0) @map("item_discount") @db.Decimal(18, 2)
+  cartDiscount     Decimal    @default(0) @map("cart_discount") @db.Decimal(18, 2)
+  total            Decimal    @db.Decimal(18, 2)
+  costTotal        Decimal    @map("cost_total") @db.Decimal(20, 4)
+  itemsQuantity    Decimal    @map("items_quantity") @db.Decimal(18, 3)
+  cashReceived     Decimal?   @map("cash_received") @db.Decimal(18, 2)
+  returnedTotal    Decimal    @default(0) @map("returned_total") @db.Decimal(18, 2)
+  returnedCost     Decimal    @default(0) @map("returned_cost") @db.Decimal(20, 4)
+  comment          String?
+  /// Повернення, в обмін на яке оформлено цей чек.
+  exchangeReturnId String?    @map("exchange_return_id") @db.Uuid
+  createdById      String     @map("created_by") @db.Uuid
+  soldAt           DateTime   @default(now()) @map("sold_at") @db.Timestamptz(3)
+
+  tenant         Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse      Warehouse    @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy      User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  exchangeReturn Return?      @relation("ExchangeSale", fields: [tenantId, exchangeReturnId], references: [tenantId, id], onDelete: Restrict)
+  items          SaleItem[]
+  payments       Payment[]
+  returns        Return[]     @relation("SaleReturns")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@unique([tenantId, exchangeReturnId])
+  @@index([tenantId, soldAt(sort: Desc)])
+  @@index([tenantId, createdById, soldAt(sort: Desc)])
+  @@map("sales")
+}
+
+model SaleItem {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  saleId           String        @map("sale_id") @db.Uuid
+  variantId        String        @map("variant_id") @db.Uuid
+  /// Назви, артикул і ціни зафіксовані на момент продажу.
+  productName      String        @map("product_name")
+  variantName      String        @default("") @map("variant_name")
+  sku              String
+  unit             UnitOfMeasure
+  quantity         Decimal       @db.Decimal(18, 3)
+  unitPrice        Decimal       @map("unit_price") @db.Decimal(18, 2)
+  itemDiscount     Decimal       @default(0) @map("item_discount") @db.Decimal(18, 2)
+  /// Частка загальної знижки чека, що припала на рядок.
+  cartDiscount     Decimal       @default(0) @map("cart_discount") @db.Decimal(18, 2)
+  total            Decimal       @db.Decimal(18, 2)
+  unitCost         Decimal       @map("unit_cost") @db.Decimal(18, 6)
+  costTotal        Decimal       @map("cost_total") @db.Decimal(20, 4)
+  returnedQuantity Decimal       @default(0) @map("returned_quantity") @db.Decimal(18, 3)
+  returnedTotal    Decimal       @default(0) @map("returned_total") @db.Decimal(18, 2)
+  /// Собівартість, відновлена на складі поверненнями.
+  returnedCost     Decimal       @default(0) @map("returned_cost") @db.Decimal(20, 4)
+  sortOrder        Int           @default(0) @map("sort_order")
+
+  sale        Sale           @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  variant     ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  returnItems ReturnItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, saleId, sortOrder])
+  @@index([tenantId, variantId])
+  @@map("sale_items")
+}
+
+model Return {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  number      String
+  saleId      String           @map("sale_id") @db.Uuid
+  warehouseId String           @map("warehouse_id") @db.Uuid
+  settlement  ReturnSettlement
+  reason      ReturnReason
+  comment     String?
+  /// На скільки зменшилася виручка.
+  total       Decimal          @db.Decimal(18, 2)
+  /// Собівартість, повернена на склад.
+  costTotal   Decimal          @map("cost_total") @db.Decimal(20, 4)
+  createdById String           @map("created_by") @db.Uuid
+  returnedAt  DateTime         @default(now()) @map("returned_at") @db.Timestamptz(3)
+
+  tenant       Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sale         Sale         @relation("SaleReturns", fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  warehouse    Warehouse    @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy    User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  exchangeSale Sale?        @relation("ExchangeSale")
+  items        ReturnItem[]
+  payments     Payment[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, returnedAt(sort: Desc)])
+  @@index([tenantId, saleId])
+  @@map("returns")
+}
+
+model ReturnItem {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  returnId   String          @map("return_id") @db.Uuid
+  saleItemId String          @map("sale_item_id") @db.Uuid
+  variantId  String          @map("variant_id") @db.Uuid
+  quantity   Decimal         @db.Decimal(18, 3)
+  condition  ReturnCondition
+  /// Чи повернуто товар у продажний залишок.
+  restocked  Boolean
+  total      Decimal         @db.Decimal(18, 2)
+  /// Собівартість повернених одиниць на момент продажу.
+  costTotal  Decimal         @map("cost_total") @db.Decimal(20, 4)
+
+  return   Return         @relation(fields: [tenantId, returnId], references: [tenantId, id], onDelete: Restrict)
+  saleItem SaleItem       @relation(fields: [tenantId, saleItemId], references: [tenantId, id], onDelete: Restrict)
+  variant  ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, returnId])
+  @@index([tenantId, saleItemId])
+  @@index([tenantId, variantId])
+  @@map("return_items")
+}
+
+/// Рух грошей: кожен рядок є фактичним надходженням або виплатою.
+model Payment {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  tenantId      String           @map("tenant_id") @db.Uuid
+  direction     PaymentDirection
+  kind          PaymentKind
+  method        PaymentMethod
+  amount        Decimal          @db.Decimal(18, 2)
+  currency      CurrencyCode
+  exchangeRate  Decimal          @default(1) @map("exchange_rate") @db.Decimal(18, 8)
+  amountBase    Decimal          @map("amount_base") @db.Decimal(18, 2)
+  /// Скільки боргу погашено у валюті закупівлі (для платежів постачальнику).
+  settledAmount Decimal?         @map("settled_amount") @db.Decimal(18, 2)
+  saleId        String?          @map("sale_id") @db.Uuid
+  returnId      String?          @map("return_id") @db.Uuid
+  purchaseId    String?          @map("purchase_id") @db.Uuid
+  expenseId     String?          @map("expense_id") @db.Uuid
+  comment       String?
+  paidAt        DateTime         @default(now()) @map("paid_at") @db.Timestamptz(3)
+  createdById   String?          @map("created_by") @db.Uuid
+  voidedAt      DateTime?        @map("voided_at") @db.Timestamptz(3)
+  voidedById    String?          @map("voided_by") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant    Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sale      Sale?        @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict)
+  return    Return?      @relation(fields: [tenantId, returnId], references: [tenantId, id], onDelete: Restrict)
+  purchase  Purchase?    @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
+  expense   Expense?     @relation(fields: [tenantId, expenseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?        @relation("PaymentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  voidedBy  User?        @relation("PaymentVoider", fields: [voidedById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, paidAt])
+  @@index([tenantId, saleId])
+  @@index([tenantId, returnId])
+  @@index([tenantId, purchaseId])
+  @@index([tenantId, expenseId])
+  @@map("payments")
+}
+
+model ExpenseCategory {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  key         String?
+  name        String
+  /// false означає, що витрата впливає лише на рух грошей (наприклад, закупівля товару).
+  isOperating Boolean   @default(true) @map("is_operating")
+  sortOrder   Int       @default(0) @map("sort_order")
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  expenses Expense[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, key])
+  @@map("expense_categories")
+}
+
+model Expense {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  tenantId     String       @map("tenant_id") @db.Uuid
+  categoryId   String       @map("category_id") @db.Uuid
+  amount       Decimal      @db.Decimal(18, 2)
+  currency     CurrencyCode @default(UAH)
+  exchangeRate Decimal      @default(1) @map("exchange_rate") @db.Decimal(18, 8)
+  amountBase   Decimal      @map("amount_base") @db.Decimal(18, 2)
+  /// До якого періоду належить витрата. Дата оплати зберігається в payments.
+  expenseDate  DateTime     @map("expense_date") @db.Date
+  description  String?
+  supplierId   String?      @map("supplier_id") @db.Uuid
+  /// Заповнено, якщо витрата виникла при закритті закупівлі з недопоставкою.
+  purchaseId   String?      @map("purchase_id") @db.Uuid
+  createdById  String?      @map("created_by") @db.Uuid
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Organization    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category  ExpenseCategory @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  supplier  Supplier?       @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  purchase  Purchase?       @relation(fields: [tenantId, purchaseId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?           @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  payments  Payment[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, expenseDate(sort: Desc)])
+  @@index([tenantId, categoryId])
+  @@map("expenses")
+}
+
+// ───────────────────────────── Інвентаризація ─────────────────────────────
+
+model InventoryCount {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  number        String
+  warehouseId   String          @map("warehouse_id") @db.Uuid
+  categoryId    String?         @map("category_id") @db.Uuid
+  status        InventoryStatus @default(IN_PROGRESS)
+  comment       String?
+  itemsCounted  Int             @default(0) @map("items_counted")
+  surplusValue  Decimal         @default(0) @map("surplus_value") @db.Decimal(20, 4)
+  shortageValue Decimal         @default(0) @map("shortage_value") @db.Decimal(20, 4)
+  startedById   String?         @map("started_by") @db.Uuid
+  startedAt     DateTime        @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedById String?         @map("completed_by") @db.Uuid
+  completedAt   DateTime?       @map("completed_at") @db.Timestamptz(3)
+  cancelledAt   DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Organization    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  warehouse   Warehouse       @relation(fields: [tenantId, warehouseId], references: [tenantId, id], onDelete: Restrict)
+  category    Category?       @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  startedBy   User?           @relation("CountStarter", fields: [startedById], references: [id], onDelete: Restrict)
+  completedBy User?           @relation("CountCompleter", fields: [completedById], references: [id], onDelete: Restrict)
+  items       InventoryItem[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@index([tenantId, startedAt(sort: Desc)])
+  @@map("inventory_counts")
+}
+
+model InventoryItem {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  countId          String    @map("count_id") @db.Uuid
+  variantId        String    @map("variant_id") @db.Uuid
+  /// Облікова кількість на момент підрахунку саме цього товару.
+  expectedQuantity Decimal   @map("expected_quantity") @db.Decimal(18, 3)
+  countedQuantity  Decimal?  @map("counted_quantity") @db.Decimal(18, 3)
+  unitCost         Decimal   @default(0) @map("unit_cost") @db.Decimal(18, 6)
+  /// Фактично проведена фінансова різниця (заповнюється після підтвердження).
+  differenceCost   Decimal?  @map("difference_cost") @db.Decimal(20, 4)
+  countedById      String?   @map("counted_by") @db.Uuid
+  countedAt        DateTime? @map("counted_at") @db.Timestamptz(3)
+
+  count     InventoryCount @relation(fields: [tenantId, countId], references: [tenantId, id], onDelete: Restrict)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+  countedBy User?          @relation(fields: [countedById], references: [id], onDelete: Restrict)
+
+  @@unique([countId, variantId])
+  @@index([tenantId, countId])
+  @@index([tenantId, variantId])
+  @@map("inventory_items")
+}
+
+// ───────────────────────────── Службові таблиці ─────────────────────────────
+
+/// Незмінний журнал критичних дій.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  seq        BigInt   @unique @default(autoincrement())
+  tenantId   String   @map("tenant_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id") @db.Uuid
+  summary    String
+  changes    Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, seq(sort: Desc)])
+  @@index([tenantId, entityType, entityId, seq])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  tenantId   String               @map("tenant_id") @db.Uuid
+  type       NotificationType
+  severity   NotificationSeverity @default(INFO)
+  title      String
+  body       String
+  link       String?
+  /// Дозвіл, без якого сповіщення не показується.
+  permission String?
+  /// Поки проблема актуальна, ключ заповнений: унікальність не дає створити дублікат.
+  activeKey  String?              @map("active_key")
+  remindedAt DateTime             @default(now()) @map("reminded_at") @db.Timestamptz(3)
+  resolvedAt DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Organization       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  reads  NotificationRead[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, activeKey])
+  @@index([tenantId, remindedAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model NotificationRead {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  notificationId String   @map("notification_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+
+  notification Notification @relation(fields: [tenantId, notificationId], references: [tenantId, id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([tenantId, userId])
+  @@map("notification_reads")
+}
+
+/// Захист від повторного проведення тієї самої операції.
+model IdempotencyKey {
+  tenantId    String   @map("tenant_id") @db.Uuid
+  key         String   @db.Uuid
+  operation   String
+  requestHash String   @map("request_hash")
+  response    Json?
+  userId      String   @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+model DocumentCounter {
+  tenantId  String       @map("tenant_id") @db.Uuid
+  type      DocumentType
+  lastValue Int          @map("last_value")
+
+  tenant Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, type])
+  @@map("document_counters")
+}
+
+model ImportJob {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  fileName    String       @map("file_name")
+  status      ImportStatus @default(UPLOADED)
+  columns     Json
+  rows        Json
+  rowsTotal   Int          @map("rows_total")
+  mapping     Json?
+  result      Json?
+  createdById String       @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz(3)
+
+  tenant    Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdBy User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("import_jobs")
+}
+
+/// Збережені розрахунки калькулятора імпорту.
+model CostCalculation {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  title       String
+  supplierId  String?  @map("supplier_id") @db.Uuid
+  input       Json
+  result      Json
+  createdById String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant    Organization @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  supplier  Supplier?    @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, updatedAt(sort: Desc)])
+  @@map("cost_calculations")
+}
