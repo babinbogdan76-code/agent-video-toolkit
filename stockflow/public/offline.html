@@ -25,7 +25,10 @@
       <a href="">Спробувати ще раз</a>
     </main>
     <script>
-      addEventListener("online", () => location.reload());
+      // Подія «online» інколи випереджає справжню мережу або не приходить зовсім, тому сторінка питає сервер сама.
+      const check = () => fetch("/api/health", { cache: "no-store" }).then((response) => response.ok && location.reload(), () => {});
+      addEventListener("online", check);
+      setInterval(check, 4000);
     </script>
   </body>
 </html>

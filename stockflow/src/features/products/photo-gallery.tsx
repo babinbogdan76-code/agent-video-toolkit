@@ -36,7 +36,7 @@ export function PhotoGallery({ productId, name, photos, editable }: PhotoGallery
     setProgress({ done: 0, total: chosen.length });
     const { failed } = await uploadPhotos(productId, chosen, (done) => setProgress({ done, total: chosen.length }));
     setProgress(null);
-    if (failed.length > 0) toast.error("Не все завантажилося", { description: failed.join("\n"), duration: 10_000 });
+    if (failed.length > 0) toast.error(failed.length < chosen.length ? "Не все завантажилося" : "Фото не завантажено", { description: failed.join("\n"), duration: 10_000 });
     else toast.success(chosen.length === 1 ? "Фото додано" : "Фото додано до товару");
     if (files.length > chosen.length) toast.info(`У товару може бути не більше ${MAX_PHOTOS} фото.`);
     router.refresh();

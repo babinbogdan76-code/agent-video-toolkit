@@ -67,7 +67,7 @@ export function ScanCountButton({ counting, warehouseId }: { counting: Counting;
         last && (
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">За обліком {formatQuantity(last.state.expected, last.item.unit)}</span>
-            <QuantityStepper value={last.state.counted ?? "0"} onChange={correct} label="Пораховано" fractional={UNIT_INFO[last.item.unit].fractional} />
+            <QuantityStepper value={last.state.counted ?? "0"} onChange={correct} live={false} label="Пораховано" fractional={UNIT_INFO[last.item.unit].fractional} />
           </div>
         )
       }

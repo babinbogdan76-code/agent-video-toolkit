@@ -1,8 +1,12 @@
 import { type BrowserContext, type Page, test as base, expect } from "@playwright/test";
 import { Shop, visitorHeaders } from "./shop";
 
-/** Повідомлення браузера про відповідь 4xx або обрив мережі: тести викликають їх навмисно. */
-const EXPECTED = /^Failed to load resource/;
+/**
+ * Повідомлення браузера про відповідь 4xx або обрив мережі: тести викликають їх навмисно.
+ * Safari, на відміну від Chromium, ще й звітує про запит, який скасував перехід на іншу сторінку:
+ * «Load failed» або «due to access control checks». Справжній збій завантаження видно в Chromium як «Failed to fetch».
+ */
+const EXPECTED = /^Failed to load resource|Load failed$|due to access control checks\.?$/;
 
 /** Збирає помилки сторінки. Зокрема тут видно порушення політики вмісту (CSP) і збої гідрації React. */
 export function watch(page: Page): string[] {
@@ -10,7 +14,9 @@ export function watch(page: Page): string[] {
   page.on("console", (message) => {
     if (message.type() === "error" && !EXPECTED.test(message.text())) problems.push(message.text());
   });
-  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("pageerror", (error) => {
+    if (!EXPECTED.test(error.message)) problems.push(error.message);
+  });
   page.on("response", (response) => {
     if (response.status() >= 500) problems.push(`${response.status()} ${response.url()}`);
   });

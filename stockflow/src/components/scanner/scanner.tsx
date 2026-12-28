@@ -74,7 +74,7 @@ export default function Scanner({ onClose, onCode, title = "Сканування
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => event.preventDefault()}
-          className="fixed inset-0 z-[70] flex flex-col bg-black text-white outline-none"
+          className="fixed inset-0 z-70 flex flex-col bg-black text-white outline-none"
         >
           <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
             <DialogPrimitive.Close aria-label="Закрити сканер" className="grid size-11 place-items-center rounded-xl hover:bg-white/15 focus-visible:outline-white">

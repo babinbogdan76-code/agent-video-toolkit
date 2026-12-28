@@ -11,6 +11,10 @@ export function keepOpenForToast(event: Event): void {
   if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
 }
 
+/**
+ * Шари: сторінка до 40, вікна 50, сканер 70, сповіщення 80, меню та спливні панелі 90.
+ * Меню вище за сповіщення, бо часто саме в ньому лежить дія, яку сповіщення радить.
+ */
 export function Toaster() {
   const { dark } = useTheme();
   return (
@@ -36,6 +40,7 @@ export function Toaster() {
           "--normal-border": "var(--border)",
           "--border-radius": "1rem",
           fontFamily: "inherit",
+          zIndex: 80,
         } as React.CSSProperties
       }
     />

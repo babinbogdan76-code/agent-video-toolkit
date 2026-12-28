@@ -22,13 +22,15 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     actionTimeout: 10_000,
+    // Без UTF-8 Chromium у контейнері зберігає файл з українською назвою як «download».
+    launchOptions: { env: { ...(process.env as Record<string, string>), LC_ALL: "C.UTF-8" } },
   },
   projects: [
     { name: "phone", testIgnore: /desktop\.spec/, use: { ...devices["iPhone 15"], browserName: "chromium" } },
     { name: "desktop", testMatch: /(desktop|pages)\.spec/, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     // Рушій Safari: E2E_SAFARI=1. Потрібен встановлений WebKit (npx playwright install webkit) або образ mcr.microsoft.com/playwright.
-    // Штучна камера і Service Worker у ньому для тестів недоступні.
-    ...(process.env.E2E_SAFARI ? [{ name: "safari", testIgnore: /(desktop|scanner|pwa)\.spec/, use: { ...devices["iPhone 15"], browserName: "webkit" as const } }] : []),
+    // Штучної камери в ньому немає, а Service Worker вимкнено: через нього тест не може обірвати запит.
+    ...(process.env.E2E_SAFARI ? [{ name: "safari", testIgnore: /(desktop|scanner|pwa)\.spec/, use: { ...devices["iPhone 15"], browserName: "webkit" as const, serviceWorkers: "block" as const } }] : []),
   ],
   webServer: [
     { command: "node tests/e2e/support/storage-server.mjs", url: `http://localhost:${STORAGE_PORT}/health`, reuseExistingServer: !ci },

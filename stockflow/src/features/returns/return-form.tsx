@@ -75,7 +75,8 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
   const returning = sale.items.flatMap((item) => {
     const quantity = dec(quantities[item.id] || 0);
     if (quantity.isZero()) return [];
-    return [{ item, quantity, condition: conditionOf(item.id), total: returnAmounts({ ...item, costTotal: 0 }, quantity).total }];
+    const over = quantity.greaterThan(item.returnable);
+    return [{ item, quantity, over, condition: conditionOf(item.id), total: over ? dec(0) : returnAmounts({ ...item, costTotal: 0 }, quantity).total }];
   });
   const returnTotal = sum(returning.map((line) => line.total));
 
@@ -124,11 +125,12 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
 
   const problems = {
     items: returning.length === 0 ? "Вкажіть, скільки товару повертають" : null,
+    over: returning.some((line) => line.over),
     reason: reason ? null : "Оберіть причину",
     exchange: exchange && lines.length === 0 ? "Додайте товар, який отримає покупець" : null,
   };
   const blocked =
-    Boolean(problems.items || problems.reason || problems.exchange || settled.problem) || (exchange && (!totals.cart || current.some((line) => lineProblem(line, stock))));
+    Boolean(problems.items || problems.over || problems.reason || problems.exchange || settled.problem) || (exchange && (!totals.cart || current.some((line) => lineProblem(line, stock))));
 
   const submit = (): void => {
     setAttempted(true);
@@ -177,16 +179,16 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
                       </p>
                       {dec(item.returnedQuantity).greaterThan(0) && <p className="text-xs text-warning tabular-nums">Уже повернено {formatQuantity(item.returnedQuantity, item.unit)}</p>}
                     </div>
-                    {line && <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(line.total)}</p>}
+                    {line && !line.over && <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(line.total)}</p>}
                   </div>
                   <div className="mt-2.5 grid gap-2.5 sm:flex sm:items-center sm:justify-between">
                     <QuantityStepper
                       value={quantity}
                       max={item.returnable}
-                      onChange={(next) => setQuantities({ ...quantities, [item.id]: dec(next).greaterThan(item.returnable) ? item.returnable : next })}
+                      onChange={(next) => setQuantities({ ...quantities, [item.id]: next })}
                       label={`Кількість до повернення: ${item.productName}`}
                       fractional={UNIT_INFO[item.unit].fractional}
-                      invalid={attempted && Boolean(problems.items)}
+                      invalid={line?.over || (attempted && Boolean(problems.items))}
                     />
                     {line && (
                       <Segmented
@@ -198,6 +200,11 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
                       />
                     )}
                   </div>
+                  {line?.over && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+                      Можна повернути не більше {formatQuantity(item.returnable, item.unit)}: стільки лишилося від цього чека.
+                    </p>
+                  )}
                 </li>
               );
             })}
@@ -296,7 +303,7 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
           Скасувати
         </Button>
         <Button type="submit" pending={action.pending} disabled={action.unconfirmed}>
-          {exchange ? "Провести обмін" : `Повернути${total && total.greaterThan(0) ? ` ${formatMoney(total)}` : ""}`}
+          {exchange ? "Провести обмін" : `Повернути${total && total.greaterThan(0) && !problems.over ? ` ${formatMoney(total)}` : ""}`}
         </Button>
       </SubmitBar>
     </GuardedForm>

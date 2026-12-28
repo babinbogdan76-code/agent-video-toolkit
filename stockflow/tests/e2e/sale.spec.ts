@@ -98,9 +98,15 @@ test("сторінку перезавантажили, не дочекавшис
     await route.fetch();
     await route.abort("connectionreset");
   });
-  await page.route(operations, (route) => route.abort("connectionreset"));
+  let checks = 0;
+  await page.route(operations, async (route) => {
+    await route.abort("connectionreset");
+    checks++;
+  });
   await confirmButton(page).click();
   await expect(unconfirmed(page)).toBeVisible();
+  // Перша перевірка теж має загубитися: інакше чек з'явиться ще до перезавантаження.
+  await expect.poll(() => checks).toBe(1);
 
   await page.unroute(SALES);
   await page.unroute(operations);
@@ -140,6 +146,7 @@ test("без інтернету продаж не проводиться, а ч�
   await expect(confirmButton(page)).toBeDisabled();
   await context.setOffline(false);
   await expect(page.getByText("З'єднання відновлено")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByText("1 позиція").first()).toBeVisible();
   await openCheckout(page);

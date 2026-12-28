@@ -3,7 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 import { cleanNumber } from "@/lib/schemas/common";
-import { dec } from "@/lib/decimal";
+import { type Dec, dec } from "@/lib/decimal";
 import { cn } from "@/lib/utils";
 
 interface QuantityStepperProps {
@@ -17,21 +17,31 @@ interface QuantityStepperProps {
   invalid?: boolean;
   className?: string;
   disabled?: boolean;
+  /** Число передається під час набору. Вимкніть, якщо кожна зміна одразу записується на сервер. */
+  live?: boolean;
 }
 
 const isNumber = (value: string): boolean => /^\d+(\.\d*)?$/.test(value);
 
 /** Кількість: кнопки для кроку в одиницю і поле для будь-якого числа. */
-export function QuantityStepper({ value, onChange, label, fractional, min = "0", max, invalid, className, disabled }: QuantityStepperProps) {
+export function QuantityStepper({ value, onChange, label, fractional, min = "0", max, invalid, className, disabled, live = true }: QuantityStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const current = isNumber(value) ? dec(value) : dec(0);
 
-  const commit = (text: string): void => {
+  const parse = (text: string): Dec | null => {
     const cleaned = cleanNumber(text);
+    return isNumber(cleaned) ? dec(cleaned).toDecimalPlaces(fractional ? 3 : 0) : null;
+  };
+  /** Сума й різниця видні одразу. Нуль чекає кінця набору: він може бути початком числа «0,5». */
+  const type = (text: string): void => {
+    setDraft(text);
+    const number = parse(text);
+    if (live && number?.greaterThan(0) && number.greaterThanOrEqualTo(min)) onChange(number.toFixed());
+  };
+  const commit = (text: string): void => {
+    const number = parse(text);
     setDraft(null);
-    if (!isNumber(cleaned)) return;
-    const number = dec(cleaned).toDecimalPlaces(fractional ? 3 : 0);
-    onChange((number.lessThan(min) ? dec(min) : number).toFixed());
+    if (number) onChange((number.lessThan(min) ? dec(min) : number).toFixed());
   };
   const step = (delta: 1 | -1): void => {
     const next = current.plus(delta);
@@ -57,7 +67,7 @@ export function QuantityStepper({ value, onChange, label, fractional, min = "0",
           const input = event.currentTarget;
           requestAnimationFrame(() => input.select());
         }}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => type(event.target.value)}
         onBlur={(event) => commit(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         className="h-full w-12 min-w-0 flex-1 bg-transparent text-center text-base font-semibold tabular-nums outline-none lg:text-sm"
