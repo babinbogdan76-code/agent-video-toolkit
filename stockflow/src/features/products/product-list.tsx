@@ -8,6 +8,7 @@ import { ConfirmAction } from "@/components/feedback/confirm";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Field } from "@/components/form/field";
 import { NumberInput } from "@/components/form/fields";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { ProductThumb } from "@/components/product-thumb";
 import { useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
@@ -112,7 +113,7 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
           );
           const layout = "flex w-full items-center gap-3 px-3.5 py-2.5 transition-colors active:bg-accent focus-visible:-outline-offset-2";
           return (
-            <li key={item.id}>
+            <li key={item.id} className="relative">
               {selecting ? (
                 <label className={cn(layout, "cursor-pointer", chosen.includes(item.id) && "bg-accent")}>
                   <Checkbox checked={chosen.includes(item.id)} onCheckedChange={() => toggle(item.id)} aria-label={`Обрати «${item.name}»`} />
@@ -121,6 +122,7 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
               ) : (
                 <Link href={`/products/${item.id}`} prefetch={false} className={layout}>
                   {content}
+                  <LinkPressed />
                 </Link>
               )}
             </li>

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Rows } from "@/components/layout/page";
 import { Filters } from "@/components/list/filters";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { Pagination } from "@/components/list/pagination";
 import { ProductThumb } from "@/components/product-thumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +34,6 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
   const query = querySchema.parse(await searchParams);
   const period = resolvePeriod(query, ctx.settings.timezone);
   const report = await withTenant(ctx.tenantId, (tx) => productProfit(tx, ctx, period, { sort: query.sort, limit: PAGE_SIZE, offset: (query.page - 1) * PAGE_SIZE }));
-  const links = can(ctx, "products.view");
 
   return (
     <>
@@ -46,8 +46,8 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
           </div>
           <Rows className="lg:hidden">
             {report.items.map((item) => (
-              <li key={item.id}>
-                <Link href={links ? `/products/${item.id}` : "/reports"} prefetch={false} className="flex gap-3 px-4 py-3 transition-colors active:bg-accent">
+              <li key={item.id} className="relative">
+                <Link href={`/products/${item.id}`} prefetch={false} className="flex gap-3 px-4 py-3 transition-colors active:bg-accent">
                   <ProductThumb id={item.thumb_id} alt="" className="size-11" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">
@@ -61,6 +61,7 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                       <span className="shrink-0">маржа {formatPercent(item.margin)}</span>
                     </span>
                   </span>
+                  <LinkPressed />
                 </Link>
               </li>
             ))}
@@ -85,13 +86,9 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                       <span className="flex items-center gap-3">
                         <ProductThumb id={item.thumb_id} alt="" className="size-9" />
                         <span className="min-w-0">
-                          {links ? (
-                            <Link href={`/products/${item.id}`} prefetch={false} className="font-medium underline-offset-4 hover:underline">
-                              {item.name}
-                            </Link>
-                          ) : (
-                            <span className="font-medium">{item.name}</span>
-                          )}
+                          <Link href={`/products/${item.id}`} prefetch={false} className="font-medium underline-offset-4 hover:underline">
+                            {item.name}
+                          </Link>
                           <span className="block text-xs text-muted-foreground">{item.category_name ?? "Без категорії"}</span>
                         </span>
                       </span>

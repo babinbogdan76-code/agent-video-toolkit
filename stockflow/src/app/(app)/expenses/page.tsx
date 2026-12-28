@@ -36,7 +36,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     rates: await loadRates(tx, ctx),
   }));
   const options: ExpenseOptions = { categories, suppliers, rates, timezone, today: localDate(new Date(), timezone) };
-  const filtered = Boolean(query.q || query.category || query.paid || period);
+  const empty = list.items.length === 0 && !query.q && !query.category && !query.paid && !period && query.page === 1;
   const unpaid = dec(list.unpaid);
   const fields: FilterField[] = [
     { name: "category", label: "Категорія", all: "Усі категорії", options: categories.map(({ id, name }) => ({ value: id, label: name })) },
@@ -55,7 +55,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                   <Tags /> <span className="max-lg:hidden">Категорії</span>
                 </Link>
               </Button>
-              <AddExpenseButton options={options} />
+              {!empty && <AddExpenseButton options={options} />}
             </>
           )
         }
@@ -80,7 +80,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
             total={list.count}
           />
         </>
-      ) : filtered || query.page > 1 ? (
+      ) : !empty ? (
         <EmptyState icon={SearchX} title="Витрат не знайдено" description="Змініть період, пошук або приберіть частину фільтрів.">
           <Button asChild variant="secondary">
             <Link href="/expenses">Показати всі витрати</Link>

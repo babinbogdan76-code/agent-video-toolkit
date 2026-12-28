@@ -171,7 +171,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
         ))}
 
         <div>
-          <Button variant="outline" onClick={addVariant} disabled={variants.fields.length >= 200}>
+          <Button variant="outline" onClick={addVariant} disabled={variants.fields.length >= 200} className="h-auto min-h-11 max-w-full shrink py-2 whitespace-normal lg:min-h-10">
             <Plus /> {many ? "Додати варіант" : "Є кілька кольорів, розмірів або моделей"}
           </Button>
           {many && <p className="mt-2 px-1 text-xs text-muted-foreground">Кожен варіант має власний артикул, ціну та залишок.</p>}

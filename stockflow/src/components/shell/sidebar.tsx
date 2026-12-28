@@ -19,11 +19,13 @@ export function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-card lg:flex print:hidden">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg" aria-label="StockFlow, головна">
+        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
           <Logo className="size-8 shrink-0" />
           <span className="min-w-0">
             <span className="block truncate font-display text-base leading-tight">{session.organizationName}</span>
-            <span className="block text-2xs text-muted-foreground">StockFlow</span>
+            <span className="block text-2xs text-muted-foreground">
+              StockFlow<span className="sr-only">, головна</span>
+            </span>
           </span>
         </Link>
         <NotificationsBell />

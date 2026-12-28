@@ -62,12 +62,14 @@ export function ProfitSummary({ current, previous, comparison }: { current: Repo
               profit && "xl:grid xl:content-start xl:gap-0 xl:px-5 xl:py-4",
             )}
           >
-            {line.sign && (
-              <span aria-hidden className="w-3.5 shrink-0 text-center text-lg text-muted-foreground xl:absolute xl:top-1/2 xl:-left-3 xl:grid xl:size-6 xl:-translate-y-1/2 xl:place-items-center xl:rounded-full xl:border xl:bg-card xl:text-sm">
-                {line.sign}
-              </span>
-            )}
-            <dt className={cn("min-w-0 flex-1", line.main ? "font-semibold" : "text-muted-foreground", "xl:font-normal xl:text-muted-foreground")}>{line.label}</dt>
+            <dt className={cn("flex min-w-0 flex-1 items-center gap-2", line.main ? "font-semibold" : "text-muted-foreground", "xl:font-normal xl:text-muted-foreground")}>
+              {line.sign && (
+                <span aria-hidden className="w-3.5 shrink-0 text-center text-lg font-normal text-muted-foreground xl:absolute xl:top-1/2 xl:-left-3 xl:grid xl:size-6 xl:-translate-y-1/2 xl:place-items-center xl:rounded-full xl:border xl:bg-card xl:text-sm">
+                  {line.sign}
+                </span>
+              )}
+              {line.label}
+            </dt>
             <dd className="flex shrink-0 flex-col items-end xl:mt-0.5 xl:items-start">
               <span
                 className={cn(

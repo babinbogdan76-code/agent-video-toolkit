@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -67,11 +68,11 @@ export const Facts = ({ className, ...props }: React.ComponentProps<"dl">) => <d
 export function Fact({ label, children, strong, hint, className }: { label: React.ReactNode; children: React.ReactNode; strong?: boolean; hint?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex items-baseline justify-between gap-4", strong && "font-semibold", className)}>
-      <dt className={cn("min-w-0", !strong && "text-muted-foreground")}>
+      <dt className={cn("min-w-0 flex-1", !strong && "text-muted-foreground")}>
         {label}
         {hint && <span className="block text-xs font-normal text-muted-foreground">{hint}</span>}
       </dt>
-      <dd className="min-w-0 text-right break-words tabular-nums">{children}</dd>
+      <dd className="max-w-[65%] shrink-0 text-right break-words tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -117,6 +118,7 @@ export function Row({ href, leading, title, subtitle, value, detail, chevron = f
       {href ? (
         <Link href={href} prefetch={false} className={cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2")}>
           {content}
+          <LinkPressed />
         </Link>
       ) : (
         <div className={layout}>{content}</div>

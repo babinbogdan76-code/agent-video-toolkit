@@ -1,5 +1,10 @@
 import { apiRoute } from "@/server/api/route";
 import { withTenant } from "@/server/db/tenant";
-import { inventorySummary } from "@/server/services/inventory";
+import { assertInventory, inventorySummary } from "@/server/services/inventory";
 
-export const GET = apiRoute({ permission: "stock.view" }, ({ ctx, params }) => withTenant(ctx.tenantId, (tx) => inventorySummary(tx, ctx, params.id!)));
+export const GET = apiRoute({ permission: "stock.view" }, ({ ctx, params }) =>
+  withTenant(ctx.tenantId, async (tx) => {
+    await assertInventory(tx, params.id!);
+    return inventorySummary(tx, ctx, params.id!);
+  }),
+);

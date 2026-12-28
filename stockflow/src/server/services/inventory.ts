@@ -179,6 +179,11 @@ export async function getInventory(tx: Tx, ctx: RequestContext, id: string) {
 }
 export type InventoryDetails = Awaited<ReturnType<typeof getInventory>>;
 
+/** Для запитів, які читають лише частину інвентаризації: чужої або видаленої для них не існує. */
+export async function assertInventory(tx: Tx, id: string): Promise<void> {
+  if (!(await tx.inventoryCount.findFirst({ where: { id }, select: { id: true } }))) throw notFound("Інвентаризацію");
+}
+
 export async function inventorySummary(tx: Tx, ctx: RequestContext, id: string) {
   const rows = await tx.$queryRaw<
     { items: number; counted: number; different: number; surplus_quantity: Prisma.Decimal; shortage_quantity: Prisma.Decimal; surplus_value: Prisma.Decimal; shortage_value: Prisma.Decimal }[]

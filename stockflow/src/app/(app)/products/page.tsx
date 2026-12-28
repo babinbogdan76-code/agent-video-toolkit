@@ -43,6 +43,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   const photosEnabled = isStorageConfigured();
   const params = { q: query.q, category: query.category, supplier: query.supplier, stock: query.stock === "all" ? undefined : query.stock, archived: query.archived, sort: query.sort === "name" ? undefined : query.sort };
   const filtered = Boolean(query.q || query.category || query.supplier || query.stock !== "all");
+  // У порожньому каталозі додавання пропонує сама сторінка, друга така кнопка в шапці зайва.
+  const empty = list.items.length === 0 && !filtered && query.page === 1;
 
   const fields: FilterField[] = [
     { name: "stock", label: "Наявність", options: [{ value: "all", label: "Будь-яка наявність" }, { value: "in", label: "Є в наявності" }, { value: "low", label: "Закінчується" }, { value: "out", label: "Немає в наявності" }] },
@@ -86,7 +88,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {manage && !query.archived && <QuickAddButton photosEnabled={photosEnabled} />}
+            {manage && !query.archived && !empty && <QuickAddButton photosEnabled={photosEnabled} />}
           </>
         }
       >
@@ -103,7 +105,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <ProductList items={list.items} total={list.total} categories={categories} suppliers={suppliers} archived={Boolean(query.archived)} />
           <Pagination pathname="/products" params={params} page={query.page} pageSize={PRODUCTS_PAGE_SIZE} total={list.total} />
         </>
-      ) : filtered || query.page > 1 ? (
+      ) : !empty ? (
         <EmptyState icon={SearchX} title="Нічого не знайдено" description="Спробуйте іншу назву або приберіть частину фільтрів.">
           <Button asChild variant="secondary">
             <Link href={withParams("/products", { archived: query.archived })}>Скинути пошук і фільтри</Link>

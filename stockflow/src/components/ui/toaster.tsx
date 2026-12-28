@@ -6,6 +6,11 @@ import { Toaster as Sonner } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { useTheme } from "@/hooks/use-theme";
 
+/** Дотик до сповіщення не закриває вікно під ним: наприклад, кнопка «Увійти» поверх відкритого чека. */
+export function keepOpenForToast(event: Event): void {
+  if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
+}
+
 export function Toaster() {
   const { dark } = useTheme();
   return (
@@ -14,8 +19,8 @@ export function Toaster() {
       position="top-center"
       containerAriaLabel="Повідомлення"
       closeButton
-      duration={5000}
-      mobileOffset={{ top: "calc(env(safe-area-inset-top) + 0.75rem)" }}
+      duration={4000}
+      mobileOffset={{ top: "var(--toast-top)" }}
       icons={{
         success: <CircleCheck className="size-5 text-success" />,
         info: <Info className="size-5 text-info" />,
@@ -23,7 +28,7 @@ export function Toaster() {
         error: <CircleAlert className="size-5 text-destructive" />,
         loading: <Spinner />,
       }}
-      toastOptions={{ closeButtonAriaLabel: "Закрити", classNames: { title: "text-sm font-medium", description: "text-xs text-muted-foreground" } }}
+      toastOptions={{ closeButtonAriaLabel: "Закрити", classNames: { toast: "pointer-events-auto", title: "text-sm font-medium", description: "text-xs text-muted-foreground" } }}
       style={
         {
           "--normal-bg": "var(--popover)",

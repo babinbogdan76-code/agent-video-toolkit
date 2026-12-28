@@ -51,6 +51,13 @@
   --overlay: rgb(15 18 23 / 0.45);
   --nav: 4rem;
   --keyboard: 0px;
+  /* Сповіщення на телефоні стоїть під шапкою, щоб не закривати її кнопок. */
+  --toast-top: calc(env(safe-area-inset-top) + 4rem);
+}
+
+/* Над відкритою нижньою панеллю місця менше, а шапку все одно затемнено. */
+:root:has([data-vaul-drawer][data-state="open"]) {
+  --toast-top: calc(env(safe-area-inset-top) + 0.75rem);
 }
 
 .dark {

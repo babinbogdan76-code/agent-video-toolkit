@@ -66,7 +66,7 @@ export function ChartCard({ title, points, series, kind, empty, className }: Cha
       className={className}
       actions={
         !blank && (
-          <Button variant="ghost" size="sm" aria-pressed={table} aria-label={`${title}: показати таблицею`} onClick={() => setTable(!table)}>
+          <Button variant="ghost" size="sm" aria-label={`${table ? "Графік" : "Таблиця"}: ${title}`} onClick={() => setTable(!table)}>
             {table ? <ChartNoAxesCombined /> : <Table2 />} {table ? "Графік" : "Таблиця"}
           </Button>
         )

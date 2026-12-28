@@ -1,10 +1,13 @@
 import { inventoryCountSchema, inventoryItemsSchema } from "@/lib/schemas/stock";
 import { apiRoute } from "@/server/api/route";
 import { withTenant } from "@/server/db/tenant";
-import { countItem, listInventoryItems } from "@/server/services/inventory";
+import { assertInventory, countItem, listInventoryItems } from "@/server/services/inventory";
 
 export const GET = apiRoute({ permission: "stock.view", query: inventoryItemsSchema }, ({ ctx, params, query }) =>
-  withTenant(ctx.tenantId, (tx) => listInventoryItems(tx, ctx, params.id!, query)),
+  withTenant(ctx.tenantId, async (tx) => {
+    await assertInventory(tx, params.id!);
+    return listInventoryItems(tx, ctx, params.id!, query);
+  }),
 );
 
 export const POST = apiRoute({ permission: "inventory.count", body: inventoryCountSchema, failureTitle: "підрахунок товару" }, ({ ctx, params, body }) => countItem(ctx, params.id!, body));

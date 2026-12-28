@@ -1,5 +1,6 @@
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, type LucideIcon, ShoppingBag, SlidersHorizontal, Undo2 } from "lucide-react";
 import Link from "next/link";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, formatRelative, variantLabel } from "@/lib/format";
@@ -73,10 +74,11 @@ export function Movements({ items, timezone, showProduct = true, showCosts = fal
           );
           const layout = "flex items-start gap-3 px-4 py-3";
           return (
-            <li key={item.id}>
+            <li key={item.id} className="relative">
               {href ? (
                 <Link href={href} prefetch={false} className={cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2")}>
                   {content}
+                  <LinkPressed />
                 </Link>
               ) : (
                 <div className={layout}>{content}</div>

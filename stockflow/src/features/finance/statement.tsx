@@ -22,30 +22,37 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
   return (
     <dl className={cn("grid", className)}>
       {lines.map((line, index) => (
-        <div key={index} className={cn("py-2.5 first:pt-0 last:pb-0", line.level && "border-t border-foreground/25", !line.level && index > 0 && !lines[index - 1]?.level && "border-t")}>
-          <div className="flex items-start gap-2">
-            <span aria-hidden className="w-3.5 shrink-0 text-center text-muted-foreground">
+        <div
+          key={index}
+          className={cn(
+            "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 py-2.5 first:pt-0 last:pb-0",
+            line.level && "border-t border-foreground/25",
+            !line.level && index > 0 && !lines[index - 1]?.level && "border-t",
+          )}
+        >
+          <dt className={cn("flex gap-2", line.level && "font-semibold")}>
+            <span aria-hidden className="w-3.5 shrink-0 text-center font-normal text-muted-foreground">
               {line.sign}
             </span>
-            <dt className={cn("min-w-0 flex-1", line.level ? "font-semibold" : undefined)}>
+            <span className="min-w-0">
               {line.label}
               {line.hint && <span className="mt-0.5 block text-xs font-normal text-pretty text-muted-foreground">{line.hint}</span>}
-            </dt>
-            <dd className="shrink-0 text-right">
-              <span
-                className={cn(
-                  "block whitespace-nowrap tabular-nums",
-                  line.level === "result" ? "font-display text-xl" : line.level ? "font-semibold" : undefined,
-                  line.level && dec(line.value).isNegative() && "text-destructive",
-                )}
-              >
-                {formatMoney(line.value)}
-              </span>
-              {line.previous !== undefined && <Delta current={line.value} previous={line.previous} good={line.good} />}
-            </dd>
-          </div>
+            </span>
+          </dt>
+          <dd className="text-right">
+            <span
+              className={cn(
+                "block whitespace-nowrap tabular-nums",
+                line.level === "result" ? "font-display text-xl" : line.level ? "font-semibold" : undefined,
+                line.level && dec(line.value).isNegative() && "text-destructive",
+              )}
+            >
+              {formatMoney(line.value)}
+            </span>
+            {line.previous !== undefined && <Delta current={line.value} previous={line.previous} good={line.good} />}
+          </dd>
           {line.parts && line.parts.length > 0 && (
-            <dd className="mt-1.5 ml-5.5">
+            <dd className="col-span-2 mt-1.5 ml-5.5">
               <ul className="grid gap-1 text-xs text-muted-foreground">
                 {line.parts.map((part) => (
                   <li key={part.id} className="flex justify-between gap-3">

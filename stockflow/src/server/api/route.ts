@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse, after } from "next/server";
 import type { ZodType, z } from "zod";
 import { isUuid } from "@/lib/id";
 import type { PermissionKey } from "@/lib/permissions";
+import "@/lib/schemas/locale";
 import { type Json, toJson } from "@/server/api/json";
 import { auth } from "@/server/auth/auth";
 import { type RequestContext, type SessionUser, assertCan, loadContext } from "@/server/auth/context";
@@ -88,7 +89,7 @@ export function apiRoute<T, BS extends ZodType = ZodType<undefined>, QS extends 
 
 /** Публічний маршрут: вхід, реєстрація, відновлення пароля, запрошення. */
 export function publicRoute<T, BS extends ZodType = ZodType<undefined>, QS extends ZodType = ZodType<undefined>>(
-  options: Omit<Options<z.output<BS>, z.output<QS>>, "body" | "query"> & { body?: BS; query?: QS },
+  options: Omit<Options<z.output<BS>, z.output<QS>>, "body" | "query"> & { body?: BS; query?: QS; /** Лише для тих, хто увійшов. */ signedIn?: boolean },
   handler: (args: Args<Record<string, string>, z.output<BS>, z.output<QS>, SessionUser | null>) => Promise<T>,
 ): Handler<T, z.input<BS>> {
   return async (request, { params }) => {
@@ -97,8 +98,9 @@ export function publicRoute<T, BS extends ZodType = ZodType<undefined>, QS exten
       const info = requestInfo(request);
       assertSameOrigin(request);
       if (options.rateLimit) await consumeRateLimit(options.rateLimit, info.ip);
-      const parsed = await parseInput(request, options as Options<z.output<BS>, z.output<QS>>);
       const ctx = await readSession(request, responseHeaders);
+      if (options.signedIn && !ctx) throw new AppError("UNAUTHENTICATED", "Сеанс завершено. Увійдіть знову.");
+      const parsed = await parseInput(request, options as Options<z.output<BS>, z.output<QS>>);
       const result = await handler({ ctx, params: checkIds(await params), request, info, responseHeaders, ...parsed });
       return respond(result, responseHeaders);
     } catch (error) {
@@ -112,10 +114,7 @@ export function userRoute<T, BS extends ZodType = ZodType<undefined>>(
   options: Omit<Options<z.output<BS>, undefined>, "body" | "query"> & { body?: BS },
   handler: (args: Args<Record<string, string>, z.output<BS>, undefined, SessionUser>) => Promise<T>,
 ): Handler<T, z.input<BS>> {
-  return publicRoute(options, ({ ctx, ...args }) => {
-    if (!ctx) throw new AppError("UNAUTHENTICATED", "Сеанс завершено. Увійдіть знову.");
-    return handler({ ...args, ctx, query: undefined });
-  });
+  return publicRoute({ ...options, signedIn: true }, ({ ctx, ...args }) => handler({ ...args, ctx: ctx!, query: undefined }));
 }
 
 export function requestInfo(request: NextRequest): RequestInfo {

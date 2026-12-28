@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type Dec, type Numeric, dec } from "@/lib/decimal";
 import { CURRENCIES } from "@/lib/domain/currency";
+import "@/lib/schemas/locale";
 
 /** Прибирає пробіли й апострофи між розрядами та приймає кому: саме її дає клавіатура iPhone. */
 export const cleanNumber = (value: string): string => value.replace(/[\s\u00a0\u202f'’]/g, "").replace(",", ".");

@@ -5,6 +5,7 @@ import { ChartCard } from "@/components/charts/chart-card";
 import { chartPoints } from "@/components/charts/chart-points";
 import { DownloadButton } from "@/components/download-button";
 import { Columns, PageHeader, Section, Stack } from "@/components/layout/page";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { withParams } from "@/components/list/pagination";
 import { PeriodTabs } from "@/components/list/period";
 import { Button } from "@/components/ui/button";
@@ -179,10 +180,11 @@ function Obligation({ href, label, hint, value, alert }: { href?: string; label:
   );
   const layout = "flex min-h-14 items-center gap-2.5 px-4 py-2.5";
   return (
-    <li>
+    <li className="relative">
       {href ? (
         <Link href={href} prefetch={false} className={cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent")}>
           {content}
+          <LinkPressed />
         </Link>
       ) : (
         <div className={layout}>{content}</div>

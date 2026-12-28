@@ -1,0 +1,60 @@
+import { cachedUrls, expect, guest, open, test } from "./support/fixtures";
+
+guest("маніфест, іконки та мітки для встановлення на iPhone", async ({ page, request }) => {
+  await open(page, "/login");
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifest = (await (await request.get(href!)).json()) as { name: string; display: string; start_url: string; lang: string; icons: { src: string; sizes: string; purpose: string }[] };
+  expect(manifest).toMatchObject({ name: "StockFlow", display: "standalone", start_url: "/", lang: "uk" });
+  expect(manifest.icons.some(({ purpose }) => purpose === "maskable")).toBe(true);
+  for (const { src, sizes } of manifest.icons) {
+    const icon = await request.get(src);
+    expect(icon.headers()["content-type"], src).toBe("image/png");
+    const data = await icon.body();
+    expect(`${data.readUInt32BE(16)}x${data.readUInt32BE(20)}`, src).toBe(sizes);
+  }
+  const apple = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  expect((await request.get(apple!)).ok()).toBe(true);
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "StockFlow");
+  await expect(page.locator('meta[name="mobile-web-app-capable"], meta[name="apple-mobile-web-app-capable"]').first()).toHaveAttribute("content", "yes");
+});
+
+test("офлайн видно лише сторінку «Немає інтернету», а в кеші немає приватних даних", async ({ page, context, shop }) => {
+  const product = await shop.product({ name: "Секретний товар" });
+  await open(page, "/");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+  });
+  for (const path of ["/products", `/products/${product.id}`, "/finance", "/sale", "/reports"]) await open(page, path);
+
+  const urls = await cachedUrls(context);
+  expect(urls.length).toBeGreaterThan(3);
+  expect(urls.filter((url) => !/^\/(_next\/static|icons)\/|^\/offline\.html$/.test(url)), "у кеші лише статичні файли").toEqual([]);
+  const leaked = await page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) if ((await (await cache.match(request))!.text()).includes("Секретний товар")) return request.url;
+    }
+    return null;
+  });
+  expect(leaked).toBeNull();
+
+  await context.setOffline(true);
+  await page.goto("/finance").catch(() => null);
+  await expect(page.getByRole("heading", { name: "Немає інтернету" })).toBeVisible();
+  // Щойно з'явився інтернет, сторінка відкривається сама.
+  await context.setOffline(false);
+  await expect(page.getByRole("heading", { name: "Фінанси" })).toBeVisible();
+});
+
+test("після виходу назад у застосунок не повернутися навіть кнопкою «Назад»", async ({ page, shop }) => {
+  await shop.product({ name: "Секретний товар" });
+  await open(page, "/products");
+  await open(page, "/more");
+  await page.getByRole("button", { name: "Вийти" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.goBack();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Секретний товар")).toBeHidden();
+});

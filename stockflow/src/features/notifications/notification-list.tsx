@@ -3,6 +3,7 @@
 import { CheckCheck, CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { POST } from "@/app/api/notifications/read/route";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { useUnread } from "@/components/shell/unread";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
@@ -21,7 +22,7 @@ export function MarkAllReadButton() {
   const { setUnread } = useUnread();
   const read = useAction<typeof POST>("POST", "/api/notifications/read", { success: "Усі сповіщення прочитано", onSuccess: ({ unread }) => setUnread(unread) });
   return (
-    <Button variant="outline" pending={read.pending} onClick={() => void read.run({ ids: "all" })} className="max-lg:size-11 max-lg:px-0" aria-label="Позначити всі прочитаними">
+    <Button variant="outline" pending={read.pending} onClick={() => void read.run({ ids: "all" })} className="max-lg:size-11 max-lg:px-0" aria-label="Прочитати всі">
       <CheckCheck /> <span className="max-lg:hidden">Прочитати всі</span>
     </Button>
   );
@@ -65,10 +66,11 @@ export function NotificationList({ items, timezone }: { items: NotificationItem[
         const layout = "flex w-full gap-3 px-4 py-3.5 text-left";
         const interactive = cn(layout, "transition-colors hover:bg-accent/60 active:bg-accent focus-visible:-outline-offset-2");
         return (
-          <li key={item.id}>
+          <li key={item.id} className="relative">
             {item.link ? (
               <Link href={item.link} prefetch={false} onClick={() => seen(item)} className={interactive}>
                 {content}
+                <LinkPressed />
               </Link>
             ) : item.is_read ? (
               <div className={layout}>{content}</div>
