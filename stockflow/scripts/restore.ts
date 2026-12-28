@@ -91,10 +91,13 @@ async function restore(file: string, manifest: Manifest, url: string): Promise<s
     if (rows[0]!.count > 0) throw new Error("База для відновлення не порожня. Створіть нову: наявних даних сценарій не змінює.");
     const major = await serverMajor(client);
     if (major < manifest.postgres) throw new Error(`Копію зроблено PostgreSQL ${manifest.postgres}, а база для відновлення має версію ${major}. Потрібна не старіша.`);
-    // Роль належить серверу, а не базі, тому в копії її немає.
+    // Ролі належать серверу, а не базі, тому в копії їх немає.
     await client.query(`DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stockflow_app') THEN
         CREATE ROLE stockflow_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'stockflow_auth') THEN
+        CREATE ROLE stockflow_auth NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
       END IF;
       IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
         EXECUTE format('GRANT stockflow_app TO %I', current_user);

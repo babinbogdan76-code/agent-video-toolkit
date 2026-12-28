@@ -6,6 +6,9 @@
  *   2) виконує їх у транзакції, яку завжди відкочує. Prisma запускає команди міграції по черзі, тому без репетиції
  *      помилка посередині лишила б схему напівзміненою.
  * Будь-який ненульовий код виходу означає, що Railway не запустить нову версію, а попередня працюватиме далі.
+ *
+ * Якщо DATABASE_URL містить інший логін, ніж MIGRATION_DATABASE_URL, наприкінці сценарій створює для застосунку
+ * обліковий запис із мінімальними правами (docs/SECURITY.md).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -96,7 +99,56 @@ async function main(): Promise<number> {
     return 1;
   }
   const client = await connect(url);
-  return await deploy(client).finally(() => client.end());
+  try {
+    const status = await deploy(client);
+    if (status === 0 && process.env.MIGRATION_DATABASE_URL && process.env.DATABASE_URL) await ensureLogin(client, process.env.DATABASE_URL);
+    return status;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Обмежений обліковий запис застосунку. Створюється або оновлюється під час кожного розгортання, тому після зміни пароля
+ * чи відновлення бази на новому сервері окремо робити нічого не треба.
+ */
+async function ensureLogin(client: pg.Client, url: string): Promise<void> {
+  const { username, password } = new URL(url);
+  const login = decodeURIComponent(username);
+  const { rows } = await client.query<{ owner: boolean; administrator: boolean | null }>(
+    `SELECT $1 = current_user AS owner,
+       (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication FROM pg_roles WHERE rolname = $1) AS administrator`,
+    [login],
+  );
+  if (rows[0]!.owner) return;
+  if (rows[0]!.administrator) throw new Error(`обліковий запис «${login}» у DATABASE_URL має права адміністратора. Вкажіть новий логін: сценарій створить його з мінімальними правами.`);
+  if (!password) throw new Error("у DATABASE_URL немає пароля для обмеженого облікового запису.");
+  await client.query("BEGIN");
+  try {
+    // Пароль передається параметром, тому не потрапляє в текст команди, який сервер може записати у свій журнал.
+    await client.query("SELECT set_config('stockflow.login', $1, true), set_config('stockflow.password', $2, true)", [login, decodeURIComponent(password)]);
+    await client.query(`DO $$
+      DECLARE
+        login text := current_setting('stockflow.login');
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = login) THEN
+          EXECUTE format('CREATE ROLE %I NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS', login);
+        END IF;
+        EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', login, current_setting('stockflow.password'));
+        EXECUTE format('GRANT stockflow_auth TO %I WITH INHERIT TRUE, SET FALSE', login);
+        EXECUTE format('GRANT stockflow_app TO %I WITH INHERIT FALSE, SET TRUE', login);
+      END $$`);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+  // Міграції застосовано за однією адресою, а застосунок працюватиме за іншою: це має бути та сама база.
+  const place = "SELECT current_database() || ' ' || pg_postmaster_start_time()::text AS place";
+  const limited = await connect(url);
+  const [here, there] = await Promise.all([client, limited].map((one) => one.query<{ place: string }>(place))).finally(() => limited.end());
+  if (here!.rows[0]!.place !== there!.rows[0]!.place) throw new Error("DATABASE_URL і MIGRATION_DATABASE_URL вказують на різні бази.");
+  console.warn(`Обліковий запис «${login}» має мінімальні права.`);
 }
 
 async function deploy(client: pg.Client): Promise<number> {

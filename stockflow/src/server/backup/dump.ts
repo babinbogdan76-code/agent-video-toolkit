@@ -18,7 +18,7 @@ interface TableState {
 export interface DatabaseState {
   migration: string | null;
   tables: Record<string, TableState>;
-  /** Кількість тригерів, політик доступу, обмежень, індексів, функцій і прав ролі застосунку. */
+  /** Кількість тригерів, політик доступу, обмежень, індексів, функцій і прав ролей застосунку. */
   objects: Record<string, number>;
 }
 
@@ -57,9 +57,9 @@ export async function describeDatabase(client: pg.Client): Promise<DatabaseState
       (SELECT count(*) FROM pg_indexes WHERE schemaname = 'public')::int AS indexes,
       (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'sf\\_%')::int AS functions,
       (SELECT count(*) FROM pg_class c, aclexplode(c.relacl) a JOIN pg_roles r ON r.oid = a.grantee
-        WHERE c.relnamespace = 'public'::regnamespace AND r.rolname = 'stockflow_app')::int AS "tableGrants",
+        WHERE c.relnamespace = 'public'::regnamespace AND r.rolname IN ('stockflow_app', 'stockflow_auth'))::int AS "tableGrants",
       (SELECT count(*) FROM pg_attribute t JOIN pg_class c ON c.oid = t.attrelid, aclexplode(t.attacl) a JOIN pg_roles r ON r.oid = a.grantee
-        WHERE c.relnamespace = 'public'::regnamespace AND r.rolname = 'stockflow_app')::int AS "columnGrants"`);
+        WHERE c.relnamespace = 'public'::regnamespace AND r.rolname IN ('stockflow_app', 'stockflow_auth'))::int AS "columnGrants"`);
   const history = tables._prisma_migrations
     ? await client.query<{ name: string | null }>("SELECT max(migration_name) AS name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")
     : null;
