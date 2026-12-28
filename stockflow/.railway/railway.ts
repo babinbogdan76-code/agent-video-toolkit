@@ -12,6 +12,12 @@ import { bucket, defineRailway, github, postgres, preserve, project, ref, servic
 /** Репозиторій і тека. Після перенесення в окремий репозиторій тека стане порожньою: див. RAILWAY_DEPLOYMENT.md. */
 const REPOSITORY = process.env.STOCKFLOW_REPOSITORY ?? "babinbogdan76-code/agent-video-toolkit";
 const DIRECTORY = process.env.STOCKFLOW_DIRECTORY ?? "stockflow";
+/**
+ * Застосунок і база мають стояти поруч: одна сторінка звертається до бази близько десяти разів поспіль, тож відстань
+ * між ними додається до кожної. Амстердам є найближчим до України регіоном Railway.
+ */
+const REGION = "europe-west4-drams3a";
+const BUCKET_REGION = "ams";
 /** Копії тому PostgreSQL Railway робить лише на тарифі Pro. Копії у сховищі StockFlow щодня створює сам на будь-якому. */
 const VOLUME_BACKUPS = process.env.STOCKFLOW_VOLUME_BACKUPS === "true";
 /** Застосунок працює під обліковим записом із мінімальними правами: docs/SECURITY.md, розділ «Мінімальні права в базі». */
@@ -19,11 +25,11 @@ const LIMITED_LOGIN = process.env.STOCKFLOW_LIMITED_LOGIN === "true";
 
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
-  const database = postgres(
-    "Postgres",
-    VOLUME_BACKUPS && production ? { volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } } : {},
-  );
-  const photos = bucket("photos", { region: "ams" });
+  const database = postgres("Postgres", {
+    region: REGION,
+    ...(VOLUME_BACKUPS && production && { volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] } }),
+  });
+  const photos = bucket("photos", { region: BUCKET_REGION });
 
   const web = service("StockFlow Web", {
     source: github(REPOSITORY, {
@@ -37,6 +43,7 @@ export default defineRailway((ctx) => {
       dockerfilePath: "Dockerfile",
       watchPatterns: [`${DIRECTORY ? `/${DIRECTORY}` : ""}/**`],
     },
+    regions: { [REGION]: 1 },
     deploy: {
       preDeployCommand: ["node migrate/scripts/migrate.ts"],
       preDeployTimeoutSeconds: 600,
@@ -45,7 +52,6 @@ export default defineRailway((ctx) => {
       healthcheckTimeout: 120,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
-      numReplicas: 1,
       // Попередня версія ще пів хвилини відповідає, поки нова приймає користувачів, і встигає завершити розпочаті запити.
       overlapSeconds: 30,
       drainingSeconds: 30,

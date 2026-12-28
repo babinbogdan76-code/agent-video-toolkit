@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Перевіряє готовий образ так, як його запускає Railway: міграції, старт, готовність, зупинка за сигналом.
 # Додаткова перевірка: дані та сеанс переживають заміну контейнера новим.
+# Застосунок отримує стільки пам'яті, скільки радить RAILWAY_DEPLOYMENT.md: 1 ГБ.
 #   bash scripts/check-image.sh <образ> [образ PostgreSQL]
 set -euo pipefail
 image="${1:?Вкажіть назву образу}"
@@ -29,7 +30,7 @@ code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://localhost:
 # Як і Railway, чекаємо на успішну відповідь /api/health.
 start() {
   docker rm -f "$name-app" > /dev/null 2>&1 || true
-  docker run -d --name "$name-app" --network "$name" -p "$port:8080" "${settings[@]}" "$image" > /dev/null
+  docker run -d --name "$name-app" --network "$name" --memory 1g --memory-swap 1g -p "$port:8080" "${settings[@]}" "$image" > /dev/null
   for _ in $(seq 1 60); do
     [ "$(code /api/health)" = 200 ] && return
     sleep 0.5
@@ -50,6 +51,13 @@ status="$(call -H 'content-type: application/json' -d '{"name":"Перевірк
 [ "$status" = 200 ] || fail "реєстрація: $status $(cat "$work/body")"
 status="$(call -H 'content-type: application/json' -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" -d '{"name":"Постачальник","contactName":"","phone":"","email":"","address":"","currency":"UAH","notes":""}' "http://localhost:$port/api/suppliers")"
 [ "$status" = 200 ] || fail "створення запису: $status $(cat "$work/body")"
+
+# Файл на 60 КБ, який розпаковується у 40 МБ, має отримати відмову, а не забрати пам'ять усього контейнера.
+docker exec -i "$name-app" node --input-type=module - < "$(dirname "$0")/lib/heavy-workbook.mjs" > "$work/heavy.xlsx"
+status="$(call -H 'content-type: application/octet-stream' -H 'x-file-name: heavy.xlsx' --data-binary @"$work/heavy.xlsx" "http://localhost:$port/api/import" || true)"
+[ "$status" = 422 ] && grep -q "завеликий після розпакування" "$work/body" || fail "важкий файл Excel: $status $(cat "$work/body")"
+[ "$(docker inspect -f '{{.State.Running}} {{.State.OOMKilled}}' "$name-app")" = "true false" ] || fail "важкий файл Excel зупинив застосунок"
+echo "Важкий файл Excel відхилено, застосунок працює."
 
 seconds="$(date +%s)"
 docker stop -t 30 "$name-app" > /dev/null

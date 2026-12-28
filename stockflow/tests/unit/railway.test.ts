@@ -37,6 +37,13 @@ describe("опис інфраструктури Railway", () => {
     expect(web.networking?.tcpProxies ?? {}, "порти назовні не відкрито").toEqual({});
   });
 
+  it("застосунок і база стоять в одному регіоні, застосунок в одному екземплярі", async () => {
+    const { web, all } = await define("production");
+    const database = all.find((resource) => resource.type === "database")!;
+    expect(web.deploy!.multiRegionConfig).toEqual({ "europe-west4-drams3a": { numReplicas: 1 } });
+    expect(database.deploy!.multiRegionConfig).toEqual(web.deploy!.multiRegionConfig);
+  });
+
   it("обмежений логін бази: адресу з паролем файл не чіпає, а міграції виконує власник бази", async () => {
     expect((await define("production")).web.variables).not.toHaveProperty("MIGRATION_DATABASE_URL");
     vi.stubEnv("STOCKFLOW_LIMITED_LOGIN", "true");
