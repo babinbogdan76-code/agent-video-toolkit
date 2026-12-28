@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { POST } from "@/app/api/purchases/[id]/receive/route";
 import { findByCode } from "@/components/catalog/product-picker";
+import { DraftNotice } from "@/components/feedback/draft-notice";
 import { Notice } from "@/components/feedback/notice";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
 import { Field } from "@/components/form/field";
@@ -14,12 +15,14 @@ import { Section, Stack } from "@/components/layout/page";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScanButton } from "@/components/scanner/scan-button";
 import type { ScanStatus } from "@/components/scanner/scanner";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { showProblem, useAction } from "@/hooks/use-action";
-import { useUnsavedGuard } from "@/hooks/use-schema-form";
+import { useDraft } from "@/hooks/use-draft";
 import { dec, sum } from "@/lib/decimal";
+import { DEVICE_PREFIX } from "@/lib/device";
 import { POSITIONS_FORMS, formatCount, formatQuantity } from "@/lib/format";
 import { receiveSchema } from "@/lib/schemas/purchases";
 import { UNIT_INFO, type Unit } from "@/lib/units";
@@ -44,33 +47,47 @@ interface ReceiveFormProps {
   warehouses: { id: string; name: string }[];
 }
 
+interface ReceiveDraft {
+  quantities: Record<string, string>;
+  /** Людина рахує сама: підставлені числа вже не діють. */
+  counting: boolean;
+  warehouseId: string;
+  comment: string;
+}
+
 /** Отримання поставки. Спершу підставлено все, що залишилося: повну поставку проводять одним дотиком. */
 export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
   const router = useRouter();
+  const { tenantId, userId } = useSession();
   const full = Object.fromEntries(items.map((item) => [item.id, item.remaining]));
-  const [quantities, setQuantities] = useState<Record<string, string>>(full);
-  const [counting, setCounting] = useState(false);
-  const [warehouseId, setWarehouseId] = useState(purchase.warehouseId);
-  const [comment, setComment] = useState("");
+  const initial: ReceiveDraft = { quantities: full, counting: false, warehouseId: purchase.warehouseId, comment: "" };
+  const [state, setState] = useState(initial);
+  const { quantities, counting, warehouseId, comment } = state;
+  const change = (part: Partial<ReceiveDraft>): void => setState((all) => ({ ...all, ...part }));
+  // Якщо тим часом отримали частину товару, порахуване раніше вже не діє: чернетка прив'язана до залишку закупівлі.
+  const draft = useDraft(`receive:${purchase.id}`, initial, setState, true);
+  const { save } = draft;
+  useEffect(() => save(state), [save, state]);
   const [status, setStatus] = useState<ScanStatus | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const action = useAction<typeof POST>("POST", `/api/purchases/${purchase.id}/receive`, {
     idempotent: true,
+    persist: `${DEVICE_PREFIX}receive:${tenantId}:${userId}:${purchase.id}`,
     refresh: false,
     success: (result) => (result.status === "RECEIVED" ? "Увесь товар на складі" : "Товар на складі, решту очікуємо"),
     onSuccess: () => {
+      draft.close();
       router.replace(`/purchases/${purchase.id}`);
       router.refresh();
     },
   });
-  useUnsavedGuard(counting && !action.pending);
 
   const overs = items.filter((item) => dec(quantities[item.id]).greaterThan(item.remaining));
   const lines = items.filter((item) => dec(quantities[item.id]).greaterThan(0));
   const complete = items.every((item) => dec(quantities[item.id]).equals(item.remaining));
   const set = (id: string, quantity: string): void => {
     setProblem(null);
-    setQuantities((all) => ({ ...all, [id]: quantity }));
+    setState((all) => ({ ...all, quantities: { ...all.quantities, [id]: quantity } }));
   };
 
   /** Перше сканування обнуляє підставлені числа: далі рахується лише те, що справді приїхало. */
@@ -85,8 +102,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
       }
       const base = counting ? quantities : Object.fromEntries(items.map((candidate) => [candidate.id, "0"]));
       const next = dec(base[item.id]).plus(1);
-      setCounting(true);
-      setQuantities({ ...base, [item.id]: next.toFixed() });
+      change({ counting: true, quantities: { ...base, [item.id]: next.toFixed() } });
       setStatus({
         kind: next.greaterThan(item.remaining) ? "danger" : "success",
         text: `${item.name}: ${formatQuantity(next)} з ${formatQuantity(item.remaining, item.unit)}`,
@@ -107,6 +123,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
   return (
     <GuardedForm onSubmit={submit}>
       <Stack className="lg:max-w-3xl">
+        {!action.unconfirmed && <DraftNotice draft={draft} />}
         <Unconfirmed action={action} what="отримання" />
         {problem && <Notice kind="danger">{problem}</Notice>}
         <Section
@@ -117,10 +134,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setCounting(!complete ? false : true);
-                  setQuantities(complete ? Object.fromEntries(items.map((item) => [item.id, "0"])) : full);
-                }}
+                onClick={() => change(complete ? { counting: true, quantities: Object.fromEntries(items.map((item) => [item.id, "0"])) } : { counting: false, quantities: full })}
               >
                 {complete ? "Обнулити" : "Усе приїхало"}
               </Button>
@@ -153,7 +167,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
             {warehouses.length > 1 && (
               <Field label="На який склад">
                 {(control) => (
-                  <Select {...control} value={warehouseId} onChange={(event) => setWarehouseId(event.target.value)}>
+                  <Select {...control} value={warehouseId} onChange={(event) => change({ warehouseId: event.target.value })}>
                     {warehouses.map((warehouse) => (
                       <option key={warehouse.id} value={warehouse.id}>
                         {warehouse.name}
@@ -164,7 +178,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
               </Field>
             )}
             <Field label="Коментар" optional className={warehouses.length > 1 ? undefined : "sm:col-span-2"}>
-              {(control) => <Input {...control} value={comment} maxLength={500} placeholder="Номер накладної, стан упаковки" onChange={(event) => setComment(event.target.value)} />}
+              {(control) => <Input {...control} value={comment} maxLength={500} placeholder="Номер накладної, стан упаковки" onChange={(event) => change({ comment: event.target.value })} />}
             </Field>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
@@ -177,7 +191,14 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
         </Section>
       </Stack>
       <SubmitBar className="lg:max-w-3xl">
-        <Button variant="secondary" disabled={action.pending} onClick={() => router.back()}>
+        <Button
+          variant="secondary"
+          disabled={action.pending}
+          onClick={() => {
+            draft.close();
+            router.back();
+          }}
+        >
           Скасувати
         </Button>
         <Button type="submit" pending={action.pending} disabled={action.unconfirmed || lines.length === 0}>

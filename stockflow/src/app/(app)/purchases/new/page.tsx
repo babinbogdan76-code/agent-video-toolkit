@@ -32,6 +32,7 @@ export default async function NewPurchasePage({ searchParams }: PageProps<"/purc
     <>
       <PageHeader title="Нова закупівля" back={{ href: "/purchases", label: "Закупівлі" }} />
       <PurchaseForm
+        source={query.copy ?? query.variant ?? query.supplier}
         suppliers={suppliers}
         warehouses={warehouses}
         rates={rates}

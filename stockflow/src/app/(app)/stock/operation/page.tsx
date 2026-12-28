@@ -36,7 +36,7 @@ export default async function OperationPage({ searchParams }: PageProps<"/stock/
   return (
     <>
       <PageHeader title="Складська операція" back={{ href: backHref, label: productId ? "Товар" : "Склад" }} />
-      <OperationForm initialType={type} warehouses={warehouses} initialItems={items} backHref={backHref} />
+      <OperationForm initialType={type} source={query.variant ?? query.product} warehouses={warehouses} initialItems={items} backHref={backHref} />
     </>
   );
 }

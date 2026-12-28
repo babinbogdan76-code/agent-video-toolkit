@@ -2,12 +2,14 @@
 
 import { PackageSearch, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useFieldArray, useWatch } from "react-hook-form";
 import type { POST } from "@/app/api/purchases/route";
 import type { PUT } from "@/app/api/purchases/[id]/route";
 import { LineCard } from "@/components/catalog/line-card";
+import { MissingLine } from "@/components/catalog/missing-line";
 import { ProductPicker } from "@/components/catalog/product-picker";
+import { DraftNotice } from "@/components/feedback/draft-notice";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
 import { DateField } from "@/components/form/date-field";
@@ -19,9 +21,13 @@ import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { SupplierDialog } from "@/features/suppliers/supplier-dialog";
 import { type ActionOptions, useAction } from "@/hooks/use-action";
+import { useCatalogItems } from "@/hooks/use-catalog-items";
 import type { CatalogItem } from "@/hooks/use-catalog-search";
-import { type SchemaForm, applyFieldErrors, useSchemaForm, useUnsavedGuard } from "@/hooks/use-schema-form";
+import { useFormDraft } from "@/hooks/use-draft";
+import { useOnline } from "@/hooks/use-online";
+import { type SchemaForm, applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { dec } from "@/lib/decimal";
+import { DEVICE_PREFIX } from "@/lib/device";
 import { CURRENCIES, type Currency, type RateTable, convert } from "@/lib/domain/currency";
 import { DomainError } from "@/lib/domain/error";
 import { type PurchaseTotals, calculatePurchase } from "@/lib/domain/purchase";
@@ -33,6 +39,8 @@ import { UNIT_INFO } from "@/lib/units";
 
 interface PurchaseFormProps {
   purchase?: { id: string; number: string; status: "DRAFT" | "ORDERED" };
+  /** З чого почали нову закупівлю: постачальник, товар або попередня закупівля. Для кожного початку своя чернетка. */
+  source?: string;
   initial: PurchaseFormValues;
   /** Товари, які вже є у формі. */
   items: CatalogItem[];
@@ -59,27 +67,39 @@ function preview(values: PurchaseFormValues, items: ReadonlyMap<string, CatalogI
   }
 }
 
-export function PurchaseForm({ purchase, initial, items: initialItems, suppliers, warehouses, rates }: PurchaseFormProps) {
+export function PurchaseForm({ purchase, source = "new", initial, items: initialItems, suppliers, warehouses, rates }: PurchaseFormProps) {
   const router = useRouter();
-  const { can } = useSession();
+  const online = useOnline();
+  const { can, tenantId, userId } = useSession();
   const form = useSchemaForm(purchaseSchema, initial);
+  const draft = useFormDraft(form, `purchase:${purchase?.id ?? source}`, initial, Boolean(purchase));
   const lines = useFieldArray({ control: form.control, name: "items", keyName: "key" });
   const costs = useFieldArray({ control: form.control, name: "costs", keyName: "key" });
-  const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(() => new Map(initialItems.map((item) => [item.id, item])));
+  const [picked, setPicked] = useState<ReadonlyMap<string, CatalogItem>>(() => new Map(initialItems.map((item) => [item.id, item])));
   const [extraSuppliers, setExtraSuppliers] = useState<typeof suppliers>([]);
   const [addingSupplier, setAddingSupplier] = useState(false);
   const values = useWatch({ control: form.control }) as PurchaseFormValues;
+  // Чернетка пам'ятає лише, які товари вибрано. Їхні назви та ціни приходять із сервера.
+  const missing = values.items.map((line) => line.variantId).filter((id) => !picked.has(id));
+  const { items: found, loading } = useCatalogItems(missing, null, Number(online));
+  const catalog = useMemo(() => new Map([...found, ...picked]), [found, picked]);
   const { totals, problem } = preview(values, catalog);
   const currency = values.currency;
   const allSuppliers = [...suppliers, ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id))];
-  useUnsavedGuard(form.formState.isDirty && !form.formState.isSubmitSuccessful);
 
   const done = (id: string): void => {
+    draft.close();
     router.replace(`/purchases/${id}`);
     router.refresh();
   };
   const shared = { refresh: false, onProblem: (error) => applyFieldErrors(form, error) } satisfies ActionOptions<unknown>;
-  const create = useAction<typeof POST>("POST", "/api/purchases", { ...shared, idempotent: true, success: (result) => `Закупівлю ${result.number} збережено`, onSuccess: (result) => done(result.id) });
+  const create = useAction<typeof POST>("POST", "/api/purchases", {
+    ...shared,
+    idempotent: true,
+    persist: `${DEVICE_PREFIX}purchase:${tenantId}:${userId}`,
+    success: (result) => `Закупівлю ${result.number} збережено`,
+    onSuccess: (result) => done(result.id),
+  });
   const update = useAction<typeof PUT>("PUT", `/api/purchases/${purchase?.id}`, { ...shared, success: "Зміни збережено", onSuccess: (result) => done(result.id) });
   const action = purchase ? update : create;
   const submit = (place: boolean) => form.handleSubmit((output) => void (purchase ? update : create).run({ ...output, place }));
@@ -108,7 +128,7 @@ export function PurchaseForm({ purchase, initial, items: initialItems, suppliers
     if (supplier && supplier.currency !== currency && !form.getFieldState("currency").isDirty) setCurrency(supplier.currency);
   };
   const add = (item: CatalogItem): void => {
-    setCatalog((known) => new Map(known).set(item.id, item));
+    setPicked((known) => new Map(known).set(item.id, item));
     const index = form.getValues("items").findIndex((line) => line.variantId === item.id);
     if (index < 0) {
       lines.append({ variantId: item.id, quantity: "1", unitPrice: suggestedPrice(item, currency) }, { shouldFocus: false });
@@ -123,6 +143,7 @@ export function PurchaseForm({ purchase, initial, items: initialItems, suppliers
     <GuardedForm onSubmit={() => void submit(true)()}>
       <Columns>
         <Stack>
+          {!action.unconfirmed && <DraftNotice draft={draft}>Перевірте дату та курс.</DraftNotice>}
           <Unconfirmed action={action} what="закупівлю" />
           <Section title="Постачальник і умови">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -179,7 +200,7 @@ export function PurchaseForm({ purchase, initial, items: initialItems, suppliers
               <ul className="-mx-4 mt-3 -mb-4 divide-y border-t">
                 {lines.fields.map((field, index) => {
                   const item = catalog.get(field.variantId);
-                  if (!item) return null;
+                  if (!item) return <MissingLine key={field.key} loading={loading} onRemove={() => lines.remove(index)} />;
                   const line = totals?.lines[index];
                   return (
                     <LineCard key={field.key} item={item} onRemove={() => lines.remove(index)}>

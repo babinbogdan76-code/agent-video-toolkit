@@ -7,6 +7,7 @@ import { useFieldArray, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import type { POST } from "@/app/api/products/route";
 import type { PUT } from "@/app/api/products/[id]/route";
+import { DraftNotice } from "@/components/feedback/draft-notice";
 import { Notice } from "@/components/feedback/notice";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
 import { BarcodeField } from "@/components/form/barcode-field";
@@ -22,8 +23,10 @@ import { type VariantFormValues, emptyVariant } from "@/features/products/defaul
 import { PhotoPicker, uploadPhotos } from "@/features/products/photo-picker";
 import { SupplierDialog } from "@/features/suppliers/supplier-dialog";
 import { type ActionOptions, useAction } from "@/hooks/use-action";
+import { useFormDraft } from "@/hooks/use-draft";
 import { type SchemaForm, applyFieldErrors, useSchemaForm, useUnsavedGuard } from "@/hooks/use-schema-form";
 import { dec } from "@/lib/decimal";
+import { DEVICE_PREFIX } from "@/lib/device";
 import { type Currency, type RateTable, convert } from "@/lib/domain/currency";
 import { margin, markup } from "@/lib/domain/finance";
 import { formatMoney, formatPercent } from "@/lib/format";
@@ -45,20 +48,25 @@ const NEW = "__new__";
 /** Повна картка товару: опис, ціни, облік і варіанти. */
 export function ProductForm({ product, categories, suppliers, rates, photosEnabled, initial }: ProductFormProps) {
   const router = useRouter();
-  const { can } = useSession();
-  const form = useSchemaForm(productSchema, product?.values ?? initial);
+  const { can, tenantId, userId } = useSession();
+  const start = product?.values ?? initial;
+  const form = useSchemaForm(productSchema, start);
+  const draft = useFormDraft(form, `product:${product?.id ?? "new"}`, start, Boolean(product));
   const variants = useFieldArray({ control: form.control, name: "variants", keyName: "key" });
   const [photos, setPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [extraCategories, setExtraCategories] = useState<typeof categories>([]);
   const [extraSuppliers, setExtraSuppliers] = useState<typeof suppliers>([]);
   const [dialog, setDialog] = useState<"category" | "supplier" | null>(null);
-  useUnsavedGuard(form.formState.isDirty && !form.formState.isSubmitSuccessful);
+  // Текст і ціни збереже чернетка, а вибрані фото пристрій не пам'ятає.
+  useUnsavedGuard(photos.length > 0 && !form.formState.isSubmitSuccessful);
 
   const shared = { idempotent: !product, refresh: false, onProblem: (error) => applyFieldErrors(form, error) } satisfies ActionOptions<unknown>;
   const create = useAction<typeof POST>("POST", "/api/products", {
     ...shared,
+    persist: `${DEVICE_PREFIX}product:${tenantId}:${userId}`,
     onSuccess: async (created) => {
+      draft.close();
       if (photos.length > 0) {
         setUploading(true);
         const { failed } = await uploadPhotos(created.id, photos);
@@ -73,6 +81,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
     ...shared,
     success: "Зміни збережено",
     onSuccess: () => {
+      draft.close();
       router.replace(`/products/${product!.id}`);
       router.refresh();
     },
@@ -103,6 +112,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   return (
     <GuardedForm onSubmit={() => void form.handleSubmit((values) => void (product ? update.run(values) : create.run(values)))()}>
       <Stack className="lg:max-w-4xl">
+        {!action.unconfirmed && <DraftNotice draft={draft}>{!product && photosEnabled && "Якщо ви вибирали фото, додайте їх ще раз."}</DraftNotice>}
         <Unconfirmed action={action} what="товар" />
         <Section title="Про товар">
           <div className="grid gap-4 md:grid-cols-2">
@@ -183,7 +193,14 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
       </Stack>
 
       <SubmitBar className="lg:max-w-4xl">
-        <Button variant="secondary" disabled={action.pending || uploading} onClick={() => router.back()}>
+        <Button
+          variant="secondary"
+          disabled={action.pending || uploading}
+          onClick={() => {
+            draft.close();
+            router.back();
+          }}
+        >
           Скасувати
         </Button>
         <Button type="submit" pending={action.pending || uploading} disabled={action.unconfirmed}>

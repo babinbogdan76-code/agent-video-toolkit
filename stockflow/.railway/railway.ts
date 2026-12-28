@@ -53,7 +53,6 @@ export default defineRailway((ctx) => {
       // Секрет власник задає сам (openssl rand -hex 32), файл його лише не чіпає. ctx.randomString для секретів не годиться:
       // це хеш від назви середовища, який може порахувати будь-хто.
       BETTER_AUTH_SECRET: preserve(),
-      REGISTRATION_MODE: "first-user",
       S3_ENDPOINT: ref(photos, "ENDPOINT"),
       S3_BUCKET: ref(photos, "BUCKET"),
       S3_REGION: ref(photos, "REGION"),
@@ -65,6 +64,18 @@ export default defineRailway((ctx) => {
   return project("StockFlow", {
     resources: [database, photos, web],
     // Необов'язкові змінні власник додає в панелі. Без цього списку команда apply видалила б їх.
-    variables: { ignore: ["APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "ALLOW_DESTRUCTIVE_MIGRATIONS", "MIGRATION_DATABASE_URL", "DATABASE_POOL_SIZE"] },
+    variables: {
+      ignore: [
+        "APP_URL",
+        "REGISTRATION_MODE",
+        "RESEND_API_KEY",
+        "EMAIL_FROM",
+        "DATABASE_POOL_SIZE",
+        "MIGRATION_DATABASE_URL",
+        "RESTORE_DATABASE_URL",
+        "ALLOW_DESTRUCTIVE_MIGRATIONS",
+        "S3_FORCE_PATH_STYLE",
+      ],
+    },
   });
 });
