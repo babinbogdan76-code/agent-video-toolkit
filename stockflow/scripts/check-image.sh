@@ -41,6 +41,8 @@ call() { curl -sS -o "$work/body" -w '%{http_code}' -b "$work/cookies" -c "$work
 start
 echo "Застосунок готовий: $(curl -s "http://localhost:$port/api/health")"
 [ "$(docker exec "$name-app" id -u)" != 0 ] || fail "процес працює від імені root"
+# Проксі Railway тримає неактивне з'єднання 60 секунд. Якщо застосунок закриє його раніше, частина запитів отримає 502.
+curl -s -D - -o /dev/null "http://localhost:$port/api/health" | grep -i "keep-alive: timeout=65" > /dev/null || fail "застосунок закриває неактивні з'єднання раніше за проксі Railway"
 # grep без -q: інакше він закриває канал після першого збігу, а pipefail вважає це помилкою.
 docker exec "$name-app" sh -c 'pg_dump --format=custom "$DATABASE_URL" | pg_restore --list' | grep "TABLE DATA public organizations" > /dev/null || fail "pg_dump не створює копію бази"
 

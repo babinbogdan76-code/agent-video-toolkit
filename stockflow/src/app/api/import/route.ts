@@ -1,7 +1,6 @@
+import { IMPORT_MAX_BYTES } from "@/lib/file-limits";
 import { apiRoute, readLimited } from "@/server/api/route";
 import { uploadImport } from "@/server/services/imports";
-
-const MAX_BYTES = 5_000_000;
 
 /** Тіло запиту є самим файлом, його назва передається в заголовку X-File-Name. */
 export const POST = apiRoute(
@@ -11,7 +10,7 @@ export const POST = apiRoute(
     failureTitle: "завантаження файлу імпорту",
   },
   async ({ ctx, request }) =>
-    uploadImport(ctx, await readLimited(request, MAX_BYTES), fileName(request.headers.get("x-file-name"))),
+    uploadImport(ctx, await readLimited(request, IMPORT_MAX_BYTES), fileName(request.headers.get("x-file-name"))),
 );
 
 function fileName(header: string | null): string {

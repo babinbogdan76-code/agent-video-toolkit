@@ -38,6 +38,12 @@ RUN npx prisma generate && npm run build && node scripts/bundle-migrator.ts /mig
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+# Проксі Railway закриває неактивне з'єднання через 60 секунд, а Node.js зробив би це через 5. Тоді запит, що потрапив саме
+# в мить закриття, завершувався б помилкою 502. Тому застосунок має чекати довше за проксі.
+ENV KEEP_ALIVE_TIMEOUT=65000
+# Звільнену пам'ять відразу повертати системі. Без цього після великих фото й файлів Excel процес тримає зайві 300 МБ, а
+# Railway бере плату саме за зайняту пам'ять.
+ENV MALLOC_TRIM_THRESHOLD_=131072
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /migrate ./migrate
 COPY --from=postgres /client /opt/postgres

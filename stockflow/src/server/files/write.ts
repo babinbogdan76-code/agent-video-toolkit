@@ -1,7 +1,10 @@
 import "server-only";
-import writeExcelFile, { type Row } from "write-excel-file/node";
+import { Worker } from "node:worker_threads";
 import { type Numeric, dec } from "@/lib/decimal";
 import { formatDateTime, localDate } from "@/lib/format";
+import { invalid } from "@/server/errors";
+import type { Sheet } from "./sheet.worker";
+import { answerOf } from "./thread";
 
 export type ExportFormat = "csv" | "xlsx";
 
@@ -48,32 +51,34 @@ const isoDay = (value: Date | string, timezone: string): string => {
   return date.getTime() % 86_400_000 === 0 ? date.toISOString().slice(0, 10) : localDate(date, timezone);
 };
 
-export async function toXlsx<T>(
-  columns: readonly Column<T>[],
-  rows: readonly T[],
-  timezone: string,
-  sheet: string,
-): Promise<Buffer> {
-  const header: Row = columns.map((column) => ({ value: column.header, fontWeight: "bold" as const }));
-  const body = rows.map((row): Row =>
-    columns.map(({ type = "text", value }) => {
-      const cell = value(row);
-      if (cell === null || cell === undefined || cell === "") return null;
-      if (type === "text") return { value: String(cell).slice(0, 32_000), type: String };
-      if (type === "date") return { value: isoDay(cell as Date, timezone), type: String };
-      if (type === "datetime") return { value: formatDateTime(cell as Date, timezone), type: String };
-      return {
-        value: dec(cell as Numeric).toNumber(),
-        type: Number,
-        format: type === "money" ? "#,##0.00" : undefined,
-      };
-    }),
-  );
-  return writeExcelFile([header, ...body], {
-    sheet: sheet.slice(0, 31),
-    stickyRowsCount: 1,
-    columns: columns.map((column) => ({ width: column.width ?? 16 })),
-  }).toBuffer();
+/** Аркуш Excel простими значеннями, готовими до передачі в інший потік. */
+export function toSheet<T>(columns: readonly Column<T>[], rows: readonly T[], timezone: string, name: string): Sheet {
+  return {
+    name: name.slice(0, 31),
+    columns: columns.map(({ header, width = 16, type }) => ({ header, width, money: type === "money" })),
+    rows: rows.map((row) =>
+      columns.map(({ type = "text", value }) => {
+        const cell = value(row);
+        if (cell === null || cell === undefined || cell === "") return null;
+        if (type === "text") return String(cell).slice(0, 32_000);
+        if (type === "date") return isoDay(cell as Date, timezone);
+        if (type === "datetime") return formatDateTime(cell as Date, timezone);
+        return dec(cell as Numeric).toNumber();
+      }),
+    ),
+  };
+}
+
+const TIME_LIMIT_MS = 60_000;
+
+export async function toXlsx(sheet: Sheet): Promise<Uint8Array> {
+  const worker = new Worker(new URL("./sheet.worker.ts", import.meta.url), {
+    workerData: { sheet },
+    resourceLimits: { maxOldGenerationSizeMb: 512 },
+  });
+  const result = await answerOf<Uint8Array>(worker, TIME_LIMIT_MS);
+  if ("answer" in result) return result.answer;
+  throw invalid("Таблиця завелика для Excel. Оберіть коротший період або формат CSV.");
 }
 
 const MIME: Record<ExportFormat, string> = {
@@ -81,7 +86,7 @@ const MIME: Record<ExportFormat, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-export function fileResponse(data: Buffer, name: string, format: ExportFormat): Response {
+export function fileResponse(data: Uint8Array, name: string, format: ExportFormat): Response {
   return new Response(new Uint8Array(data), {
     headers: {
       "content-type": MIME[format],

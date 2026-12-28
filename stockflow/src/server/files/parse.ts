@@ -2,15 +2,10 @@ import "server-only";
 import Papa from "papaparse";
 import { formatNumber } from "@/lib/format";
 import { invalid } from "@/server/errors";
-import { MAX_SHEET_COLUMNS, MAX_SHEET_ROWS, type WorkbookCell } from "./workbook";
+import { MAX_CELL, MAX_COLUMNS, MAX_SHEET_COLUMNS, MAX_SHEET_ROWS } from "./workbook";
 import { readWorkbookInThread } from "./workbook-reader";
 
-export const IMPORT_MAX_BYTES = 5_000_000;
 export const IMPORT_MAX_ROWS = 5_000;
-const MAX_COLUMNS = 60;
-const MAX_CELL = 5_000;
-/** Однаковий текст у файлі Excel записаний один раз, а в таблиці повторюється в тисячах клітинок. */
-const MAX_TEXT = 20_000_000;
 
 export interface ParsedTable {
   columns: string[];
@@ -47,16 +42,10 @@ export async function parseTable(file: Uint8Array): Promise<ParsedTable> {
   if (rows.length > IMPORT_MAX_ROWS) {
     throw invalid(`У файлі ${formatNumber(rows.length)} рядків. ${SPLIT_FILE}`);
   }
-  let left = MAX_TEXT;
-  const cells = rows.map((row) =>
-    Array.from({ length: width }, (_, index) => {
-      const cell = (row[index] ?? "").slice(0, MAX_CELL);
-      left -= cell.length;
-      if (left < 0) throw invalid("У файлі забагато тексту. Розділіть його на частини.");
-      return cell;
-    }),
-  );
-  return { columns, rows: cells };
+  return {
+    columns,
+    rows: rows.map((row) => Array.from({ length: width }, (_, index) => (row[index] ?? "").slice(0, MAX_CELL))),
+  };
 }
 
 const SPLIT_FILE = `За один раз можна завантажити до ${formatNumber(IMPORT_MAX_ROWS)}: розділіть файл на частини.`;
@@ -91,6 +80,7 @@ const WORKBOOK_PROBLEMS = {
   rows: `${tooManyRows} Якщо товарів насправді менше, видаліть порожні рядки під таблицею.`,
   columns: `У таблиці більше ніж ${MAX_SHEET_COLUMNS} стовпців. Видаліть зайві стовпці праворуч.`,
   unpacked: "Файл завеликий після розпакування. Залиште в ньому лише аркуш із товарами.",
+  text: "У файлі забагато тексту. Розділіть його на частини.",
   unreadable: "Не вдалося прочитати файл Excel. Збережіть його ще раз як .xlsx або .csv.",
   slow: "Файл читається надто довго. Залиште в ньому лише аркуш із товарами або збережіть його як .csv.",
 };
@@ -98,12 +88,5 @@ const WORKBOOK_PROBLEMS = {
 async function parseXlsx(data: Buffer): Promise<string[][]> {
   const answer = await readWorkbookInThread(data);
   if ("problem" in answer) throw invalid(WORKBOOK_PROBLEMS[answer.problem]);
-  return answer.rows.map((row) => row.map(cellText));
-}
-
-function cellText(value: WorkbookCell): string {
-  if (value === null) return "";
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  if (typeof value === "boolean") return value ? "так" : "ні";
-  return value.trim();
+  return answer.rows;
 }

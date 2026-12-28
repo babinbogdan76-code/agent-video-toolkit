@@ -13,7 +13,8 @@ import { audit } from "@/server/audit";
 import { type RequestContext, assertCan, can } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { invalid } from "@/server/errors";
-import { type Column, fileResponse, toCsv, toXlsx } from "@/server/files/write";
+import { type Column, fileResponse, toCsv, toSheet, toXlsx } from "@/server/files/write";
+import { inTurn } from "@/server/heavy";
 import { categoryScope } from "@/server/repositories/catalog";
 import { purchaseBalances } from "@/server/repositories/purchases";
 import { categoryProfit, productProfit, profitReport, profitSeries } from "@/server/repositories/reports";
@@ -431,26 +432,28 @@ export async function exportDataset(ctx: RequestContext, key: ExportDataset, que
   assertCan(ctx, "data.export", ...dataset.permissions);
   const { timezone } = ctx.settings;
   const period = resolvePeriod(query, timezone);
-  const { columns, rows } = await withTenant(
-    ctx.tenantId,
-    async (tx) => {
-      const result = await DATASETS[key]({ tx, ctx, period, query });
-      if (result.rows.length > MAX_ROWS)
-        throw invalid(`У вибірці понад ${MAX_ROWS.toLocaleString("uk-UA")} рядків. Оберіть коротший період.`);
-      await audit(tx, ctx, {
-        action: "data.export",
-        entityType: "export",
-        summary: `Експорт «${dataset.name}» (${query.format.toUpperCase()}), рядків: ${result.rows.length}`,
-      });
-      return result;
-    },
-    { timeout: 60_000 },
-  );
+  const file = await inTurn(async () => {
+    // Рядки з бази лишаються всередині транзакції: поки пишеться файл, їхня пам'ять уже вільна.
+    const content = await withTenant(
+      ctx.tenantId,
+      async (tx) => {
+        const { columns, rows } = await DATASETS[key]({ tx, ctx, period, query });
+        if (rows.length > MAX_ROWS)
+          throw invalid(`У вибірці понад ${MAX_ROWS.toLocaleString("uk-UA")} рядків. Оберіть коротший період.`);
+        await audit(tx, ctx, {
+          action: "data.export",
+          entityType: "export",
+          summary: `Експорт «${dataset.name}» (${query.format.toUpperCase()}), рядків: ${rows.length}`,
+        });
+        return query.format === "csv" ? toCsv(columns, rows, timezone) : toSheet(columns, rows, timezone, dataset.name);
+      },
+      { timeout: 60_000 },
+    );
+    return "rows" in content ? toXlsx(content) : content;
+  });
   const name = dataset.period
     ? `${dataset.name} ${period.from === period.to ? period.from : `${period.from} ${period.to}`}`
     : `${dataset.name} ${new Date().toISOString().slice(0, 10)}`;
-  const file =
-    query.format === "csv" ? toCsv(columns, rows, timezone) : await toXlsx(columns, rows, timezone, dataset.name);
   return fileResponse(file, name, query.format);
 }
 

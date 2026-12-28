@@ -1,10 +1,10 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { type WorkbookCell, WorkbookError, type WorkbookProblem, readWorkbook } from "./workbook.ts";
+import { WorkbookError, type WorkbookProblem, readWorkbook } from "./workbook.ts";
 
 export interface WorkbookTask {
   file: Uint8Array;
 }
-export type WorkbookAnswer = { rows: WorkbookCell[][] } | { problem: WorkbookProblem };
+export type WorkbookAnswer = { rows: string[][] } | { problem: WorkbookProblem };
 
 const answer = (message: WorkbookAnswer): void => parentPort?.postMessage(message);
 

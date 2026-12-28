@@ -85,6 +85,9 @@ describe("читання таблиць", () => {
     ["без пробілу", '<row spans="1:2"r="999999999">'],
     ["префіксом тегу", '<x:row r="999999999">'],
     ["переносом рядка", '<row\n\tr\n=\n"999999999">'],
+    ["коментарем", '<!--><row r="999999999"><!-- -->'],
+    ["інструкцією", '<?x "?><row r="999999999">'],
+    ["лапками в тексті", '<x>"</x><row r="999999999">'],
   ])("адресу не сховати %s", async (_, row) => {
     const closing = row.startsWith("<x:") ? "</x:row>" : "</row>";
     expect(await messageOf(workbook(`${header}${row}${cell("A2")}${closing}`))).toMatch(
@@ -105,6 +108,33 @@ describe("читання таблиць", () => {
         if (lying.readUInt32LE(i) === signature) lying.writeUInt32LE(1000, i + offset);
     }
     expect(await messageOf(lying)).toMatch(/^Файл завеликий після розпакування/);
+  });
+
+  it("мільйони стилів чи атрибутів відхиляються до того, як займуть пам'ять", async () => {
+    const styles = (content: string): Record<string, string> => ({
+      "xl/styles.xml": `${XML}<styleSheet ${MAIN}><cellXfs>${content}</cellXfs></styleSheet>`,
+    });
+    expect(await messageOf(workbook(header, styles("<xf/>".repeat(3_000_000))))).toMatch(
+      /^Файл завеликий після розпакування/,
+    );
+    const attributes = Array.from({ length: 101 }, (_, index) => `a${index}="1"`).join(" ");
+    expect(await messageOf(workbook(header, styles(`<xf ${attributes}/>`)))).toMatch(
+      /^Не вдалося прочитати файл Excel/,
+    );
+    expect(await messageOf(workbook(header + `<row>${"<c/>".repeat(100)}</row>`.repeat(16_000)))).toMatch(
+      /^Файл завеликий після розпакування/,
+    );
+  });
+
+  it("зведені таблиці, діаграми й коментарі не заважають прочитати аркуш", async () => {
+    const file = workbook(
+      `${header}<!-- <row r="999999999"> --><row r="2">${cell("A2", "<![CDATA[<row r='9'>]]>")}</row>`,
+      {
+        "xl/pivotCache/pivotCacheRecords1.xml": `<r>${'<x v="1"/>'.repeat(5_000_000)}</r>`,
+        "xl/drawings/drawing1.xml": "<xdr:row>".repeat(500_000),
+      },
+    );
+    expect(await parseTable(file)).toEqual({ columns: ["Назва", "Ціна"], rows: [["<row r='9'>", ""]] });
   });
 
   it("спільний текст, повторений у всіх клітинках, не розростається на гігабайти", async () => {

@@ -12,10 +12,10 @@ import { ImportSummary } from "@/features/data/import-summary";
 import { showProblem } from "@/hooks/use-action";
 import { uploadFile } from "@/lib/api";
 import type { ImportMapping } from "@/lib/domain/product-import";
+import { IMPORT_MAX_BYTES } from "@/lib/file-limits";
 import type { ImportResult, ImportUpload } from "@/server/services/imports";
 import { cn } from "@/lib/utils";
 
-const MAX_BYTES = 5_000_000;
 const STEPS = ["Файл", "Стовпці", "Перевірка"] as const;
 
 type Stage =
@@ -80,7 +80,7 @@ function ImportFile({ onUploaded }: { onUploaded: (upload: ImportUpload) => void
       );
       return;
     }
-    if (file.size > MAX_BYTES) {
+    if (file.size > IMPORT_MAX_BYTES) {
       setError("Файл більший за 5 МБ. Розділіть його на частини.");
       return;
     }
