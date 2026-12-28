@@ -138,13 +138,9 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
   const action = useAction<typeof POST>("POST", `/api/sales/${sale.id}/returns`, {
     idempotent: true,
     persist: `${DEVICE_PREFIX}return:${tenantId}:${sale.id}`,
-    refresh: false,
     success: (result) =>
       `${result.exchange ? "Обмін" : "Повернення"} ${result.number} проведено на ${formatMoney(result.total)}`,
-    onSuccess: () => {
-      router.replace(`/sales/${sale.id}`);
-      router.refresh();
-    },
+    leave: () => router.replace(`/sales/${sale.id}`),
     onProblem: (error) => {
       setProblem(error.message);
       setVersion((value) => value + 1);

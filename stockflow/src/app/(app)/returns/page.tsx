@@ -110,7 +110,7 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                   <TableHead>Чек</TableHead>
                   <TableHead>Товар</TableHead>
                   <TableHead>Причина</TableHead>
-                  <TableHead from="medium">Розрахунок</TableHead>
+                  <TableHead from="wide">Розрахунок</TableHead>
                   <TableHead from="wide">Оформлено</TableHead>
                   {showCosts && (
                     <TableHead numeric from="medium">
@@ -143,7 +143,7 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                       {RETURN_REASON_LABELS[entry.reason]}
                       {entry.comment && <span className="block text-xs break-words">{entry.comment}</span>}
                     </TableCell>
-                    <TableCell from="medium" className="text-muted-foreground">
+                    <TableCell from="wide" className="text-muted-foreground">
                       {entry.settlement === "EXCHANGE" ? "Обмін" : "Гроші"}
                     </TableCell>
                     <TableCell from="wide" className="text-muted-foreground">

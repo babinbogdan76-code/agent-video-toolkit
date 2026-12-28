@@ -106,7 +106,7 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                   <TableHead numeric from="medium">
                     Собівартість
                   </TableHead>
-                  <TableHead numeric from="medium">
+                  <TableHead numeric from="wide">
                     Націнка
                   </TableHead>
                   <TableHead numeric>Маржинальність</TableHead>
@@ -138,7 +138,7 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                     <TableCell numeric from="medium">
                       {formatMoney(item.cost)}
                     </TableCell>
-                    <TableCell numeric from="medium">
+                    <TableCell numeric from="wide">
                       {formatPercent(item.markup)}
                     </TableCell>
                     <TableCell numeric>{formatPercent(item.margin)}</TableCell>

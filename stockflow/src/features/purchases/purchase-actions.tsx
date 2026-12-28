@@ -140,11 +140,7 @@ export function PurchaseActions({ purchase, shortage }: PurchaseActionsProps) {
         confirmLabel="Видалити"
         destructive
         success="Чернетку видалено"
-        refresh={false}
-        onSuccess={() => {
-          router.replace("/purchases");
-          router.refresh();
-        }}
+        leave={() => router.replace("/purchases")}
       />
       {shortage && (
         <ConfirmAction<typeof CloseRoute>

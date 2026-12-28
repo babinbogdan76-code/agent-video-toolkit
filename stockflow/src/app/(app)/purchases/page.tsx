@@ -88,7 +88,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                   <TableHead from="medium">Замовлено</TableHead>
                   <TableHead from="medium">Очікується</TableHead>
                   <TableHead>Стан</TableHead>
-                  <TableHead numeric from="medium">
+                  <TableHead numeric from="wide">
                     Отримано
                   </TableHead>
                   <TableHead numeric>Сума</TableHead>
@@ -120,7 +120,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
                     <TableCell>
                       <PurchaseStatusBadge status={item.status} />
                     </TableCell>
-                    <TableCell numeric from="medium" className="text-muted-foreground">
+                    <TableCell numeric from="wide" className="text-muted-foreground">
                       {formatQuantity(item.received)} з {formatQuantity(item.ordered)}
                     </TableCell>
                     <TableCell numeric>{formatMoney(item.total, item.currency)}</TableCell>

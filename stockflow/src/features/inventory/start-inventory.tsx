@@ -42,7 +42,7 @@ function StartInventoryDialog({ warehouses, categories, onClose }: StartInventor
   const action = useAction<typeof POST>("POST", "/api/inventory", {
     idempotent: true,
     refresh: false,
-    onSuccess: ({ id }) => router.push(`/inventory/${id}`),
+    leave: ({ id }) => router.push(`/inventory/${id}`),
     onProblem: (error) => applyFieldErrors(form, error),
   });
   return (

@@ -10,7 +10,7 @@ import { LinkPressed } from "@/components/list/link-pressed";
 import { withParams } from "@/components/list/pagination";
 import { PeriodTabs } from "@/components/list/period";
 import { Button } from "@/components/ui/button";
-import { Ratio, Statement } from "@/features/finance/statement";
+import { Ratio, Ratios, Statement } from "@/features/finance/statement";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { resolvePeriod } from "@/lib/period";
@@ -155,7 +155,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
               </Button>
             }
           >
-            <dl className="grid grid-cols-2 gap-x-5 gap-y-4 md:grid-cols-4">
+            <Ratios>
               <Ratio label="Націнка" value={formatPercent(report.markup)} hint="Валовий прибуток до собівартості" />
               <Ratio label="Маржинальність" value={formatPercent(report.margin)} hint="Валовий прибуток у виручці" />
               <Ratio
@@ -164,7 +164,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                 hint="Чистий прибуток у виручці"
               />
               <Ratio label="Середній чек" value={formatMoney(report.averageCheck)} hint="Сума чеків на їх кількість" />
-            </dl>
+            </Ratios>
           </Section>
         </Stack>
         <Stack>

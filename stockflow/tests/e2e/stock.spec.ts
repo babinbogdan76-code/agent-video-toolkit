@@ -7,6 +7,10 @@ const pick = async (page: Page, name: string): Promise<void> => {
   await page.getByRole("option", { name: new RegExp(name) }).click();
 };
 const quantity = (page: Page, name: string) => page.getByRole("textbox", { name: `Кількість: ${name}` });
+const enter = async (page: Page, name: string, value: string): Promise<void> => {
+  await quantity(page, name).fill(value);
+  await expect(quantity(page, name)).toHaveValue(value);
+};
 const movements = (shop: Shop) =>
   query<{
     type: string;
@@ -25,7 +29,7 @@ test("списання потребує причини, не перевищує 
   const product = await shop.product({ name: "Склянка", quantity: "5" });
   await open(page, "/stock/operation?type=WRITE_OFF");
   await pick(page, "Склянка");
-  await quantity(page, "Склянка").fill("9");
+  await enter(page, "Склянка", "9");
   await page.getByRole("button", { name: "Списати", exact: true }).last().click();
   await expect(page.getByText(/Вкажіть причину/)).toBeVisible();
   await page.getByLabel("Причина списання").fill("Розбилася при перевезенні");
@@ -33,7 +37,7 @@ test("списання потребує причини, не перевищує 
   await expect(page.getByText(/лише 5|Доступно 5|є 5/i).first()).toBeVisible();
   expect(await shop.stock(product)).toBe(5);
 
-  await quantity(page, "Склянка").fill("2");
+  await enter(page, "Склянка", "2");
   await page.getByRole("button", { name: "Списати", exact: true }).last().click();
   await expect(page.getByText(/Товар списано/)).toBeVisible();
   expect(await shop.stock(product)).toBe(3);
@@ -48,7 +52,7 @@ test("коригування: вводимо фактичну кількість
   const product = await shop.product({ name: "Склянка", quantity: "5" });
   await open(page, "/stock/operation?type=ADJUSTMENT");
   await pick(page, "Склянка");
-  await quantity(page, "Склянка").fill("7");
+  await enter(page, "Склянка", "7");
   await expect(page.getByText(/різниця \+2/)).toBeVisible();
   await page.getByLabel("Причина коригування").fill("Помилка в накладній");
   await page.getByRole("button", { name: "Виправити залишки" }).click();
@@ -70,7 +74,7 @@ test("поле кількості не забирає фокус, коли лю�
     (await reason.elementHandle()) as ElementHandle<HTMLElement>,
   );
   await expect(reason).toBeFocused();
-  await quantity(page, "Склянка").fill("7");
+  await enter(page, "Склянка", "7");
   await reason.click();
   await quantity(page, "Склянка").click();
   await page.waitForTimeout(100);
@@ -83,7 +87,7 @@ test("надходження зі своєю собівартістю зміню
   const second = (await shop.call("POST", "/api/warehouses", { name: "Ринок", address: "" })).id;
   await open(page, "/stock/operation?type=RECEIPT");
   await pick(page, "Склянка");
-  await quantity(page, "Склянка").fill("5");
+  await enter(page, "Склянка", "5");
   await page.getByLabel("Собівартість одиниці, ₴").fill("90");
   await page.getByRole("button", { name: "Знайдено на складі" }).click();
   await page.getByRole("button", { name: "Провести надходження" }).click();
@@ -93,7 +97,7 @@ test("надходження зі своєю собівартістю зміню
   await open(page, "/stock/operation?type=TRANSFER");
   await page.getByLabel("Куди").selectOption({ label: "Ринок" });
   await pick(page, "Склянка");
-  await quantity(page, "Склянка").fill("4");
+  await enter(page, "Склянка", "4");
   await page.getByRole("button", { name: "Перемістити", exact: true }).last().dblclick();
   await expect(page.getByText(/Товар переміщено/)).toBeVisible();
   const balances = await query<{ warehouse_id: string; quantity: string; total_cost: string }>(

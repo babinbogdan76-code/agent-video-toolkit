@@ -54,7 +54,6 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   const draft = useFormDraft(form, `product:${product?.id ?? "new"}`, start, Boolean(product));
   const variants = useFieldArray({ control: form.control, name: "variants", keyName: "key" });
   const [photos, setPhotos] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
   const [extraCategories, setExtraCategories] = useState<typeof categories>([]);
   const [extraSuppliers, setExtraSuppliers] = useState<typeof suppliers>([]);
   const [dialog, setDialog] = useState<"category" | "supplier" | null>(null);
@@ -63,7 +62,6 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
 
   const shared = {
     idempotent: !product,
-    refresh: false,
     onProblem: (error) => applyFieldErrors(form, error),
   } satisfies ActionOptions<unknown>;
   const create = useAction<typeof POST>("POST", "/api/products", {
@@ -72,24 +70,19 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
     onSuccess: async (created) => {
       draft.close();
       if (photos.length > 0) {
-        setUploading(true);
         const { failed } = await uploadPhotos(created.id, photos);
         if (failed.length > 0)
           toast.error("Товар додано, але частина фото не завантажилася", { description: failed.join("\n") });
       }
       toast.success("Товар додано");
-      router.replace(`/products/${created.id}`);
-      router.refresh();
     },
+    leave: (created) => router.replace(`/products/${created.id}`),
   });
   const update = useAction<typeof PUT>("PUT", `/api/products/${product?.id}`, {
     ...shared,
     success: "Зміни збережено",
-    onSuccess: () => {
-      draft.close();
-      router.replace(`/products/${product!.id}`);
-      router.refresh();
-    },
+    onSuccess: draft.close,
+    leave: () => router.replace(`/products/${product!.id}`),
   });
   const action = product ? update : create;
   const unit = useWatch({ control: form.control, name: "unit" }) ?? "PCS";
@@ -204,7 +197,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
 
         {!product && photosEnabled && (
           <Section title="Фото">
-            <PhotoPicker files={photos} onChange={setPhotos} disabled={action.pending || uploading} />
+            <PhotoPicker files={photos} onChange={setPhotos} disabled={action.pending} />
           </Section>
         )}
 
@@ -252,7 +245,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
       <SubmitBar className="lg:max-w-4xl">
         <Button
           variant="secondary"
-          disabled={action.pending || uploading}
+          disabled={action.pending}
           onClick={() => {
             draft.close();
             router.back();
@@ -260,7 +253,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
         >
           Скасувати
         </Button>
-        <Button type="submit" pending={action.pending || uploading} disabled={action.unconfirmed}>
+        <Button type="submit" pending={action.pending} disabled={action.unconfirmed}>
           {product ? "Зберегти" : "Додати товар"}
         </Button>
       </SubmitBar>

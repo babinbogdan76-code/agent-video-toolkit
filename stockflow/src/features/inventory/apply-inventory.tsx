@@ -14,14 +14,10 @@ export function ApplyInventory({ countId, canApply, empty }: { countId: string; 
   const action = useAction<typeof POST>("POST", `/api/inventory/${countId}/apply`, {
     idempotent: true,
     persist: `${DEVICE_PREFIX}inventory:${countId}`,
-    refresh: false,
     timeoutMs: 120_000,
     success: ({ different }) =>
       different > 0 ? "Інвентаризацію завершено, залишки оновлено" : "Інвентаризацію завершено, розбіжностей немає",
-    onSuccess: () => {
-      router.replace(`/inventory/${countId}`);
-      router.refresh();
-    },
+    leave: () => router.replace(`/inventory/${countId}`),
   });
   return (
     <>

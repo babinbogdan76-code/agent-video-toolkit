@@ -135,13 +135,9 @@ export function OperationForm({ initialType, source = "new", warehouses, initial
   const operation = useAction<typeof POST>("POST", "/api/stock/operations", {
     idempotent: true,
     persist: `${DEVICE_PREFIX}operation:${tenantId}:${userId}`,
-    refresh: false,
     success: (result) => `${copy.success}: ${formatCount(result.lines, POSITIONS_FORMS)}`,
-    onSuccess: () => {
-      draft.close();
-      router.push(backHref);
-      router.refresh();
-    },
+    onSuccess: draft.close,
+    leave: () => router.replace(backHref),
     onProblem: (error) => {
       setErrors(error.fields);
       return false;

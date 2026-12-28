@@ -132,7 +132,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
               <TableHeader>
                 <tr>
                   <TableHead>Номер</TableHead>
-                  <TableHead>Час</TableHead>
+                  <TableHead from="medium">Час</TableHead>
                   <TableHead className="w-full">Товари</TableHead>
                   {showCashier && <TableHead from="wide">Продавець</TableHead>}
                   <TableHead from="medium">Оплата</TableHead>
@@ -152,8 +152,11 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                       >
                         {sale.number}
                       </Link>
+                      <span className="block text-xs font-normal text-muted-foreground tabular-nums @min-[54rem]:hidden">
+                        {formatRelative(sale.sold_at, timezone)}
+                      </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                    <TableCell from="medium" className="whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatRelative(sale.sold_at, timezone)}
                     </TableCell>
                     <TableCell className="min-w-36">{itemsLabel(sale)}</TableCell>

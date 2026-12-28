@@ -24,8 +24,11 @@ import {
   resetPasswordSchema,
 } from "@/lib/schemas/auth";
 
-/** Повне перезавантаження: застосунок стартує вже з новим сеансом. */
-const enter = (path = "/"): void => window.location.assign(path);
+/** Повне перезавантаження: застосунок стартує вже з новим сеансом. Обіцянка не виконується: форма зайнята до кінця. */
+const enter = (path = "/"): Promise<void> => {
+  window.location.assign(path);
+  return new Promise(() => undefined);
+};
 const PASSWORD_HINT = "Щонайменше 10 символів. Найпростіше взяти кілька слів, які легко запам'ятати.";
 const emailInput = {
   type: "email",
@@ -176,7 +179,7 @@ export function OrganizationForm() {
 
 export function SignOutButton({ target = "/login", label = "Вийти" }: { target?: string; label?: string }) {
   const router = useRouter();
-  const logout = useAction<typeof LogoutRoute>("POST", "/api/auth/logout", { onSuccess: () => router.push(target) });
+  const logout = useAction<typeof LogoutRoute>("POST", "/api/auth/logout", { leave: () => router.push(target) });
   return (
     <Button variant="secondary" size="lg" className="w-full" pending={logout.pending} onClick={() => void logout.run()}>
       {label}

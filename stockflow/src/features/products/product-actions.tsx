@@ -26,7 +26,7 @@ export function ProductActions({ id, archived }: { id: string; archived: boolean
     idempotent: true,
     refresh: false,
     success: "Копію створено: перевірте назву та ціни",
-    onSuccess: (created) => router.push(`/products/${created.id}/edit`),
+    leave: (created) => router.push(`/products/${created.id}/edit`),
   });
   if (!can("products.manage")) return null;
   return (

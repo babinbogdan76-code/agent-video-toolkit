@@ -90,7 +90,7 @@ export function QuantityStepper({
         disabled={disabled}
         value={draft ?? value.replace(".", ",")}
         onFocus={(event) => {
-          setDraft(value.replace(".", ","));
+          setDraft(event.currentTarget.value);
           selectOnFocus(event);
         }}
         onChange={(event) => type(event.target.value)}

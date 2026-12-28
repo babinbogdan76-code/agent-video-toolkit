@@ -2,6 +2,7 @@
 
 import { CircleCheck, ReceiptText } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Fact, Facts } from "@/components/layout/page";
 import { useSession } from "@/components/session";
@@ -11,14 +12,27 @@ import { POSITIONS_FORMS, formatCount, formatDateTime, formatMoney } from "@/lib
 import { PAYMENT_METHOD_LABELS } from "@/lib/labels";
 import type { SaleSummary } from "@/server/services/sales";
 
+/**
+ * Нетерплячий другий дотик до «Провести продаж» припадає вже на чек, який відкрився на тому самому місці.
+ * Поки людина не встигла його побачити, чек не закривається: у ньому решта, яку треба віддати.
+ */
+const UNSEEN_MS = 700;
+
 /** Короткий підсумок після продажу у вигляді паперового чека. Решта найбільша: її треба віддати зараз. */
 export function SaleReceipt({ sale, onClose }: { sale: SaleSummary; onClose: () => void }) {
   const { timezone, can } = useSession();
   const change = sale.change === null ? null : dec(sale.change);
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
+  const close = (): void => {
+    if (performance.now() - shownAt.current > UNSEEN_MS) onClose();
+  };
   return (
     <ResponsiveDialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && close()}
       title="Продаж проведено"
       footer={
         <>
@@ -27,7 +41,7 @@ export function SaleReceipt({ sale, onClose }: { sale: SaleSummary; onClose: () 
               <ReceiptText /> Чек
             </Link>
           </Button>
-          <Button variant="sale" onClick={onClose} autoFocus>
+          <Button variant="sale" onClick={close} autoFocus>
             Новий продаж
           </Button>
         </>

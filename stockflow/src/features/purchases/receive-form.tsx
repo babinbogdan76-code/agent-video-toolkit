@@ -73,13 +73,9 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
   const action = useAction<typeof POST>("POST", `/api/purchases/${purchase.id}/receive`, {
     idempotent: true,
     persist: `${DEVICE_PREFIX}receive:${tenantId}:${userId}:${purchase.id}`,
-    refresh: false,
     success: (result) => (result.status === "RECEIVED" ? "Увесь товар на складі" : "Товар на складі, решту очікуємо"),
-    onSuccess: () => {
-      draft.close();
-      router.replace(`/purchases/${purchase.id}`);
-      router.refresh();
-    },
+    onSuccess: draft.close,
+    leave: () => router.replace(`/purchases/${purchase.id}`),
   });
 
   const overs = items.filter((item) => dec(quantities[item.id]).greaterThan(item.remaining));

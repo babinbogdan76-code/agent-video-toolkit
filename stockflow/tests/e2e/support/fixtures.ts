@@ -1,4 +1,4 @@
-import { type BrowserContext, type Page, test as base, expect } from "@playwright/test";
+import { type BrowserContext, type Page, type Request, test as base, expect } from "@playwright/test";
 import { Shop, visitorHeaders } from "./shop";
 
 /**
@@ -23,12 +23,64 @@ export function watch(page: Page): string[] {
   return problems;
 }
 
+/**
+ * Слід сторінки: фокус, набране і запити до API. Друкується лише для тесту, що впав: коли збій трапляється раз на сотню
+ * запусків, саме з цього видно, чи помилилася людина в тесті, чи застосунок загубив набране.
+ */
+async function trail(page: Page): Promise<() => Promise<string>> {
+  type Step = [at: number, text: string];
+  const requests: Step[] = [];
+  const note = (request: Request, result: string): void => {
+    const { pathname, search } = new URL(request.url());
+    if (pathname.startsWith("/api/"))
+      requests.push([
+        Date.now(),
+        `${request.method()} ${pathname}${search} ${result} ${(request.postData() ?? "").slice(0, 300)}`,
+      ]);
+  };
+  page.on("request", (request) => note(request, "надіслано"));
+  page.on("response", (response) => note(response.request(), String(response.status())));
+  page.on("requestfailed", (request) => note(request, `обірвано: ${request.failure()?.errorText}`));
+  await page.addInitScript(() => {
+    const steps: Step[] = [];
+    Object.assign(window, { trail: steps });
+    for (const type of ["focusin", "focusout", "beforeinput", "input", "change", "click", "submit", "pageshow"])
+      window.addEventListener(
+        type,
+        ({ target }) => {
+          const element = target instanceof HTMLElement ? target : null;
+          const name = element?.getAttribute("aria-label") ?? element?.innerText?.slice(0, 40) ?? "";
+          const value = element instanceof HTMLInputElement ? ` = «${element.value}»` : "";
+          steps.push([Date.now(), `${type} ${element?.tagName.toLowerCase() ?? ""} «${name}»${value}`]);
+          if (steps.length > 80) steps.shift();
+        },
+        true,
+      );
+  });
+  return async () => {
+    const steps = await page.evaluate(() => (window as unknown as { trail?: Step[] }).trail ?? []).catch(() => []);
+    const screen = await page
+      .locator("body")
+      .ariaSnapshot({ timeout: 2_000 })
+      .catch(() => "сторінка вже закрита");
+    return [
+      page.url(),
+      ...[...steps, ...requests.slice(-40)]
+        .sort(([a], [b]) => a - b)
+        .map(([at, text]) => `${new Date(at).toISOString().slice(11, 23)} ${text}`),
+      screen.slice(0, 6_000),
+    ].join("\n");
+  };
+}
+
 /** Відвідувач без входу. */
 export const guest = base.extend({
   extraHTTPHeaders: async ({}, provide) => provide(visitorHeaders()),
-  page: async ({ page }, provide) => {
+  page: async ({ page }, provide, testInfo) => {
     const problems = watch(page);
+    const report = await trail(page);
     await provide(page);
+    if (testInfo.status !== testInfo.expectedStatus) console.log(`Слід «${testInfo.title}»\n${await report()}`);
     expect(problems, "помилки на сторінці").toEqual([]);
   },
 });

@@ -117,26 +117,20 @@ export function PurchaseForm({
     ...extraSuppliers.filter((item) => !suppliers.some((known) => known.id === item.id)),
   ];
 
-  const done = (id: string): void => {
-    draft.close();
-    router.replace(`/purchases/${id}`);
-    router.refresh();
-  };
   const shared = {
-    refresh: false,
+    onSuccess: draft.close,
     onProblem: (error) => applyFieldErrors(form, error),
-  } satisfies ActionOptions<unknown>;
+    leave: ({ id }) => router.replace(`/purchases/${id}`),
+  } satisfies ActionOptions<typeof POST>;
   const create = useAction<typeof POST>("POST", "/api/purchases", {
     ...shared,
     idempotent: true,
     persist: `${DEVICE_PREFIX}purchase:${tenantId}:${userId}`,
     success: (result) => `Закупівлю ${result.number} збережено`,
-    onSuccess: (result) => done(result.id),
   });
   const update = useAction<typeof PUT>("PUT", `/api/purchases/${purchase?.id}`, {
     ...shared,
     success: "Зміни збережено",
-    onSuccess: (result) => done(result.id),
   });
   const action = purchase ? update : create;
   const submit = (place: boolean) =>

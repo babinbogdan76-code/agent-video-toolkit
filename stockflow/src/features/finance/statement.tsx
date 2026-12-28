@@ -76,14 +76,21 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
   );
 }
 
+/** Співвідношення поруч: по два або всі в рядок. Завелике число забирає рядок собі, а не вилазить за картку. */
+export const Ratios = ({ children }: { children: React.ReactNode }) => (
+  <div className="@container">
+    <dl className="flex flex-wrap gap-x-5 gap-y-4">{children}</dl>
+  </div>
+);
+
 /** Співвідношення: значення, назва і те, як його рахують. */
 export function Ratio({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-max flex-[1_1_40%] @min-[34rem]:flex-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd>
         <span className="text-xl font-display whitespace-nowrap tabular-nums">{value}</span>
-        <span className="mt-0.5 block text-xs text-pretty text-muted-foreground">{hint}</span>
+        <span className="mt-0.5 block text-xs text-pretty text-muted-foreground contain-inline-size">{hint}</span>
       </dd>
     </div>
   );

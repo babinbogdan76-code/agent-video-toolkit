@@ -43,7 +43,7 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+    <AlertDialog open={open} onOpenChange={(next) => (next || !pending) && onOpenChange(next)}>
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent {...(description ? {} : { "aria-describedby": undefined })}>
         <div className="grid gap-1.5">
@@ -62,7 +62,12 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
           </AlertDialogCancel>
-          <Button variant={destructive ? "destructive" : "default"} pending={pending} onClick={onConfirm}>
+          {/* Вікно зникає не миттєво: дотик до того, що вже закривається, нічого не підтверджує. */}
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            pending={pending}
+            onClick={() => open && onConfirm()}
+          >
             {confirmLabel}
           </Button>
         </div>
@@ -74,7 +79,7 @@ export function ConfirmDialog({
 interface ConfirmActionProps<H>
   extends
     Omit<ConfirmDialogProps, "open" | "onOpenChange" | "pending" | "onConfirm">,
-    Pick<ActionOptions<H>, "success" | "onSuccess" | "refresh" | "idempotent"> {
+    Pick<ActionOptions<H>, "success" | "onSuccess" | "leave" | "refresh" | "idempotent"> {
   method: ApiMethod;
   url: string;
   body?: ApiBody<H>;
@@ -90,6 +95,7 @@ export function ConfirmAction<H>({
   body,
   success,
   onSuccess,
+  leave,
   refresh,
   idempotent,
   open,
@@ -100,11 +106,12 @@ export function ConfirmAction<H>({
   const setOpen = onOpenChange ?? setInternal;
   const action = useAction<H>(method, url, {
     success,
+    leave,
     refresh,
     idempotent,
     onSuccess: (result) => {
       setOpen(false);
-      onSuccess?.(result);
+      return onSuccess?.(result);
     },
     onProblem: () => {
       setOpen(false);

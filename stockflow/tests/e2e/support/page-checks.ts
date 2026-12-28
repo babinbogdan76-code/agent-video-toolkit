@@ -42,7 +42,7 @@ export const brokenWords = (page: Page): Promise<string[]> =>
     return [...broken];
   });
 
-/** Текст, який вилазить за кнопку або зникає за краєм картки без трьох крапок. */
+/** Текст, який вилазить за край кнопки чи картки або зникає за ним без трьох крапок. */
 export const cutText = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const cut = new Set<string>();
@@ -60,7 +60,8 @@ export const cutText = (page: Page): Promise<string[]> =>
         const shortened = style.textOverflow === "ellipsis" || style.webkitLineClamp !== "none";
         // Прокручуваний рядок, скорочення з трьома крапками і текст лише для читача екрана обрізані навмисно.
         if (scrolls || shortened || style.clipPath !== "none") break;
-        if (style.overflowX === "visible" && !box.matches("button, a")) continue;
+        const framed = parseFloat(style.borderRightWidth) > 0 || !/^rgba\(.*, 0\)$/.test(style.backgroundColor);
+        if (style.overflowX === "visible" && !framed && !box.matches("button, a")) continue;
         if (text.left < left - 1 || text.right > right + 1) {
           cut.add(`«${node.nodeValue.trim().slice(0, 40)}» у <${box.tagName.toLowerCase()}>`);
           break;
@@ -137,13 +138,21 @@ export const overlappingText = (page: Page): Promise<string[]> =>
     return [...found];
   });
 
-/** Таблиця, яку доводиться прокручувати вбік. Другорядні стовпці мають ховатися раніше. */
+/**
+ * Таблиця, яку доводиться прокручувати вбік: другорядні стовпці мають ховатися раніше. Той самий текст на іншому
+ * комп'ютері буває ширшим на 1–3 %, тому таблиця, що вміщається впритул, теж не годиться.
+ */
 export const wideTable = (page: Page): Promise<string | null> =>
   page.evaluate(() => {
-    const table = [...document.querySelectorAll("[data-slot=table-container]")].find(
-      (box) => box.scrollWidth > box.clientWidth + 1,
-    );
-    return table ? `${table.scrollWidth} > ${table.clientWidth}` : null;
+    for (const box of document.querySelectorAll("[data-slot=table-container]")) {
+      const table = box.querySelector("table");
+      if (!table?.checkVisibility()) continue;
+      table.style.width = "0";
+      const needed = table.offsetWidth;
+      table.style.width = "";
+      if (needed > box.clientWidth * 0.97) return `потрібно ${needed} із ${box.clientWidth}`;
+    }
+    return null;
   });
 
 /** Темна тема відрізняється лише кольорами, тому в ній перевіряється контраст. */

@@ -125,10 +125,15 @@ export function ProfitSummary({
       </dl>
       <dl className="grid grid-cols-[1fr_1.25fr_1fr] divide-x border-t xl:grid-cols-3">
         {counts.map((item) => (
-          <div key={item.label} className="px-3 py-3 first:pl-4 min-[360px]:px-3.5 xl:px-5 xl:first:pl-5">
+          <div key={item.label} className="px-2.5 py-3 first:pl-4 min-[360px]:px-3.5 xl:px-5 xl:first:pl-5">
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
             <dd className="mt-0.5">
-              <span className="block font-semibold whitespace-nowrap tabular-nums min-[360px]:text-lg">
+              <span
+                className={cn(
+                  "block font-semibold whitespace-nowrap tabular-nums min-[360px]:text-lg",
+                  item.value.length > 9 && "max-[359px]:text-sm",
+                )}
+              >
                 {item.value}
               </span>
               {item.delta}

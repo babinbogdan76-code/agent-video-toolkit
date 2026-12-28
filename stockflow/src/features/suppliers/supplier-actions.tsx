@@ -90,8 +90,7 @@ export function SupplierActions({ supplier, archived }: { supplier: SupplierValu
           confirmLabel="Видалити"
           destructive
           success="Постачальника видалено"
-          refresh={false}
-          onSuccess={() => router.push("/suppliers")}
+          leave={() => router.replace("/suppliers")}
         />
       )}
     </>
