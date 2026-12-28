@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { expect, guest, open, test } from "./support/fixtures";
+import { BASE_URL, DATABASE_URL } from "./support/server";
 import { Client, PASSWORD, Shop, query } from "./support/shop";
 
 guest("реєстрація створює облік і відкриває перші кроки", async ({ page }) => {
@@ -89,6 +91,21 @@ test("зміна пароля завершує інші сеанси", async ({ 
   await open(page, "/products");
   await expect(page, "поточний пристрій лишається в системі").toHaveURL("/products");
   await Client.login(shop.email, "нова-довга-фраза-77");
+});
+
+test("власник без пошти відновлює доступ командою на сервері", async ({ shop, browser }) => {
+  const [owner] = await query<{ email: string }>("SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.tenant_id = $1", [shop.tenantId]);
+  const output = execFileSync(process.execPath, ["scripts/reset-link.ts", owner!.email], { encoding: "utf8", env: { ...process.env, DATABASE_URL, APP_URL: BASE_URL } });
+  const link = /http\S+/.exec(output)![0];
+  const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: { "x-real-ip": "10.9.9.8" } });
+  const page = await context.newPage();
+  await open(page, link);
+  await page.getByLabel("Новий пароль").fill("новий-пароль-власника-7");
+  await page.getByRole("button", { name: /Зберегти/ }).click();
+  await expect(page.getByText("Пароль змінено")).toBeVisible();
+  await Client.login(owner!.email, "новий-пароль-власника-7");
+  expect((await shop.send("GET", "/api/notifications/summary")).status(), "попередні сеанси завершено").toBe(401);
+  await context.close();
 });
 
 test("власник відновлює пароль працівнику посиланням, яке діє один раз", async ({ shop, browser }) => {

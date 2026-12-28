@@ -1,4 +1,5 @@
 import "server-only";
+import { type PrismaClient } from "@/generated/prisma/client";
 import { db } from "@/server/db/client";
 import { logger } from "@/server/logger";
 
@@ -6,16 +7,21 @@ type CheckState = "ok" | "unavailable" | "pending";
 
 const TIMEOUT_MS = 5_000;
 
-/** Перевірка залежностей. Подробиці збою потрапляють лише в журнал, назовні йде тільки стан. */
-export async function checkReadiness(): Promise<{ database: CheckState; migrations: CheckState }> {
+/**
+ * Перевірка залежностей. Подробиці збою потрапляють лише в журнал, назовні йде тільки стан.
+ *
+ * Останню міграцію, потрібну цій версії, вписує збірка (next.config.ts). Тому нова версія не почне приймати
+ * користувачів зі старою схемою, а попередня лишається готовою, навіть коли міграція наступної не вдалася.
+ */
+export async function checkReadiness(client: PrismaClient = db(), required = process.env.REQUIRED_MIGRATION): Promise<{ database: CheckState; migrations: CheckState }> {
   try {
     const rows = await withTimeout(
-      db().$queryRaw<{ applied: number; unfinished: number }[]>`
-        SELECT COUNT(*) FILTER (WHERE finished_at IS NOT NULL)::int AS applied, COUNT(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL)::int AS unfinished
-        FROM _prisma_migrations`,
+      client.$queryRaw<{ applied: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1 FROM _prisma_migrations WHERE migration_name = ${required ?? ""} AND finished_at IS NOT NULL AND rolled_back_at IS NULL
+        ) AS applied`,
     );
-    const { applied, unfinished } = rows[0]!;
-    return { database: "ok", migrations: applied > 0 && unfinished === 0 ? "ok" : "pending" };
+    return { database: "ok", migrations: rows[0]!.applied ? "ok" : "pending" };
   } catch (error) {
     if (/_prisma_migrations|42P01/.test(error instanceof Error ? `${error.message} ${JSON.stringify((error as { meta?: unknown }).meta)}` : "")) return { database: "ok", migrations: "pending" };
     logger.error("Застосунок не готовий: база даних недоступна", error);

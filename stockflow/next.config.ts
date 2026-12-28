@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 
 /** Заголовки для всіх відповідей. Політику вмісту (CSP) для сторінок додає src/proxy.ts, бо їй потрібен одноразовий код. */
@@ -12,7 +14,15 @@ const securityHeaders = [
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
+/** Остання міграція, без якої ця версія не працюватиме: /api/ready перевіряє, що її застосовано. */
+const requiredMigration = readdirSync(path.join(import.meta.dirname, "prisma/migrations"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()
+  .at(-1);
+
 const config: NextConfig = {
+  env: { REQUIRED_MIGRATION: requiredMigration },
   output: "standalone",
   outputFileTracingRoot: import.meta.dirname,
   turbopack: { root: import.meta.dirname },

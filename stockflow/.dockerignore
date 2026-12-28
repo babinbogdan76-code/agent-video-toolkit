@@ -1,0 +1,21 @@
+.git
+.next
+node_modules
+src/generated
+coverage
+playwright-report
+test-results
+blob-report
+backups
+# Збірка перевіряє типи всіх файлів, тому налаштування тестів виключаються разом із самими тестами.
+tests
+playwright.config.ts
+vitest.config.ts
+docs
+*.md
+*.tsbuildinfo
+.env
+.env.*
+Dockerfile
+.dockerignore
+.railway

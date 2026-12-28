@@ -1,0 +1,116 @@
+name: StockFlow
+
+# Checks for the StockFlow app in stockflow/. Railway waits for them before it deploys a commit ("Wait for CI").
+on:
+  push:
+    paths:
+      - 'stockflow/**'
+      - '.github/workflows/stockflow.yml'
+  pull_request:
+    paths:
+      - 'stockflow/**'
+      - '.github/workflows/stockflow.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stockflow-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: stockflow
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  CHECKPOINT_DISABLE: 1
+
+jobs:
+  quality:
+    name: lint, types, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: stockflow/.nvmrc
+          cache: npm
+          cache-dependency-path: stockflow/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Known vulnerabilities in what ships to production
+        run: npm audit --omit=dev --audit-level=high
+
+  integration:
+    name: integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/stockflow_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: stockflow/.nvmrc
+          cache: npm
+          cache-dependency-path: stockflow/package-lock.json
+      - run: npm ci
+      - run: npm run test:integration
+
+  e2e:
+    name: end-to-end (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [phone, desktop, safari]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_SAFARI: ${{ matrix.project == 'safari' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: stockflow/.nvmrc
+          cache: npm
+          cache-dependency-path: stockflow/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.project == 'safari' && 'webkit' || 'chromium' }}
+      - run: npm run build
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-${{ matrix.project }}
+          path: stockflow/test-results
+          retention-days: 7
+
+  image:
+    name: production image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg RAILWAY_GIT_COMMIT_SHA="$GITHUB_SHA" -t stockflow .
+      - name: Migrate an empty database, start the app and wait until it is ready
+        run: bash scripts/check-image.sh stockflow

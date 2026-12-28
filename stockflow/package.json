@@ -5,7 +5,7 @@
   "description": "Облік товарів, складу, закупівель, продажів і фінансів",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "next dev",
@@ -21,9 +21,10 @@
     "test:e2e": "playwright test --trace off",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:deploy": "node scripts/migrate.ts",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
+    "auth:reset-link": "node scripts/reset-link.ts",
     "postinstall": "prisma generate",
     "postbuild": "node scripts/standalone-assets.mjs",
     "icons": "node scripts/icons.mjs"

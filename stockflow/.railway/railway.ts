@@ -1,0 +1,66 @@
+/**
+ * Інфраструктура StockFlow на Railway: вебсервіс, PostgreSQL і приватне сховище фотографій.
+ *
+ *   railway config plan    показує, що зміниться, і нічого не робить
+ *   railway config apply   застосовує зміни після вашого підтвердження
+ *
+ * Обидві команди запускаються з цієї теки (stockflow). Ті самі налаштування можна зробити вручну в панелі Railway:
+ * RAILWAY_DEPLOYMENT.md, розділ «Налаштування сервісу».
+ */
+import { bucket, defineRailway, github, postgres, preserve, project, ref, service } from "railway/iac";
+
+/** Репозиторій і тека. Після перенесення в окремий репозиторій тека стане порожньою: див. RAILWAY_DEPLOYMENT.md. */
+const REPOSITORY = process.env.STOCKFLOW_REPOSITORY ?? "babinbogdan76-code/agent-video-toolkit";
+const DIRECTORY = process.env.STOCKFLOW_DIRECTORY ?? "stockflow";
+
+export default defineRailway((ctx) => {
+  const production = ctx.isEnvironment("production");
+  const database = postgres("Postgres", {
+    volume: { backupSchedules: production ? ["DAILY", "WEEKLY", "MONTHLY"] : ["DAILY"] },
+  });
+  const photos = bucket("photos", { region: "ams" });
+
+  const web = service("StockFlow Web", {
+    source: github(REPOSITORY, {
+      branch: ctx.isEnvironment("staging") ? "staging" : "main",
+      rootDirectory: DIRECTORY ? `/${DIRECTORY}` : undefined,
+      // Wait for CI: версія з помилкою в тестах не розгортається.
+      checkSuites: true,
+    }),
+    build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile", watchPatterns: [`${DIRECTORY ? `/${DIRECTORY}` : ""}/**`] },
+    deploy: {
+      preDeployCommand: ["node migrate/scripts/migrate.ts"],
+      preDeployTimeoutSeconds: 600,
+      healthcheckPath: "/api/ready",
+      healthcheckTimeout: 120,
+      restartPolicyType: "ON_FAILURE",
+      restartPolicyMaxRetries: 10,
+      numReplicas: 1,
+      // Попередня версія ще пів хвилини відповідає, поки нова приймає користувачів, і встигає завершити розпочаті запити.
+      overlapSeconds: 30,
+      drainingSeconds: 30,
+      // Контроль витрат: межа ресурсів для застосунку, а тестові середовища засинають, коли ними не користуються.
+      limitOverride: { containers: { cpu: 1, memoryBytes: 1024 ** 3 } },
+      sleepApplication: !production,
+    },
+    env: {
+      // Приватна адреса бази: з інтернету вона недоступна.
+      DATABASE_URL: database.env.DATABASE_URL,
+      // Секрет власник задає сам (openssl rand -hex 32), файл його лише не чіпає. ctx.randomString для секретів не годиться:
+      // це хеш від назви середовища, який може порахувати будь-хто.
+      BETTER_AUTH_SECRET: preserve(),
+      REGISTRATION_MODE: "first-user",
+      S3_ENDPOINT: ref(photos, "ENDPOINT"),
+      S3_BUCKET: ref(photos, "BUCKET"),
+      S3_REGION: ref(photos, "REGION"),
+      S3_ACCESS_KEY_ID: ref(photos, "ACCESS_KEY_ID"),
+      S3_SECRET_ACCESS_KEY: ref(photos, "SECRET_ACCESS_KEY"),
+    },
+  });
+
+  return project("StockFlow", {
+    resources: [database, photos, web],
+    // Необов'язкові змінні власник додає в панелі. Без цього списку команда apply видалила б їх.
+    variables: { ignore: ["APP_URL", "RESEND_API_KEY", "EMAIL_FROM", "ALLOW_DESTRUCTIVE_MIGRATIONS", "MIGRATION_DATABASE_URL", "DATABASE_POOL_SIZE"] },
+  });
+});

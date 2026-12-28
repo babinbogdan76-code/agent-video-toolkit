@@ -10,7 +10,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
  */
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations" },
+  migrations: { path: process.env.MIGRATIONS_DIR || "prisma/migrations" },
   datasource: {
     url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL || "",
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL || undefined,
