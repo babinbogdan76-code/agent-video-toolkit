@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import type { GET as OperationRoute } from "@/app/api/operations/[key]/route";
+import type { DELETE as CancelRoute, GET as StatusRoute } from "@/app/api/operations/[key]/route";
 import { ApiError, type ApiMethod, NoResponseError, api, isSessionExpired, messageOf } from "@/lib/api";
+import { readDevice, writeDevice } from "@/lib/device";
 import { newId } from "@/lib/id";
 import type { ApiBody, ApiResult } from "@/server/api/route";
 
@@ -17,6 +18,11 @@ interface Attempt<H> {
 export interface ActionOptions<H> {
   /** Операція з ключем: подвійне натискання або повтор після збою не виконає її двічі. */
   idempotent?: boolean;
+  /**
+   * Ключ сховища на пристрої. Непідтверджена операція переживає перезавантаження сторінки: після повернення
+   * застосунок спершу дізнається її долю, а не проводить удруге.
+   */
+  persist?: string;
   onSuccess?: (result: ApiResult<H>) => void;
   /** Поверніть true, якщо помилку вже показано: загальне повідомлення не з'явиться. */
   onProblem?: (error: ApiError) => boolean | void;
@@ -32,9 +38,21 @@ export interface Action<H> {
   pending: boolean;
   /** Зв'язок обірвався під час операції: чи виконано її, ще невідомо. */
   unconfirmed: boolean;
+  /** Триває тиха перевірка стану операції. */
+  checking: boolean;
   /** Перевіряє, чи сервер уже виконав операцію, і лише якщо ні, надсилає її знову з тим самим ключем. */
   confirm: () => Promise<ApiResult<H> | null>;
-  discard: () => void;
+  /** Лише питає сервер. Виконану операцію завершує як успішну, невиконану лишає непідтвердженою. */
+  verify: () => Promise<ApiResult<H> | null>;
+  /** Відмова від повтору: сервер більше не прийме цю операцію. Якщо її вже виконано, покаже результат. */
+  abandon: () => Promise<ApiResult<H> | null>;
+}
+
+/** Долю операції з'ясовано не до кінця: вона лишається непідтвердженою, крім випадку відмови від повтору. */
+class Unsettled extends Error {
+  constructor(readonly reason?: unknown) {
+    super("Операцію не підтверджено");
+  }
 }
 
 export function showProblem(error: unknown): void {
@@ -46,11 +64,19 @@ export function showProblem(error: unknown): void {
   toast.error(messageOf(error), { duration: 8_000 });
 }
 
+const subscribeStorage = (onChange: () => void): (() => void) => {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+};
+
 /** Дія на сервері: стан виконання, захист від подвійного натискання, повідомлення та безпечний повтор. */
 export function useAction<H>(method: ApiMethod, url: string, options: ActionOptions<H> = {}): Action<H> {
   const router = useRouter();
+  const { persist } = options;
   const [pending, setPending] = useState(false);
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const stored = useSyncExternalStore(subscribeStorage, () => (persist ? readDevice(persist) : null), () => null);
   const running = useRef(false);
   const attempt = useRef<Attempt<H> | null>(null);
   const latest = useRef(options);
@@ -58,38 +84,61 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
     latest.current = options;
   });
 
+  const remember = useCallback(
+    (next: Attempt<H> | null) => {
+      attempt.current = next;
+      if (persist) writeDevice(persist, next && JSON.stringify(next));
+    },
+    [persist],
+  );
+
+  const current = useCallback((): Attempt<H> | null => {
+    if (attempt.current || !persist) return attempt.current;
+    try {
+      attempt.current = JSON.parse(readDevice(persist) ?? "null") as Attempt<H> | null;
+    } catch {
+      writeDevice(persist, null);
+    }
+    return attempt.current;
+  }, [persist]);
+
   const perform = useCallback(
-    async (work: () => Promise<ApiResult<H>>): Promise<ApiResult<H> | null> => {
+    async (work: () => Promise<ApiResult<H>>, silent = false): Promise<ApiResult<H> | null> => {
       if (running.current) return null;
       running.current = true;
-      setPending(true);
+      // Тиха перевірка не ховає повідомлення про непідтверджену операцію, інакше воно блимало б.
+      (silent ? setChecking : setPending)(true);
       try {
         const result = await work();
-        attempt.current = null;
-        setUnconfirmed(false);
+        remember(null);
+        setUncertain(false);
         const { success, onSuccess, refresh = true } = latest.current;
         if (success) toast.success(typeof success === "function" ? success(result) : success);
         onSuccess?.(result);
         if (refresh) router.refresh();
         return result;
       } catch (error) {
-        const uncertain = error instanceof NoResponseError || (error instanceof ApiError && error.status >= 500);
-        if (uncertain && latest.current.idempotent) {
-          setUnconfirmed(true);
+        if (error instanceof Unsettled) {
+          if (error.reason && !silent) showProblem(error.reason);
+          return null;
+        }
+        const unknown = error instanceof NoResponseError || (error instanceof ApiError && error.status >= 500);
+        if (unknown && latest.current.idempotent) {
+          setUncertain(true);
           return null;
         }
         // Відмова сервера остаточна: наступна спроба є новою операцією.
-        attempt.current = null;
-        setUnconfirmed(false);
+        remember(null);
+        setUncertain(false);
         const handled = error instanceof ApiError && latest.current.onProblem?.(error);
         if (!handled) showProblem(error);
         return null;
       } finally {
         running.current = false;
-        setPending(false);
+        (silent ? setChecking : setPending)(false);
       }
     },
-    [router],
+    [router, remember],
   );
 
   const send = useCallback(
@@ -100,26 +149,44 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
 
   const run = useCallback(
     (body?: ApiBody<H>, target: string = url) => {
+      if (running.current) return Promise.resolve(null);
       const next: Attempt<H> = { key: newId(), url: target, body };
-      if (!running.current) attempt.current = next;
+      remember(next);
       return perform(() => send(next));
     },
-    [perform, send, url],
+    [perform, remember, send, url],
   );
 
-  const confirm = useCallback(() => {
-    const current = attempt.current;
-    if (!current) return Promise.resolve(null);
-    return perform(async () => {
-      const state = await api<typeof OperationRoute>("GET", `/api/operations/${current.key}`);
-      return state.status === "done" ? (state.response as ApiResult<H>) : send(current);
-    });
-  }, [perform, send]);
-
-  const discard = useCallback(() => {
-    attempt.current = null;
-    setUnconfirmed(false);
+  /** Доки сервер не відповів про стан, ключ зберігається: навіть коли сесія закінчилася і треба ввійти знову. */
+  const settle = useCallback(
+    (work: (attempt: Attempt<H>) => Promise<ApiResult<H>>, silent?: boolean) => {
+      const waiting = current();
+      return waiting ? perform(() => work(waiting), silent) : Promise.resolve(null);
+    },
+    [current, perform],
+  );
+  const statusOf = useCallback(async ({ key }: Attempt<H>) => {
+    const state = await api<typeof StatusRoute>("GET", `/api/operations/${key}`).catch((error: unknown) => Promise.reject(new Unsettled(error)));
+    return state.status === "done" ? { response: state.response as ApiResult<H> } : null;
   }, []);
 
-  return { run, pending, unconfirmed, confirm, discard };
+  const confirm = useCallback(() => settle(async (waiting) => (await statusOf(waiting))?.response ?? send(waiting)), [send, settle, statusOf]);
+  const verify = useCallback(
+    () => settle(async (waiting) => (await statusOf(waiting))?.response ?? Promise.reject(new Unsettled()), true),
+    [settle, statusOf],
+  );
+  const abandon = useCallback(
+    () =>
+      settle(async ({ key }) => {
+        const state = await api<typeof CancelRoute>("DELETE", `/api/operations/${key}`).catch((error: unknown) => Promise.reject(new Unsettled(error)));
+        if (state.status === "done") return state.response as ApiResult<H>;
+        remember(null);
+        setUncertain(false);
+        toast.info("Операцію не виконано. Дані можна змінити й надіслати знову.");
+        throw new Unsettled();
+      }),
+    [remember, settle],
+  );
+
+  return { run, pending, checking, unconfirmed: !pending && (uncertain || stored !== null), confirm, verify, abandon };
 }

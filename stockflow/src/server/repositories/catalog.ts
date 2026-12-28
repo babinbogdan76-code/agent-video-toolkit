@@ -200,11 +200,12 @@ export async function popularItems(tx: Tx, ctx: RequestContext, warehouseId: str
   return present(ctx, rows);
 }
 
-export async function catalogByIds(tx: Tx, ctx: RequestContext, ids: string[], warehouseId: string | null): Promise<CatalogItem[]> {
+/** Варіанти за ID. Документи, створені до архівування товару, можуть попросити й архівні. */
+export async function catalogByIds(tx: Tx, ctx: RequestContext, ids: string[], warehouseId: string | null, withArchived = false): Promise<CatalogItem[]> {
   if (ids.length === 0) return [];
   const rows = await tx.$queryRaw<CatalogRow[]>`
     SELECT ${catalogColumns(warehouseId)}
     FROM product_variants v JOIN products p ON p.id = v.product_id
-    WHERE ${active(ctx)} AND v.id = ANY(${ids}::uuid[])`;
+    WHERE ${withArchived ? Prisma.sql`v.tenant_id = ${ctx.tenantId}::uuid AND ${categoryScope(ctx, Prisma.sql`p.category_id`)}` : active(ctx)} AND v.id = ANY(${ids}::uuid[])`;
   return present(ctx, rows);
 }

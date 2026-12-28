@@ -1,8 +1,7 @@
 import "server-only";
 import { Prisma, type SaleStatus } from "@/generated/prisma/client";
 import { type Dec, dec, roundMoney, sum } from "@/lib/decimal";
-import { type RateTable, rateOf } from "@/lib/domain/currency";
-import { type Discount, type PricedCart, calculateCart } from "@/lib/domain/pricing";
+import { type Discount, type PricedCart, calculateCart, salePriceBase } from "@/lib/domain/pricing";
 import { returnableQuantity } from "@/lib/domain/returns";
 import { formatMoney, variantLabel } from "@/lib/format";
 import type { SaleInput, SaleListQuery } from "@/lib/schemas/sales";
@@ -31,9 +30,6 @@ interface CartVariant {
   /** Ціна продажу в базовій валюті. */
   unitPrice: Dec;
 }
-
-export const salePriceBase = (price: { toString(): string }, currency: Prisma.ProductVariantModel["saleCurrency"], rates: RateTable): Dec =>
-  roundMoney(dec(price).times(rateOf(rates, currency)));
 
 /** Ціни та назви завжди бере сервер: значенням із браузера довіряти не можна. */
 async function loadCart(tx: Tx, ctx: RequestContext, cart: CartInput): Promise<{ variants: CartVariant[]; priced: PricedCart }> {
@@ -215,6 +211,11 @@ export async function listSales(tx: Tx, ctx: RequestContext, query: SaleListQuer
     items: json(rows).map(({ cost, ...row }) => ({ ...row, profit: showCosts ? dec(row.total).minus(dec(row.returned_total)).minus(roundMoney(cost)).toFixed() : null })),
   };
 }
+/** Хто проводив чеки: для фільтра в історії. */
+export const listCashiers = (tx: Tx, ctx: RequestContext) =>
+  tx.$queryRaw<{ id: string; name: string }[]>`
+    SELECT u.id, u.name FROM users u
+    WHERE EXISTS (SELECT 1 FROM sales s WHERE s.tenant_id = ${ctx.tenantId}::uuid AND s.created_by = u.id) ORDER BY u.name`;
 export type SaleListItem = Awaited<ReturnType<typeof listSales>>["items"][number];
 
 export async function getSale(tx: Tx, ctx: RequestContext, id: string) {

@@ -133,3 +133,10 @@ export async function requirePage(...permissions: PermissionKey[]): Promise<Requ
   if (!permissions.every((permission) => ctx.permissions.has(permission))) forbidden();
   return ctx;
 }
+
+/** Те саме, коли сторінку відкриває будь-який із дозволів. */
+export async function requireAnyPermission(...permissions: PermissionKey[]): Promise<RequestContext> {
+  const ctx = await requirePage();
+  if (!permissions.some((permission) => ctx.permissions.has(permission))) forbidden();
+  return ctx;
+}

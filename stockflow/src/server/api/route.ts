@@ -1,6 +1,7 @@
 import "server-only";
 import { type NextRequest, NextResponse, after } from "next/server";
 import type { ZodType, z } from "zod";
+import { isUuid } from "@/lib/id";
 import type { PermissionKey } from "@/lib/permissions";
 import { type Json, toJson } from "@/server/api/json";
 import { auth } from "@/server/auth/auth";
@@ -10,7 +11,6 @@ import { AppError, toAppError } from "@/server/errors";
 import { logger } from "@/server/logger";
 import { type RateLimitRule, consumeRateLimit } from "@/server/rate-limit";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const JSON_LIMIT = 1_000_000;
 
 export interface RequestInfo {
@@ -163,7 +163,7 @@ export function forwardCookies(from: Headers, to: Headers): void {
 
 async function parseInput<B, Q>(request: NextRequest, options: Options<B, Q>): Promise<{ body: B; query: Q; operationKey: string }> {
   const operationKey = request.headers.get("idempotency-key") ?? "";
-  if (options.idempotent && !UUID.test(operationKey)) {
+  if (options.idempotent && !isUuid(operationKey)) {
     throw new AppError("VALIDATION", "Не вказано ключ операції. Оновіть сторінку і спробуйте ще раз.");
   }
   let body = undefined as B;
@@ -222,12 +222,11 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
 function checkIds(params: Record<string, string> | undefined): Record<string, string> {
   if (!params) return {};
   for (const [name, value] of Object.entries(params)) {
-    if (/^id$|Id$/.test(name) && !UUID.test(value)) throw new AppError("NOT_FOUND", "Запис не знайдено.");
+    if (/^id$|Id$/.test(name) && !isUuid(value)) throw new AppError("NOT_FOUND", "Запис не знайдено.");
   }
   return params;
 }
 
-export const isUuid = (value: string): boolean => UUID.test(value);
 
 function respond(result: unknown, headers: Headers): Response {
   if (result instanceof Response) {

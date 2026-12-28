@@ -403,7 +403,7 @@ export async function getPurchase(tx: Tx, ctx: RequestContext, id: string) {
         orderBy: { sortOrder: "asc" },
         include: {
           variant: {
-            select: { id: true, sku: true, barcode: true, color: true, size: true, model: true, configuration: true, weightKg: true, product: { select: { id: true, name: true, unit: true } } },
+            select: { id: true, sku: true, barcode: true, color: true, size: true, model: true, configuration: true, weightKg: true, product: { select: { id: true, name: true, unit: true, attachments: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { id: true } } } } },
           },
         },
       },
@@ -423,7 +423,7 @@ export async function getPurchase(tx: Tx, ctx: RequestContext, id: string) {
   const { goods, extrasLost } = shortageOf(purchase.items);
   return json({
     ...purchase,
-    items: purchase.items.map((item) => ({ ...item, name: item.variant.product.name, label: variantLabel(item.variant), remaining: dec(item.quantity).minus(dec(item.receivedQuantity)) })),
+    items: purchase.items.map((item) => ({ ...item, name: item.variant.product.name, label: variantLabel(item.variant), thumbId: item.variant.product.attachments[0]?.id ?? null, remaining: dec(item.quantity).minus(dec(item.receivedQuantity)) })),
     balance: await purchaseBalance(tx, ctx, id),
     shortage: purchase.status === "PARTIALLY_RECEIVED" ? { total: goods.plus(dec(purchase.extraTotal)), extrasLost } : null,
     history,

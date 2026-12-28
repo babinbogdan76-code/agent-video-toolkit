@@ -1,9 +1,18 @@
 import { z } from "zod";
-import { type Numeric, dec } from "@/lib/decimal";
+import { type Dec, type Numeric, dec } from "@/lib/decimal";
 import { CURRENCIES } from "@/lib/domain/currency";
 
 /** Прибирає пробіли й апострофи між розрядами та приймає кому: саме її дає клавіатура iPhone. */
 export const cleanNumber = (value: string): string => value.replace(/[\s\u00a0\u202f'’]/g, "").replace(",", ".");
+
+/** Число, яке людина ще вводить: null, якщо поле порожнє або недописане. */
+export const typedNumber = (value: string | null | undefined): Dec | null => {
+  const text = cleanNumber(value ?? "");
+  return /^\d+(\.\d*)?$/.test(text) ? dec(text) : null;
+};
+
+/** Не дає ввести зайві знаки після коми: копійки рахуються до сотих. */
+export const limitScale = (value: string, scale = 2): string => value.replace(new RegExp(`([.,]\\d{${scale}})\\d+$`), "$1");
 
 interface DecimalOptions {
   /** Скільки знаків після коми дозволено. */

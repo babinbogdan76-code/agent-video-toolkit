@@ -23,7 +23,7 @@ export function PageHeader({ title, back, actions, children }: PageHeaderProps) 
             </Link>
           </Button>
         )}
-        <h1 className="min-w-0 flex-1 truncate font-display text-xl lg:text-2xl">{title}</h1>
+        <h1 className="line-clamp-2 min-w-0 flex-1 font-display text-xl leading-[1.15] break-words lg:text-2xl">{title}</h1>
         {actions && <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">{actions}</div>}
       </div>
       {children && <div className="pb-2 lg:mt-4 lg:pb-0">{children}</div>}

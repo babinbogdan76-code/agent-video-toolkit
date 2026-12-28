@@ -26,6 +26,9 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
     out: Prisma.sql`f.quantity <= 0`,
     negative: Prisma.sql`f.quantity < 0`,
   }[query.stock];
+  const showCosts = can(ctx, "costs.view");
+  // Без дозволу на собівартість порядок за нею теж не показуємо: він видав би, що закуплено дорожче.
+  const sort = query.sort === "costDesc" && !showCosts ? "name" : query.sort;
   const rows = await tx.$queryRaw<
     {
       id: string; product_id: string; product_name: string; unit: Unit; sku: string; barcode: string | null; color: string | null; size: string | null; model: string | null;
@@ -44,14 +47,13 @@ export async function listStock(tx: Tx, ctx: RequestContext, query: StockListQue
       WHERE v.tenant_id = ${ctx.tenantId}::uuid AND v.archived_at IS NULL AND p.archived_at IS NULL
         AND ${categoryScope(ctx, Prisma.sql`p.category_id`)} AND ${inCategory(query.category, Prisma.sql`p.category_id`)} AND ${matchesSearch(query.q, Prisma.sql`v.search_text`)}
     ), page AS (
-      SELECT f.*, COUNT(*) OVER ()::int AS total_rows, ROW_NUMBER() OVER (ORDER BY ${ORDER[query.sort]}) AS position
+      SELECT f.*, COUNT(*) OVER ()::int AS total_rows, ROW_NUMBER() OVER (ORDER BY ${ORDER[sort]}) AS position
       FROM f WHERE ${filter} ORDER BY position LIMIT ${pageSize} OFFSET ${(query.page - 1) * pageSize}
     )
     SELECT page.id, page.product_id, page.product_name, page.unit::text AS unit, page.sku, page.barcode, page.color, page.size, page.model, page.configuration,
       page.storage_location, page.min_stock, page.quantity, page.cost, page.sale_price, page.sale_currency::text AS sale_currency, page.total_rows, c.name AS category_name,
       (SELECT a.id FROM attachments a WHERE a.tenant_id = ${ctx.tenantId}::uuid AND a.product_id = page.product_id ORDER BY a.sort_order, a.id LIMIT 1) AS thumb_id
     FROM page LEFT JOIN categories c ON c.id = page.category_id ORDER BY page.position`;
-  const showCosts = can(ctx, "costs.view");
   return { total: rows[0]?.total_rows ?? 0, items: json(rows).map((row) => ({ ...row, cost: showCosts ? row.cost : null })) };
 }
 export type StockListItem = Awaited<ReturnType<typeof listStock>>["items"][number];
@@ -95,7 +97,7 @@ export async function stockTotals(tx: Tx, ctx: RequestContext, warehouseId?: str
 }
 
 /** Журнал рухів. Сторінки за номером запису: нові операції не зсувають уже переглянуте. */
-export async function listMovements(tx: Tx, ctx: RequestContext, query: MovementListQuery & { reference?: string }, pageSize = MOVEMENTS_PAGE_SIZE) {
+export async function listMovements(tx: Tx, ctx: RequestContext, query: MovementListQuery, pageSize = MOVEMENTS_PAGE_SIZE) {
   const rows = await tx.$queryRaw<
     {
       id: string; seq: bigint; type: StockMovementType; quantity: Prisma.Decimal; unit_cost: Prisma.Decimal; total_cost: Prisma.Decimal; quantity_before: Prisma.Decimal; quantity_after: Prisma.Decimal;
@@ -113,7 +115,7 @@ export async function listMovements(tx: Tx, ctx: RequestContext, query: Movement
       AND ${query.warehouse ? Prisma.sql`m.warehouse_id = ${query.warehouse}::uuid` : Prisma.sql`true`}
       AND ${query.variant ? Prisma.sql`m.variant_id = ${query.variant}::uuid` : Prisma.sql`true`}
       AND ${query.product ? Prisma.sql`m.variant_id IN (SELECT id FROM product_variants WHERE product_id = ${query.product}::uuid)` : Prisma.sql`true`}
-      AND ${query.reference ? Prisma.sql`m.reference_id = ${query.reference}::uuid` : Prisma.sql`true`}
+      AND ${query.reference ? Prisma.sql`m.reference_id = ANY(ARRAY[${query.reference}::uuid] || ARRAY(SELECT r.id FROM returns r WHERE r.sale_id = ${query.reference}::uuid))` : Prisma.sql`true`}
       AND ${query.before ? Prisma.sql`m.seq < ${query.before}::bigint` : Prisma.sql`true`}
       AND ${categoryScope(ctx, Prisma.sql`p.category_id`)} AND ${matchesSearch(query.q, Prisma.sql`v.search_text`)}
     ORDER BY m.seq DESC LIMIT ${pageSize + 1}`;

@@ -1,0 +1,101 @@
+"use client";
+
+import { CalendarRange } from "lucide-react";
+import { useState } from "react";
+import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
+import { Field } from "@/components/form/field";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useFilters } from "@/hooks/use-filters";
+import { formatRange } from "@/lib/format";
+import { PERIODS, type PeriodKey } from "@/lib/period";
+import { cn } from "@/lib/utils";
+
+export interface ActivePeriod {
+  key: PeriodKey;
+  /** Межі як календарні дні організації, обидві включно. */
+  from: string;
+  to: string;
+}
+
+const MIN_DAY = "2000-01-01";
+const MAX_DAY = "2100-12-31";
+
+export function RangeFields({ from, to, onChange }: { from: string; to: string; onChange: (range: { from: string; to: string }) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="Від">{(control) => <Input {...control} type="date" min={MIN_DAY} max={to || MAX_DAY} value={from} onChange={(event) => onChange({ from: event.target.value, to })} />}</Field>
+      <Field label="До">{(control) => <Input {...control} type="date" min={from || MIN_DAY} max={MAX_DAY} value={to} onChange={(event) => onChange({ from, to: event.target.value })} />}</Field>
+    </div>
+  );
+}
+
+/** Вибір довільного періоду. */
+export function RangeDialog({ from, to, onClose, onApply }: { from: string; to: string; onClose: () => void; onApply: (range: { from: string; to: string }) => void }) {
+  const [range, setRange] = useState({ from, to });
+  const complete = Boolean(range.from && range.to);
+  return (
+    <ResponsiveDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Довільний період"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Скасувати
+          </Button>
+          <Button
+            disabled={!complete}
+            onClick={() => {
+              onApply(range.from <= range.to ? range : { from: range.to, to: range.from });
+              onClose();
+            }}
+          >
+            Показати
+          </Button>
+        </>
+      }
+    >
+      <RangeFields {...range} onChange={setRange} />
+    </ResponsiveDialog>
+  );
+}
+
+/** Періоди в один дотик. На вузькому екрані рядок прокручується пальцем. */
+export function PeriodTabs({ value, fallback = "30d", className }: { value: ActivePeriod; fallback?: PeriodKey; className?: string }) {
+  const { apply, pending } = useFilters();
+  const [choosing, setChoosing] = useState(false);
+  const select = (key: PeriodKey): void => {
+    if (key === "custom") setChoosing(true);
+    else apply({ period: key === fallback ? null : key, from: null, to: null });
+  };
+  return (
+    <>
+      <div role="group" aria-label="Період" aria-busy={pending || undefined} className={cn("-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0", className)}>
+        {PERIODS.map(({ key, label }) => {
+          const active = key === value.key;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => select(key)}
+              ref={(node) => {
+                // Вибраний період завжди видно, навіть якщо він у кінці рядка.
+                if (active && node && node.parentElement && node.offsetLeft + node.offsetWidth > node.parentElement.clientWidth) node.parentElement.scrollLeft = node.offsetLeft - 16;
+              }}
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap transition-colors lg:h-9",
+                active ? "bg-primary text-primary-foreground" : "border border-input bg-card text-foreground hover:bg-accent",
+              )}
+            >
+              {key === "custom" && <CalendarRange aria-hidden className="size-4" />}
+              {key === "custom" && active ? formatRange(value.from, value.to) : label}
+            </button>
+          );
+        })}
+      </div>
+      {choosing && <RangeDialog from={value.from} to={value.to} onClose={() => setChoosing(false)} onApply={(range) => apply({ period: "custom", ...range })} />}
+    </>
+  );
+}

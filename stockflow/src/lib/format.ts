@@ -41,6 +41,9 @@ export function formatCompact(value: Numeric): string {
   return formatNumber(number, { max: 0 });
 }
 
+/** Число для поля введення: без розділення тисяч, з комою. */
+export const inputNumber = (value: Numeric | null | undefined): string => (value === null || value === undefined || value === "" ? "" : dec(value).toFixed().replace(".", ","));
+
 /** Закінчує речення крапкою. Скорочення одиниць («шт.», «упак.») уже мають її, і друга була б зайвою. */
 export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
 
@@ -116,6 +119,15 @@ export function formatDate(value: string | Date | null | undefined, timezone = "
   return `${day}${NBSP}${name}${options.year === false ? "" : `${NBSP}${year}`}`;
 }
 
+/** Проміжок між двома днями: «5 березня», «1–15 березня», «28 лютого – 3 березня». Рік показано, лише якщо він не поточний. */
+export function formatRange(from: string, to: string, now: Date = new Date()): string {
+  const current = String(now.getFullYear());
+  const year = from.slice(0, 4) !== current || to.slice(0, 4) !== current;
+  if (from === to) return formatDate(from, "UTC", { year });
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${formatDate(to, "UTC", { year })}`;
+  return `${formatDate(from, "UTC", { year: year && from.slice(0, 4) !== to.slice(0, 4) })} – ${formatDate(to, "UTC", { year })}`;
+}
+
 export function formatTime(value: string | Date, timezone: string): string {
   const { hour, minute } = partsIn(timezone, value);
   return `${two(hour)}:${two(minute)}`;
@@ -124,14 +136,18 @@ export function formatTime(value: string | Date, timezone: string): string {
 export const formatDateTime = (value: string | Date | null | undefined, timezone: string): string =>
   value ? `${formatDate(value, timezone)}, ${formatTime(value, timezone)}` : NO_VALUE;
 
-/** «Сьогодні, 14:05», «Вчора, 9:30» або звичайна дата. */
-export function formatRelative(value: string | Date, timezone: string, now: Date = new Date()): string {
+/** «Сьогодні», «Вчора» або дата. Рік показано, лише якщо він не поточний. */
+export function formatDay(value: string | Date, timezone: string, now: Date = new Date()): string {
   const day = localDate(value, timezone);
-  if (day === localDate(now, timezone)) return `Сьогодні, ${formatTime(value, timezone)}`;
-  if (day === localDate(new Date(now.getTime() - 86_400_000), timezone)) return `Вчора, ${formatTime(value, timezone)}`;
-  const sameYear = day.slice(0, 4) === localDate(now, timezone).slice(0, 4);
-  return `${formatDate(value, timezone, { year: !sameYear })}, ${formatTime(value, timezone)}`;
+  const today = localDate(now, timezone);
+  if (day === today) return "Сьогодні";
+  const date = new Date(`${today}T12:00:00Z`);
+  if (day === localDate(new Date(date.getTime() - 86_400_000), "UTC")) return "Вчора";
+  return formatDate(value, timezone, { year: day.slice(0, 4) !== today.slice(0, 4) });
 }
+
+/** «Сьогодні, 14:05», «Вчора, 9:30» або звичайна дата з часом. */
+export const formatRelative = (value: string | Date, timezone: string, now: Date = new Date()): string => `${formatDay(value, timezone, now)}, ${formatTime(value, timezone)}`;
 
 export const formatMonth = (yearMonth: string): string => {
   const [year = "", month = "1"] = yearMonth.split("-");

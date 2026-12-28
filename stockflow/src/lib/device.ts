@@ -6,3 +6,21 @@ export function clearDeviceData(): void {
     for (const key of Object.keys(storage)) if (key.startsWith(DEVICE_PREFIX)) storage.removeItem(key);
   }
 }
+
+/** Safari у приватному режимі та переповнене сховище кидають помилку: тоді дані живуть лише до закриття сторінки. */
+export const readDevice = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+export const writeDevice = (key: string, value: string | null): void => {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // сховище недоступне
+  }
+};

@@ -1,5 +1,6 @@
 import { Dec, type Numeric, dec, roundMoney, sum } from "@/lib/decimal";
 import { allocate } from "@/lib/domain/allocate";
+import { type Currency, type RateTable, rateOf } from "@/lib/domain/currency";
 import { DomainError } from "@/lib/domain/error";
 
 export interface Discount {
@@ -68,3 +69,6 @@ export function calculateCart(lines: readonly CartLine[], cartDiscount?: Discoun
     total: net.minus(cartDiscountTotal),
   };
 }
+
+/** Ціна продажу в гривні: товар із ціною у валюті продається за поточним курсом організації. */
+export const salePriceBase = (price: Numeric, currency: Currency, rates: RateTable): Dec => roundMoney(dec(price).times(rateOf(rates, currency)));

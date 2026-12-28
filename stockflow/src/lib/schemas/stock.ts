@@ -59,6 +59,8 @@ export const movementListSchema = z.object({
   warehouse: z.uuid().optional().catch(undefined),
   variant: z.uuid().optional().catch(undefined),
   product: z.uuid().optional().catch(undefined),
+  /** Документ, який спричинив рух: чек разом із його поверненнями, закупівля, інвентаризація. */
+  reference: z.uuid().optional().catch(undefined),
   before: z.string().regex(/^\d{1,18}$/).optional().catch(undefined),
 });
 export type MovementListQuery = z.output<typeof movementListSchema>;

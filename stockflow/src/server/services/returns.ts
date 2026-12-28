@@ -14,6 +14,7 @@ import { once } from "@/server/idempotency";
 import { nextNumber } from "@/server/services/numbers";
 import { assertPaymentsMatch, insertSale } from "@/server/services/sales";
 import { newId } from "@/lib/id";
+import type { Unit } from "@/lib/units";
 import { type StockLine, applyStock, assertQuantityFitsUnit, lockStock } from "@/server/services/stock";
 
 /**
@@ -155,7 +156,7 @@ export async function listReturns(tx: Tx, ctx: RequestContext, query: { q: strin
         : Prisma.sql`true`
     }`;
   const rows = await tx.$queryRaw<
-    { id: string; number: string; sale_id: string; sale_number: string; settlement: ReturnSettlement; reason: ReturnReason; comment: string | null; total: Prisma.Decimal; returned_at: Date; user_name: string; items: { name: string; quantity: string; condition: ReturnCondition; unit: string }[]; loss: Prisma.Decimal; total_rows: number }[]
+    { id: string; number: string; sale_id: string; sale_number: string; settlement: ReturnSettlement; reason: ReturnReason; comment: string | null; total: Prisma.Decimal; returned_at: Date; user_name: string; items: { name: string; quantity: string; condition: ReturnCondition; unit: Unit }[]; loss: Prisma.Decimal; total_rows: number }[]
   >`
     SELECT r.id, r.number, r.sale_id, s.number AS sale_number, r.settlement::text AS settlement, r.reason::text AS reason, r.comment, r.total, r.returned_at, u.name AS user_name,
       i.items, i.loss, COUNT(*) OVER ()::int AS total_rows

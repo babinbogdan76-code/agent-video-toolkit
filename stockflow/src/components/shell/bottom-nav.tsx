@@ -30,12 +30,12 @@ export function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full flex-col items-center justify-end pb-2 text-2xs font-medium text-muted-foreground transition-colors focus-visible:-outline-offset-2",
+                  "relative flex h-full flex-col items-center justify-end pb-1.5 text-2xs font-medium text-muted-foreground transition-colors focus-visible:-outline-offset-2",
                   active && "font-semibold text-foreground",
                 )}
               >
                 {item === SELL ? (
-                  <span className="mb-1 grid h-9 w-13 place-items-center rounded-[0.875rem] bg-sale text-sale-foreground">
+                  <span className="mb-1 grid h-[2.125rem] w-13 place-items-center rounded-xl bg-sale text-sale-foreground">
                     <Icon className="size-6" strokeWidth={2} />
                   </span>
                 ) : (
