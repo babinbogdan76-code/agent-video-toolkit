@@ -61,6 +61,7 @@ export function QuantityStepper({
     const next = current.plus(delta);
     onChange((next.lessThan(min) ? dec(min) : next).toFixed());
   };
+  const shown = draft ?? value.replace(".", ",");
   const button =
     "grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-accent active:bg-secondary disabled:opacity-35 lg:size-9";
 
@@ -69,7 +70,7 @@ export function QuantityStepper({
       role="group"
       aria-label={label}
       className={cn(
-        "flex h-11 w-fit items-center rounded-xl border border-input bg-card lg:h-9",
+        "flex h-11 w-fit max-w-full min-w-0 items-center rounded-xl border border-input bg-card lg:h-9",
         invalid && "border-destructive",
         className,
       )}
@@ -91,7 +92,9 @@ export function QuantityStepper({
         aria-label={label}
         aria-invalid={invalid || undefined}
         disabled={disabled}
-        value={draft ?? value.replace(".", ",")}
+        value={shown}
+        // Поле росте разом із числом: обрізане «150000» читалося б як «15000».
+        style={{ width: `max(3rem, ${shown.length + 1}ch)` }}
         onFocus={(event) => {
           setDraft(event.currentTarget.value);
           selectOnFocus(event);
@@ -99,7 +102,7 @@ export function QuantityStepper({
         onChange={(event) => type(event.target.value)}
         onBlur={(event) => commit(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-        className="h-full w-12 min-w-0 flex-1 bg-transparent text-center text-base font-semibold tabular-nums outline-none lg:text-sm"
+        className="h-full min-w-0 flex-1 bg-transparent text-center text-base font-semibold tabular-nums outline-none lg:text-sm"
       />
       <button
         type="button"

@@ -11,6 +11,7 @@ import { type PickResult, ProductPicker } from "@/components/catalog/product-pic
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
+import { Figure } from "@/components/figure";
 import { PageHeader, Section } from "@/components/layout/page";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
@@ -190,7 +191,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
     <Button
       variant="sale"
       size="lg"
-      className="min-w-0 flex-1"
+      className="flex-1"
       pending={sale.pending}
       disabled={blocked || sale.unconfirmed || !online}
       onClick={submit}
@@ -344,9 +345,9 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
         <>
           <div aria-hidden className="h-20 lg:hidden" />
           <div className="fixed inset-x-0 bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-30 flex animate-in items-center gap-3 border-t bg-card py-3 pr-[calc(env(safe-area-inset-right)+1rem)] pl-[calc(env(safe-area-inset-left)+1rem)] duration-200 slide-in-from-bottom-4 lg:hidden keyboard:hidden">
-            <p className="min-w-0 flex-1 tabular-nums">
+            <p className="@container min-w-0 flex-1 tabular-nums">
               <span className="block text-xs text-muted-foreground">{formatCount(lines.length, POSITIONS_FORMS)}</span>
-              <span className="block truncate text-xl leading-tight font-display">{total}</span>
+              <Figure className="fit-xl">{total}</Figure>
             </p>
             <Button variant="sale" size="lg" onClick={() => setCheckout(true)}>
               До оплати
@@ -360,10 +361,10 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
         title="Чек"
         description={warehouses.length > 1 ? `Склад: ${warehouse?.name}` : undefined}
         footer={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="shrink-0 tabular-nums">
               <span className="block text-xs text-muted-foreground">До сплати</span>
-              <span className="block text-xl leading-tight font-display">{total}</span>
+              <Figure className="fit-xl">{total}</Figure>
             </p>
             {confirm}
           </div>
@@ -378,9 +379,9 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
 
 const ScannerTotal = ({ count, total, onCheckout }: { count: number; total: string; onCheckout: () => void }) => (
   <div className="flex items-center justify-between gap-3">
-    <p className="min-w-0 tabular-nums">
+    <p className="@container min-w-0 flex-1 tabular-nums">
       <span className="block text-xs text-muted-foreground">{formatCount(count, POSITIONS_FORMS)}</span>
-      <span className="block truncate text-xl leading-tight font-display">{total}</span>
+      <Figure className="fit-xl">{total}</Figure>
     </p>
     <Button variant="sale" onClick={onCheckout}>
       До оплати

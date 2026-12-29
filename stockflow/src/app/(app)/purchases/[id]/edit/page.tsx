@@ -24,7 +24,7 @@ export default async function EditPurchasePage({ params }: PageProps<"/purchases
       const found = await getPurchase(tx, ctx, id);
       return {
         purchase: found,
-        suppliers: await supplierOptions(tx),
+        suppliers: await supplierOptions(tx, found.supplierId),
         warehouses: await listWarehouses(tx),
         rates: await loadRates(tx, ctx),
         items: await catalogByIds(
@@ -39,16 +39,13 @@ export default async function EditPurchasePage({ params }: PageProps<"/purchases
   );
   // Після першого отримання ціни вже стали собівартістю, тому форми редагування для таких закупівель немає.
   if (purchase.status !== "DRAFT" && purchase.status !== "ORDERED") redirect(`/purchases/${id}`);
-  const supplierList = suppliers.some((supplier) => supplier.id === purchase.supplierId)
-    ? suppliers
-    : [...suppliers, { id: purchase.supplierId, name: purchase.supplier.name, currency: purchase.currency }];
 
   return (
     <>
       <PageHeader title={`Закупівля ${purchase.number}`} back={{ href: `/purchases/${id}`, label: purchase.number }} />
       <PurchaseForm
         purchase={{ id, number: purchase.number, status: purchase.status }}
-        suppliers={supplierList}
+        suppliers={suppliers}
         warehouses={warehouses}
         rates={rates}
         items={items}

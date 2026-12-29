@@ -31,11 +31,17 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const manage = can(ctx, "expenses.manage");
   const { list, categories, suppliers, rates } = await withTenant(ctx.tenantId, async (tx) => ({
     list: await listExpenses(tx, ctx, { ...query, fromDate: period?.from, toDate: period?.to }),
-    categories: await listExpenseCategories(tx),
+    categories: await listExpenseCategories(tx, query.category),
     suppliers: manage && can(ctx, "suppliers.view") ? await supplierOptions(tx) : [],
     rates: await loadRates(tx, ctx),
   }));
-  const options: ExpenseOptions = { categories, suppliers, rates, timezone, today: localDate(new Date(), timezone) };
+  const options: ExpenseOptions = {
+    categories: categories.filter((category) => !category.archived),
+    suppliers,
+    rates,
+    timezone,
+    today: localDate(new Date(), timezone),
+  };
   const empty = list.items.length === 0 && !query.q && !query.category && !query.paid && !period && query.page === 1;
   const unpaid = dec(list.unpaid);
   const fields: FilterField[] = [

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { fill } from "./support/filled";
 import { expect, isPhone, open, test } from "./support/fixtures";
-import { brokenWords, cutText, overflow, violations } from "./support/page-checks";
+import { layoutProblems, violations } from "./support/page-checks";
 
 /** Уже вибраний варіант не повинен нічого змінювати, тому його не натискаємо. */
 const BUTTONS = "button:visible:enabled:not([aria-checked=true], [aria-pressed=true])";
@@ -67,10 +67,8 @@ async function windowProblems(page: Page): Promise<string[]> {
   const outside = box.x < 0 || box.y < 0 || box.x + box.width > width + 1 || box.y + box.height > height + 1;
   return [
     ...(outside ? [`вікно за межами екрана: ${JSON.stringify(box)}`] : []),
-    ...(await brokenWords(page)).map((word) => `розірване слово ${word}`),
-    ...(await cutText(page)).map((text) => `обрізаний текст ${text}`),
+    ...(await layoutProblems(page)),
     ...(await violations(page, "light", WINDOW)),
-    ...[await overflow(page)].filter((wide) => wide !== null),
   ];
 }
 

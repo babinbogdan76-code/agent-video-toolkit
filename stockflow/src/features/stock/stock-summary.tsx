@@ -1,5 +1,6 @@
 import { ChevronRight, CircleSlash, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { Figure } from "@/components/figure";
 import { withParams } from "@/components/list/pagination";
 import { dec } from "@/lib/decimal";
 import { PRODUCTS_FORMS, formatCount, formatMoney, formatNumber, plural } from "@/lib/format";
@@ -43,18 +44,16 @@ export function StockSummary({ totals, warehouse, className, pathname = "/stock"
   return (
     <div className={cn("overflow-hidden rounded-2xl border bg-card", className)}>
       <div className="p-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="@container flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           {cost && (
             <p>
               <span className="block text-xs text-muted-foreground">Закупівельна вартість залишків</span>
-              <span className="text-2xl font-display tabular-nums">{formatMoney(cost)}</span>
+              <Figure className="fit-2xl">{formatMoney(cost)}</Figure>
             </p>
           )}
           <p className={cn(cost && "sm:text-right")}>
             <span className="block text-xs text-muted-foreground">Потенційна виручка складу</span>
-            <span className={cn("font-display tabular-nums", cost ? "text-xl" : "text-2xl")}>
-              {formatMoney(potential)}
-            </span>
+            <Figure className={cost ? "fit-xl" : "fit-2xl"}>{formatMoney(potential)}</Figure>
           </p>
         </div>
         {cost && potential.greaterThan(0) && (

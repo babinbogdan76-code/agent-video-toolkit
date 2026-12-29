@@ -4,6 +4,7 @@ import { MessageSquare, Percent, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { Notice } from "@/components/feedback/notice";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
+import { Figure } from "@/components/figure";
 import { Fact, Facts } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,14 +58,17 @@ export function Checkout({
   const showComment = commenting || state.comment !== "";
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <Unconfirmed action={action} what="продаж" />
       {problem && (
         <Notice kind="danger" title="Продаж не проведено">
           {problem}
         </Notice>
       )}
-      <div inert={action.pending || action.unconfirmed} className="grid gap-4 transition-opacity inert:opacity-60">
+      <div
+        inert={action.pending || action.unconfirmed}
+        className="grid grid-cols-1 gap-4 transition-opacity inert:opacity-60"
+      >
         <CartLines
           lines={lines}
           totals={totals}
@@ -119,9 +123,12 @@ export function Checkout({
                 <Fact label="Знижка">{formatMoney(cart.itemDiscount.plus(cart.cartDiscount).negated())}</Fact>
               </>
             )}
-            <Fact label="До сплати" strong className="items-end max-lg:hidden">
-              <span className="text-2xl leading-none font-display">{cart ? formatMoney(cart.total) : "–"}</span>
-            </Fact>
+            <div className="@container flex flex-wrap items-end justify-between gap-x-4 max-lg:hidden">
+              <dt className="font-semibold">До сплати</dt>
+              <dd className="ml-auto">
+                <Figure className="fit-2xl leading-none">{cart ? formatMoney(cart.total) : "–"}</Figure>
+              </dd>
+            </div>
           </Facts>
           <PaymentFields due={cart?.total ?? dec(0)} draft={payment} onChange={onPayment} settled={settled} />
         </div>

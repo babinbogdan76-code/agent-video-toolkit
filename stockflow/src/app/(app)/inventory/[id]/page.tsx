@@ -97,7 +97,7 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
         actions={active ? editable && <CancelInventory countId={id} /> : <InventoryStatusBadge status={count.status} />}
       >
         {active && (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <p className="text-sm text-muted-foreground">
               {count.warehouse.name}, {count.category?.name ?? "усі товари"}
               {count.comment && <span className="block">{count.comment}</span>}

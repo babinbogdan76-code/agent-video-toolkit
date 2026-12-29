@@ -59,6 +59,15 @@ test("готівка з рештою", async ({ page, shop }) => {
   await expect(receipt(page).getByText("135 ₴")).toBeVisible();
 });
 
+test("чек закрито разом із полем, у якому писали: меню й кнопка «До оплати» повертаються", async ({ page, shop }) => {
+  await cartWith(page, shop);
+  await page.getByLabel("Отримано готівкою").focus();
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard", "open");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "До оплати" })).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Склад" })).toBeVisible();
+});
+
 test("подвійне натискання проводить один продаж", async ({ page, shop }) => {
   const product = await cartWith(page, shop);
   await confirmButton(page).dblclick();

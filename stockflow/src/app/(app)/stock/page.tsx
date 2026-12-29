@@ -24,13 +24,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CellText, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FindByCode } from "@/features/products/find-by-code";
 import { StockLevel } from "@/features/products/stock-level";
 import { StockSummary } from "@/features/stock/stock-summary";
 import { dec } from "@/lib/decimal";
 import { DAYS_FORMS, VARIANTS_FORMS, formatCount, formatMoney, formatQuantity, variantLabel } from "@/lib/format";
 import { stockListSchema } from "@/lib/schemas/stock";
+import { cn, wrapLong } from "@/lib/utils";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { isStorageConfigured } from "@/server/env";
@@ -212,7 +213,7 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
               <TableBody>
                 {list.items.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell>
+                    <TableCell className="min-w-44">
                       <Link
                         href={`/products/${item.product_id}`}
                         prefetch={false}
@@ -220,14 +221,18 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                       >
                         <ProductThumb id={item.thumb_id} className="size-10" />
                         <span className="min-w-0">
-                          <span className="line-clamp-2 font-medium">{item.product_name}</span>
+                          <span className={cn("line-clamp-2 font-medium", wrapLong(item.product_name))}>
+                            {item.product_name}
+                          </span>
                           {variantLabel(item) && (
                             <span className="block text-xs text-muted-foreground">{variantLabel(item)}</span>
                           )}
                         </span>
                       </Link>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{item.sku}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <CellText>{item.sku}</CellText>
+                    </TableCell>
                     <TableCell from="wide" className="text-muted-foreground">
                       {item.category_name ?? "Без категорії"}
                     </TableCell>

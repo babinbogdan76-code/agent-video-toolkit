@@ -13,16 +13,18 @@ interface Filled {
 /** Нова крамниця з даними кожного виду та адреси всіх її сторінок. */
 export async function fill(): Promise<Filled> {
   const shop = await Shop.create();
+  // Довгі підписи, які справді трапляються: прізвище через дефіс, артикул без пробілів, два телефони в одному полі.
+  await shop.call("PUT", "/api/profile", { name: "Олександра-Вікторія Перепелиця-Задунайська" });
   // Другий склад: лише з ним на касі та в операціях з'являється вибір складу.
-  await shop.warehouse("Магазин на Подолі");
+  const second = await shop.warehouse("Магазин на вулиці Великій Васильківській, другий поверх");
   const category = (await shop.call("POST", "/api/categories", { name: "Посуд і кухонне приладдя", parentId: "" })).id;
   const supplierId = (
     await shop.call("POST", "/api/suppliers", {
       name: "Гончарна майстерня «Полтавський глечик»",
       contactName: "Олексій",
-      phone: "+380 67 123 45 67",
-      email: "",
-      address: "",
+      phone: "+380 67 123 45 67, +380 50 765 43 21",
+      email: "zamovlennia.poltavskyi.hlechyk@honcharna-maisternia.example.com",
+      address: "Полтавська область, село Опішня, вулиця Ярмаркова, 14",
       currency: "UAH",
       notes: "",
     })
@@ -34,6 +36,8 @@ export async function fill(): Promise<Filled> {
     cost: "481,37",
     quantity: "7",
     barcode: "4820000000017",
+    sku: "KERAMIKAHLECHYKSYNIIPOLTAVA20260001",
+    storageLocation: "Стелаж 12, полиця Б-3, коробка 45",
   });
   const low = await shop.product({ name: "Чашка", minStock: "5", quantity: "2" });
   // Суми в десятки мільйонів із копійками: на вузькому екрані вони не мають ламати назв поруч.
@@ -86,20 +90,36 @@ export async function fill(): Promise<Filled> {
     refunds: [{ method: "CASHLESS", amount: "2469135.78" }],
     exchange: null,
   });
+  await shop.call("POST", "/api/stock/operations", {
+    type: "TRANSFER",
+    warehouseId: shop.warehouseId,
+    toWarehouseId: second,
+    reason: "Перенесли до магазину перед святами",
+    items: [{ variantId: kiln.variantId, quantity: "2", unitCost: "" }],
+  });
+  const bank = await shop.call("POST", "/api/expense-categories", {
+    name: "Комісія за еквайринг і розрахунково-касове обслуговування",
+    isOperating: true,
+  });
   const [rent] = await query<{ id: string }>(
     "SELECT id FROM expense_categories WHERE tenant_id = $1 AND key = 'RENT'",
     [shop.tenantId],
   );
-  await shop.call("POST", "/api/expenses", {
-    categoryId: rent!.id,
-    supplierId: "",
-    description: "Приміщення майстерні за рік",
-    amount: "3456789.12",
-    currency: "UAH",
-    exchangeRate: "1",
-    expenseDate: today(),
-    payment: null,
-  });
+  for (const [categoryId, description, amount] of [
+    [rent!.id, "Приміщення майстерні за рік", "3456789.12"],
+    [bank.id, "Щомісячна оплата за договором № 1234567890/2026", "98765.43"],
+  ]) {
+    await shop.call("POST", "/api/expenses", {
+      categoryId,
+      supplierId: "",
+      description,
+      amount,
+      currency: "UAH",
+      exchangeRate: "1",
+      expenseDate: today(),
+      payment: null,
+    });
+  }
   const inventory = (
     await shop.call("POST", "/api/inventory", { warehouseId: shop.warehouseId, categoryId: "", comment: "" })
   ).id;

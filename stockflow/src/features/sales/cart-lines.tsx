@@ -53,7 +53,7 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
         const problem = lineProblem(line, stock);
         const name = itemName(item);
         return (
-          <li key={item.id} className="py-3.5 first:pt-0">
+          <li key={item.id} className="@container py-3.5 first:pt-0">
             <Split
               end={
                 <p className="tabular-nums">
@@ -76,7 +76,7 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
                   .join(", ")}
               </p>
             </Split>
-            <div className="mt-2 flex items-center gap-1.5">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <QuantityStepper
                 value={line.quantity}
                 onChange={(quantity) => (dec(quantity).isZero() ? onRemove(item.id) : onChange(item.id, { quantity }))}
@@ -95,7 +95,7 @@ export function CartLines({ lines, totals, stock, canDiscount, onChange, onRemov
                     onChange(item.id, { discount: { type: "PERCENT", value: "" } });
                   }}
                 >
-                  <Percent /> Знижка
+                  <Percent /> <span className="@max-[19rem]:hidden">Знижка</span>
                 </Button>
               )}
               <Button

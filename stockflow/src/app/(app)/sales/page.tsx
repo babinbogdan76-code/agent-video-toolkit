@@ -7,13 +7,14 @@ import { type FilterField, Filters } from "@/components/list/filters";
 import { Pagination } from "@/components/list/pagination";
 import { SearchField } from "@/components/list/search-field";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CellText, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SaleStatusBadge, methodsLabel } from "@/features/sales/sale-status";
 import { dec } from "@/lib/decimal";
 import { SALES_FORMS, formatCount, formatDay, formatMoney, formatRelative, formatTime } from "@/lib/format";
 import { SALE_STATUS_LABELS } from "@/lib/labels";
 import { resolvePeriod } from "@/lib/period";
 import { saleListSchema } from "@/lib/schemas/sales";
+import { cn, wrapLong } from "@/lib/utils";
 import { can, requireAnyPermission } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { SALES_PAGE_SIZE, type SaleListItem, listCashiers, listSales } from "@/server/services/sales";
@@ -159,10 +160,10 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                     <TableCell from="medium" className="whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatRelative(sale.sold_at, timezone)}
                     </TableCell>
-                    <TableCell className="min-w-36">{itemsLabel(sale)}</TableCell>
+                    <TableCell className={cn("min-w-36", wrapLong(itemsLabel(sale)))}>{itemsLabel(sale)}</TableCell>
                     {showCashier && (
-                      <TableCell from="wide" className="whitespace-nowrap text-muted-foreground">
-                        {sale.user_name}
+                      <TableCell from="wide" className="text-muted-foreground">
+                        <CellText>{sale.user_name}</CellText>
                       </TableCell>
                     )}
                     <TableCell from="medium" className="text-muted-foreground">

@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { Delta } from "@/components/delta";
+import { figureLength } from "@/components/figure";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { DashboardData } from "@/server/services/dashboard";
@@ -84,7 +85,7 @@ export function ProfitSummary({
           <div
             key={line.label}
             className={cn(
-              "relative flex min-h-13 flex-wrap items-center gap-x-2 py-2.5",
+              "@container relative flex min-h-13 flex-wrap items-center gap-x-2 py-2.5",
               index > 0 && "border-t xl:border-t-0 xl:border-l",
               profit && "xl:grid xl:content-start xl:gap-0 xl:px-5 xl:py-4",
             )}
@@ -108,11 +109,12 @@ export function ProfitSummary({
             </dt>
             <dd className="ml-auto flex flex-col items-end xl:mt-0.5 xl:ml-0 xl:items-start">
               <span
+                style={figureLength(formatMoney(line.value))}
                 className={cn(
                   "whitespace-nowrap tabular-nums",
                   line.main
-                    ? "text-2xl font-display xl:text-xl 2xl:text-2xl"
-                    : "text-base font-medium xl:text-xl xl:font-display",
+                    ? "text-2xl font-display xl:fit-xl 2xl:fit-2xl"
+                    : "text-base font-medium xl:fit-xl xl:font-display",
                   dec(line.value).isNegative() && "text-destructive",
                 )}
               >

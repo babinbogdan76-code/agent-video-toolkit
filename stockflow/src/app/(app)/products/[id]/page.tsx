@@ -2,6 +2,7 @@ import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Archive, SlidersHoriz
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Notice } from "@/components/feedback/notice";
+import { Figure } from "@/components/figure";
 import { Columns, Fact, Facts, PageHeader, Row, Section, Stack } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -217,12 +218,10 @@ function SingleVariant({
   const cost = comparable ? convert(variant.purchasePrice!, variant.purchaseCurrency, "UAH", rates) : null;
   return (
     <Section title="Ціна та облік">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div className="@container flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <p>
           <span className="block text-xs text-muted-foreground">Ціна продажу</span>
-          <span className="text-3xl font-display tabular-nums">
-            {formatMoney(variant.salePrice, variant.saleCurrency)}
-          </span>
+          <Figure className="fit-3xl">{formatMoney(variant.salePrice, variant.saleCurrency)}</Figure>
         </p>
         {price && cost && (
           <p className="text-sm text-muted-foreground">

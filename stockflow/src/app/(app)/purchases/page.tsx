@@ -26,7 +26,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
   const query = purchaseListSchema.parse(await searchParams);
   const { list, suppliers } = await withTenant(ctx.tenantId, async (tx) => ({
     list: await listPurchases(tx, ctx, query),
-    suppliers: await supplierOptions(tx),
+    suppliers: await supplierOptions(tx, query.supplier),
   }));
   const filtered = Boolean(query.q || query.status || query.supplier);
   const manage = can(ctx, "purchases.manage");

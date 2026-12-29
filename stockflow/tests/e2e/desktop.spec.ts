@@ -1,5 +1,6 @@
 import { expect, open, test } from "./support/fixtures";
-import { productSearch, receipt } from "./support/sale";
+import { layoutProblems } from "./support/page-checks";
+import { addToCart, productSearch, receipt } from "./support/sale";
 import { query } from "./support/shop";
 
 test("каса з клавіатури та ручного сканера: код, Enter, оплата", async ({ page, shop }) => {
@@ -15,6 +16,21 @@ test("каса з клавіатури та ручного сканера: ко�
   await page.getByRole("button", { name: "Провести продаж" }).click();
   await expect(receipt(page).getByText("300 ₴").first()).toBeVisible();
   expect(await shop.salesCount()).toBe(1);
+});
+
+test("чек на мільярд у найвужчому вікні комп'ютера", async ({ page, shop }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await shop.product({ name: "Випалювальна піч", price: "12345678,90", quantity: "96" });
+  await open(page, "/sale");
+  await addToCart(page, "Випалювальна піч");
+  const quantity = page.getByRole("textbox", { name: "Кількість: Випалювальна піч" });
+  await quantity.fill("96");
+  await quantity.press("Enter");
+  await page.getByLabel("Отримано готівкою").fill("30000000000");
+  const checkout = page.getByRole("complementary", { name: "Чек" });
+  await expect(checkout.getByText("1 185 185 174,40 ₴").last(), "до сплати").toBeVisible();
+  await expect(checkout.getByText("28 814 814 825,60 ₴"), "решта").toBeVisible();
+  expect(await layoutProblems(page)).toEqual([]);
 });
 
 test("бічне меню, таблиці з сортуванням і посилання на картку", async ({ page, shop }) => {

@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import sharp from "sharp";
-import { expect, open, test } from "./support/fixtures";
+import { expect, isPhone, open, test } from "./support/fixtures";
 import { productSearch } from "./support/sale";
 import { query } from "./support/shop";
 
@@ -81,6 +81,40 @@ test("пошук не зважає на регістр і знаходить з�
   await productSearch(page).pressSequentially("їжачок", { delay: 30 });
   await expect(page.getByText("Їжачок-сільничка").filter({ visible: true }).first()).toBeVisible();
   expect(requests).toBeLessThanOrEqual(2);
+});
+
+test("постачальник в архіві лишається у своїх товарах і в доборі списку, а в нових товарах його немає", async ({
+  page,
+  shop,
+}) => {
+  const supplierId = await shop.supplier("Гончарня");
+  await shop.supplier("Склозавод");
+  const cup = await shop.product({ name: "Чашка" });
+  await shop.product({ name: "Шапка" });
+  await shop.call("POST", "/api/products/bulk", { action: "supplier", ids: [cup.id], supplierId });
+  await shop.call("POST", `/api/suppliers/${supplierId}/archive`, { archived: true });
+
+  const chosen = page.getByLabel("Постачальник").filter({ visible: true }).locator("option:checked");
+  await open(page, `/products/${cup.id}/edit`);
+  await expect(chosen).toHaveText("Гончарня (в архіві)");
+  await page.getByLabel("Назва").first().fill("Чашка біла");
+  await page.getByRole("button", { name: "Зберегти", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Чашка біла" })).toBeVisible();
+  expect(
+    await query("SELECT 1 FROM products WHERE id = $1 AND supplier_id = $2", [cup.id, supplierId]),
+    "збереження картки не стирає постачальника",
+  ).toHaveLength(1);
+
+  await catalog(page, `?supplier=${supplierId}`);
+  await expect(card(page, "Чашка біла")).toBeVisible();
+  await expect(card(page, "Шапка")).toHaveCount(0);
+  if (isPhone(page)) await page.getByRole("button", { name: "Фільтри, вибрано: 1" }).click();
+  await expect(chosen).toHaveText("Гончарня (в архіві)");
+
+  await open(page, "/products/new");
+  const offered = page.getByLabel("Постачальник").locator("option");
+  await expect(offered.filter({ hasText: "Склозавод" })).toHaveCount(1);
+  await expect(offered.filter({ hasText: "Гончарня" })).toHaveCount(0);
 });
 
 test("пошук у повільній мережі: дописане, поки сервер думає, не губиться", async ({ page, shop }) => {

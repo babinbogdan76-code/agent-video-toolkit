@@ -4,6 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { dec, roundMoney } from "@/lib/decimal";
 import type { Currency } from "@/lib/domain/currency";
 import { formatMoney, localDate } from "@/lib/format";
+import { archivedName } from "@/lib/options";
 import type {
   ExpenseInput,
   ExpenseListQuery,
@@ -231,12 +232,19 @@ export async function listExpenses(
 }
 export type ExpenseListItem = Awaited<ReturnType<typeof listExpenses>>["items"][number];
 
-export const listExpenseCategories = (tx: Tx) =>
-  tx.expenseCategory.findMany({
-    where: { archivedAt: null },
+/** `selected`: категорія, за якою вже відібрано список. Вона лишається у виборі навіть з архіву. */
+export async function listExpenseCategories(tx: Tx, selected?: string) {
+  const rows = await tx.expenseCategory.findMany({
+    where: selected ? { OR: [{ archivedAt: null }, { id: selected }] } : { archivedAt: null },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, key: true, name: true, isOperating: true },
+    select: { id: true, key: true, name: true, isOperating: true, archivedAt: true },
   });
+  return rows.map(({ archivedAt, name, ...row }) => ({
+    ...row,
+    name: archivedAt ? archivedName(name) : name,
+    archived: archivedAt !== null,
+  }));
+}
 
 export async function saveExpenseCategory(
   ctx: RequestContext,

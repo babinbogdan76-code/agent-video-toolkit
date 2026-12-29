@@ -42,7 +42,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   const { list, categories, suppliers } = await withTenant(ctx.tenantId, async (tx) => ({
     list: await listProducts(tx, ctx, query),
     categories: await categoryOptions(tx, ctx),
-    suppliers: can(ctx, "suppliers.view") ? await supplierOptions(tx) : [],
+    suppliers: can(ctx, "suppliers.view") ? await supplierOptions(tx, query.supplier) : [],
   }));
   const manage = can(ctx, "products.manage");
   const photosEnabled = isStorageConfigured();
@@ -141,7 +141,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
             items={list.items}
             total={list.total}
             categories={categories}
-            suppliers={suppliers}
+            suppliers={suppliers.filter((supplier) => !supplier.archived)}
             archived={Boolean(query.archived)}
           />
           <Pagination

@@ -23,6 +23,7 @@ import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, inputNumber, variantLabel } from "@/lib/format";
 import { selectOnFocus } from "@/lib/select-on-focus";
 import { UNIT_INFO } from "@/lib/units";
+import { cn, wrapLong } from "@/lib/utils";
 import type { InventoryItemRow } from "@/server/services/inventory";
 
 const nameOf = (item: InventoryItemRow): string => [item.product_name, variantLabel(item)].filter(Boolean).join(", ");
@@ -32,6 +33,9 @@ const countable = (item: InventoryItemRow): Countable => ({ id: item.variant_id,
 /** writing: число ще йде на сервер. unsaved: воно лише на цьому пристрої. */
 type CountStatus = "saved" | "writing" | "unsaved";
 type RowState = CountState & { status: CountStatus };
+
+/** Поруч із підсумком таблиця вузька: мініатюра зникає, а вартість переходить під різницю, як на телефоні. */
+const BESIDE_SUMMARY = { hidden: "@max-[40rem]:hidden", shown: "hidden @max-[40rem]:block" };
 
 interface CountListProps {
   countId: string;
@@ -105,7 +109,11 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                   <TableHead numeric>За обліком</TableHead>
                   <TableHead numeric>Фактично</TableHead>
                   <TableHead numeric>Різниця</TableHead>
-                  {showCosts && <TableHead numeric>Вартість</TableHead>}
+                  {showCosts && (
+                    <TableHead numeric className={BESIDE_SUMMARY.hidden}>
+                      Вартість
+                    </TableHead>
+                  )}
                 </tr>
               </TableHeader>
               <TableBody>
@@ -115,10 +123,12 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                     <TableRow key={item.variant_id}>
                       <TableCell className="min-w-44">
                         <span className="flex items-center gap-3">
-                          <ProductThumb id={item.thumb_id} alt="" className="size-9" />
+                          <ProductThumb id={item.thumb_id} alt="" className={cn("size-9", BESIDE_SUMMARY.hidden)} />
                           <span className="min-w-0">
-                            <span className="block font-medium">{nameOf(item)}</span>
-                            <span className="block text-xs text-muted-foreground">{detailOf(item)}</span>
+                            <span className={cn("block font-medium", wrapLong(nameOf(item)))}>{nameOf(item)}</span>
+                            <span className={cn("block text-xs text-muted-foreground", wrapLong(detailOf(item)))}>
+                              {detailOf(item)}
+                            </span>
                           </span>
                         </span>
                       </TableCell>
@@ -136,10 +146,21 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                         {state.counted === null ? (
                           "–"
                         ) : (
-                          <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
+                          <>
+                            <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
+                            {showCosts && (
+                              <span className={cn("text-xs text-muted-foreground", BESIDE_SUMMARY.shown)}>
+                                {costOf(item, state)}
+                              </span>
+                            )}
+                          </>
                         )}
                       </TableCell>
-                      {showCosts && <TableCell numeric>{costOf(item, state)}</TableCell>}
+                      {showCosts && (
+                        <TableCell numeric className={BESIDE_SUMMARY.hidden}>
+                          {costOf(item, state)}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}

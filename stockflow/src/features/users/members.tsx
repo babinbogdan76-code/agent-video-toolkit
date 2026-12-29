@@ -58,7 +58,9 @@ export function Members({ members, invitations, roles, categories, userId, timez
     const names = member.categoryScope
       .map((id) => categories.find((category) => category.id === id)?.name)
       .filter(Boolean);
-    return names.length > 0 ? `Лише категорії: ${names.join(", ")}` : "Лише вибрані категорії";
+    return names.length > 0
+      ? `Лише категорії: ${names.join(", ")}`
+      : "Дозволені категорії видалено, тому товарів не видно";
   };
 
   return (
@@ -197,7 +199,7 @@ function MemberDialog({
   const form = useSchemaForm(memberSchema, {
     roleId: member.role.id,
     status: member.status,
-    categoryScope: member.categoryScope,
+    categoryScope: member.categoryScope.filter((id) => categories.some((category) => category.id === id)),
   });
   const [limited, setLimited] = useState(member.categoryScope.length > 0);
   const [roleId, status, scope = []] = useWatch({ control: form.control, name: ["roleId", "status", "categoryScope"] });
@@ -226,9 +228,12 @@ function MemberDialog({
       action={action}
       submitLabel="Зберегти"
       onSubmit={(values) => {
-        if (limited && values.categoryScope.length === 0)
+        // Вимкнути працівника можна й тоді, коли з його категорій не лишилося жодної: обмеження лишається, яким було.
+        const kept = values.status === "DISABLED" ? member.categoryScope : [];
+        const categoryScope = values.categoryScope.length > 0 ? values.categoryScope : kept;
+        if (limited && categoryScope.length === 0)
           form.setError("categoryScope", { message: "Оберіть хоча б одну категорію" });
-        else void action.run({ ...values, categoryScope: limited ? values.categoryScope : [] });
+        else void action.run({ ...values, categoryScope: limited ? categoryScope : [] });
       }}
     >
       <SwitchRow

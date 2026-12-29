@@ -127,6 +127,17 @@ export async function deleteCategory(ctx: RequestContext, id: string) {
       throw conflict(
         "За цією категорією проводилася інвентаризація, тому видалити її не можна. Її можна перейменувати.",
       );
+    // Без категорії працівник, якого нею обмежено, не побачив би жодного товару, і ніхто не зрозумів би чому.
+    const limited = await tx.membership.findMany({
+      where: { status: "ACTIVE", categoryScope: { has: id } },
+      select: { user: { select: { name: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    if (limited.length > 0) {
+      throw conflict(
+        `Цією категорією обмежено доступ: ${limited.map((member) => member.user.name).join(", ")}. Спочатку змініть його в розділі «Користувачі».`,
+      );
+    }
     await tx.category.delete({ where: { id }, select: { id: true } });
     await audit(tx, ctx, {
       action: "category.delete",

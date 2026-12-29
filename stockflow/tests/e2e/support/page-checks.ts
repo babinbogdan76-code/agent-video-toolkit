@@ -8,10 +8,16 @@ declare global {
   }
 }
 
-/** Вміст, ширший за екран: на телефоні сторінка не повинна прокручуватися вбік. Графікам дається час перемалюватися. */
+/**
+ * Вміст, ширший за екран або за своє вікно: ні сторінка, ні нижня панель не повинні прокручуватися вбік. Графікам
+ * дається час перемалюватися.
+ */
 export const overflow = (page: Page): Promise<string | null> =>
   page.evaluate(async () => {
     const limit = document.documentElement.clientWidth;
+    for (const panel of document.querySelectorAll('[class*="overflow-y-auto"]'))
+      if (panel.scrollWidth > panel.clientWidth + 1)
+        return `вікно прокручується вбік, ${panel.scrollWidth} > ${panel.clientWidth}: ${panel.textContent?.slice(0, 60)}`;
     for (let wait = 0; document.documentElement.scrollWidth > limit && wait < 10; wait++)
       await new Promise((resolve) => setTimeout(resolve, 100));
     if (document.documentElement.scrollWidth <= limit) return null;
@@ -25,7 +31,7 @@ export const overflow = (page: Page): Promise<string | null> =>
  * Слова, розірвані посередині: «Прода» на одному рядку, «ж» на наступному. Не рахуються довгі слова, адреси пошти та
  * рядки, які сховало скорочення з трьома крапками.
  */
-export const brokenWords = (page: Page): Promise<string[]> =>
+const brokenWords = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const broken = new Set<string>();
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -50,7 +56,7 @@ export const brokenWords = (page: Page): Promise<string[]> =>
   });
 
 /** Текст, який вилазить за край кнопки чи картки або зникає за ним без трьох крапок. */
-export const cutText = (page: Page): Promise<string[]> =>
+const cutText = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const cut = new Set<string>();
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -65,6 +71,15 @@ export const cutText = (page: Page): Promise<string[]> =>
         const { left, right } = box.getBoundingClientRect();
         const scrolls = style.overflowX === "auto" || style.overflowX === "scroll";
         const shortened = style.textOverflow === "ellipsis" || style.webkitLineClamp !== "none";
+        // Назву можна скоротити трьома крапками, суму ні: обрізане число читається як інше.
+        if (
+          style.textOverflow === "ellipsis" &&
+          box.scrollWidth > box.clientWidth &&
+          /\d\s?[₴$€¥]/.test(node.nodeValue)
+        ) {
+          cut.add(`сума «${node.nodeValue.trim().slice(0, 40)}» із трьома крапками`);
+          break;
+        }
         // Прокручуваний рядок, скорочення з трьома крапками і текст лише для читача екрана обрізані навмисно.
         if (scrolls || shortened || style.clipPath !== "none") break;
         const framed = parseFloat(style.borderRightWidth) > 0 || !/^rgba\(.*, 0\)$/.test(style.backgroundColor);
@@ -78,8 +93,39 @@ export const cutText = (page: Page): Promise<string[]> =>
     return [...cut];
   });
 
+/**
+ * Вміст, ширший за місце, яке дала йому картка чи рядок: він наїжджає на поля картки, хоч і не вилазить за її край.
+ * Від'ємні відступи й прокручувані ряди роблять це навмисно.
+ */
+const sticksOut = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const out = new Set<string>();
+    const px = (value: string): number => parseFloat(value) || 0;
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      const parent = element.parentElement;
+      if (!parent || element instanceof SVGElement || parent.closest("svg, select") || !element.checkVisibility())
+        continue;
+      const own = getComputedStyle(element);
+      const outer = getComputedStyle(parent);
+      if (own.display.startsWith("inline") || outer.display.startsWith("inline") || own.display === "contents")
+        continue;
+      if (outer.display === "contents" || own.position === "absolute" || own.position === "fixed") continue;
+      if (outer.overflowX !== "visible" || px(own.marginLeft) < 0 || px(own.marginRight) < 0) continue;
+      const box = element.getBoundingClientRect();
+      const place = parent.getBoundingClientRect();
+      if (place.width === 0) continue;
+      const right = place.right - px(outer.paddingRight) - px(outer.borderRightWidth);
+      const left = place.left + px(outer.paddingLeft) + px(outer.borderLeftWidth);
+      if (box.width > 0 && (box.right > right + 1.5 || box.left < left - 1.5))
+        out.add(
+          `«${element.textContent?.trim().slice(0, 30)}» <${element.tagName.toLowerCase()} class="${String(element.className).slice(0, 60)}"> на ${Math.round(Math.max(box.right - right, left - box.left))}`,
+        );
+    }
+    return [...out];
+  });
+
 /** Текст поверх іншого тексту: завелика сума наїхала на назву. Панелі, закріплені над прокрученим вмістом, не рахуються. */
-export const overlappingText = (page: Page): Promise<string[]> =>
+const overlappingText = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     interface Line {
       node: Node;
@@ -247,20 +293,24 @@ export const underCutout = (page: Page, cutout: number): Promise<string[]> =>
 
 /**
  * Таблиця, яку доводиться прокручувати вбік: другорядні стовпці мають ховатися раніше. Той самий текст на іншому
- * комп'ютері буває ширшим на 1–3 %, тому таблиця, що вміщається впритул, теж не годиться.
+ * комп'ютері буває ширшим на 1–3 %, тому таблиця, що вміщається впритул, теж не годиться. У GitHub текст уже ширший
+ * на ці 3 %, і запас там не потрібен.
  */
-export const wideTable = (page: Page): Promise<string | null> =>
-  page.evaluate(() => {
-    for (const box of document.querySelectorAll("[data-slot=table-container]")) {
-      const table = box.querySelector("table");
-      if (!table?.checkVisibility()) continue;
-      table.style.width = "0";
-      const needed = table.offsetWidth;
-      table.style.width = "";
-      if (needed > box.clientWidth * 0.97) return `потрібно ${needed} із ${box.clientWidth}`;
-    }
-    return null;
-  });
+const wideTable = (page: Page): Promise<string | null> =>
+  page.evaluate(
+    (allowed) => {
+      for (const box of document.querySelectorAll("[data-slot=table-container]")) {
+        const table = box.querySelector("table");
+        if (!table?.checkVisibility()) continue;
+        table.style.width = "0";
+        const needed = table.offsetWidth;
+        table.style.width = "";
+        if (needed > box.clientWidth * allowed) return `потрібно ${needed} із ${box.clientWidth}`;
+      }
+      return null;
+    },
+    process.env.CI ? 1 : 0.97,
+  );
 
 /** Темна тема відрізняється лише кольорами, тому в ній перевіряється контраст. */
 export async function violations(page: Page, theme: "light" | "dark" = "light", within = "html"): Promise<string[]> {
@@ -276,3 +326,17 @@ export async function violations(page: Page, theme: "light" | "dark" = "light", 
       .map((node) => `${id}: ${node.html.slice(0, 160)} (${node.any[0]?.message ?? node.all[0]?.message ?? ""})`),
   );
 }
+
+/** Усе, що псує розкладку на цій ширині екрана. Порожньо, коли сторінка чи вікно виглядають як задумано. */
+export const layoutProblems = async (page: Page): Promise<string[]> => {
+  const named = (name: string, found: (string | null)[]): string[] =>
+    found.filter((one) => one !== null).map((one) => `${name}: ${one}`);
+  return [
+    ...named("ширше за екран", [await overflow(page)]),
+    ...named("розірване слово", await brokenWords(page)),
+    ...named("обрізаний текст", await cutText(page)),
+    ...named("текст поверх тексту", await overlappingText(page)),
+    ...named("ширше за своє місце", await sticksOut(page)),
+    ...named("таблиця не вміщається", [await wideTable(page)]),
+  ];
+};

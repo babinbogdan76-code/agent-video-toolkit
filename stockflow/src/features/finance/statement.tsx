@@ -65,7 +65,7 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
           </dd>
           {line.parts && line.parts.length > 0 && (
             <dd className="mt-1.5 w-full pl-5.5">
-              <ul className="grid gap-1 text-xs text-muted-foreground">
+              <ul className="grid grid-cols-1 gap-1 text-xs text-muted-foreground">
                 {line.parts.map((part) => (
                   <li key={part.id}>
                     <Part {...part} />

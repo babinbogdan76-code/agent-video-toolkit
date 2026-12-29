@@ -181,8 +181,11 @@ export async function updateMember(ctx: RequestContext, id: string, input: z.out
   return withTenant(ctx.tenantId, async (tx) => {
     const member = await manageableMember(tx, ctx, id);
     const role = await assertGrantable(tx, ctx, input.roleId);
-    const known = await tx.category.count({ where: { id: { in: input.categoryScope } } });
-    if (known !== new Set(input.categoryScope).size) throw notFound("Категорію");
+    // Категорія, яка вже була в обмеженні, могла зникнути. Вона нічого не відкриває, тож не заважає ані вимкнути
+    // працівника, ані змінити йому роль. Додати можна лише наявні.
+    const added = new Set(input.categoryScope.filter((category) => !member.categoryScope.includes(category)));
+    const known = await tx.category.count({ where: { id: { in: [...added] } } });
+    if (known !== added.size) throw notFound("Категорію");
     await tx.membership.update({ where: { id }, data: input, select: { id: true } });
     const changes = diffFields(
       { role: member.role.name, status: member.status, categoryScope: member.categoryScope },

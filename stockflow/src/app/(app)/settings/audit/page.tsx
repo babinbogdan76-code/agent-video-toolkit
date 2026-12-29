@@ -117,7 +117,7 @@ function AuditRow({ item, timezone }: { item: AuditItem; timezone: string }) {
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
           />
         </summary>
-        <dl className="grid gap-1.5 border-t bg-secondary/40 px-4 py-3 text-xs">
+        <dl className="grid grid-cols-1 gap-1.5 border-t bg-secondary/40 px-4 py-3 text-xs">
           {details.slice(0, MAX_DETAILS).map((detail, index) => (
             <div key={index} className="flex flex-wrap gap-x-1.5">
               <dt className="text-muted-foreground">

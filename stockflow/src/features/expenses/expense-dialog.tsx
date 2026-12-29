@@ -7,11 +7,13 @@ import type { POST } from "@/app/api/expenses/route";
 import { DateField } from "@/components/form/date-field";
 import { NumberField, SelectField, SwitchRow, TextField } from "@/components/form/fields";
 import { FormDialog } from "@/components/form/form-dialog";
+import { useSession } from "@/components/session";
 import { Segmented } from "@/components/ui/segmented";
 import { useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { CURRENCIES, type Currency, type RateTable } from "@/lib/domain/currency";
 import { CURRENCY_SYMBOL, formatMoney, inputNumber, localDate } from "@/lib/format";
+import { withSelected } from "@/lib/options";
 import { typedNumber } from "@/lib/schemas/common";
 import { expensePaymentSchema, expenseSchema } from "@/lib/schemas/finance";
 import type { ExpenseListItem } from "@/server/services/expenses";
@@ -40,7 +42,18 @@ export function ExpenseDialog({
   options: ExpenseOptions;
   onClose: () => void;
 }) {
+  const { can } = useSession();
   const { rates, today, timezone } = options;
+  const categories = withSelected(
+    options.categories,
+    expense && { id: expense.category_id, name: expense.category_name, isOperating: expense.is_operating },
+  );
+  const suppliers = withSelected(
+    options.suppliers,
+    can("suppliers.view") && expense?.supplier_id
+      ? { id: expense.supplier_id, name: expense.supplier_name ?? "" }
+      : null,
+  );
   const rateFor = (currency: Currency): string => (currency === "UAH" ? "1" : inputNumber(rates[currency] ?? ""));
   const form = useSchemaForm(expenseSchema, {
     categoryId: expense?.category_id ?? "",
@@ -73,7 +86,7 @@ export function ExpenseDialog({
     ...shared,
     success: "Витрату змінено",
   });
-  const category = options.categories.find((item) => item.id === categoryId);
+  const category = categories.find((item) => item.id === categoryId);
   const base = typedNumber(amount)?.times(typedNumber(rate) ?? 0);
 
   return (
@@ -131,7 +144,7 @@ export function ExpenseDialog({
         }
       >
         <option value="">Оберіть категорію</option>
-        {options.categories.map((item) => (
+        {categories.map((item) => (
           <option key={item.id} value={item.id}>
             {item.name}
           </option>
@@ -151,10 +164,10 @@ export function ExpenseDialog({
         label="Дата витрати"
         hint="До якого дня віднести витрату у звіті про прибуток"
       />
-      {options.suppliers.length > 0 && (
+      {suppliers.length > 0 && (
         <SelectField form={form} name="supplierId" label="Постачальник" optional>
           <option value="">Без постачальника</option>
-          {options.suppliers.map((item) => (
+          {suppliers.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
             </option>

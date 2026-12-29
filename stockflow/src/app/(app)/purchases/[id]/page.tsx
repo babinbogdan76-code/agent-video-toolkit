@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Notice } from "@/components/feedback/notice";
 import { Columns, Fact, Facts, PageHeader, Rows, Section, Stack } from "@/components/layout/page";
 import { Split } from "@/components/layout/split";
+import { Phones } from "@/components/phones";
 import { ProductThumb } from "@/components/product-thumb";
 import { PurchaseActions } from "@/features/purchases/purchase-actions";
 import { PurchasePayments } from "@/features/purchases/purchase-payments";
@@ -230,9 +231,9 @@ export default async function PurchasePage({ params }: PageProps<"/purchases/[id
               </Fact>
               {purchase.supplier.phone && (
                 <Fact label="Телефон">
-                  <a href={`tel:${purchase.supplier.phone.replace(/[^\d+]/g, "")}`} className="whitespace-nowrap">
-                    {purchase.supplier.phone}
-                  </a>
+                  <span className="-my-2 block">
+                    <Phones value={purchase.supplier.phone} className="py-2" />
+                  </span>
                 </Fact>
               )}
               <Fact label="Замовлено">{formatDate(purchase.orderDate)}</Fact>

@@ -142,7 +142,7 @@ export function ImportPreview({
   return (
     <>
       <Section title="Що зміниться">
-        <ul className="grid gap-1.5 text-sm">
+        <ul className="grid grid-cols-1 gap-1.5 text-sm">
           <Line
             value={counts.variants}
             label="буде додано"
@@ -218,7 +218,7 @@ export function ImportPreview({
         {data.rows.length > 0 ? (
           <Rows className={cn("transition-opacity", loading && "opacity-50")} aria-busy={loading || undefined}>
             {data.rows.map((row) => (
-              <li key={row.line} className="grid gap-1.5 px-4 py-3">
+              <li key={row.line} className="grid grid-cols-1 gap-1.5 px-4 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 font-medium break-words">
                     {[row.name || "Без назви", row.variant].filter(Boolean).join(", ")}
@@ -239,7 +239,7 @@ export function ImportPreview({
                     .join(", ")}
                 </p>
                 {row.changes.length > 0 && (
-                  <dl className="grid gap-1 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
+                  <dl className="grid grid-cols-1 gap-1 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
                     {row.changes.map((change) => (
                       <div key={change.field} className="flex flex-wrap gap-x-1.5">
                         <dt className="text-muted-foreground">{FIELD_LABELS[change.field]}:</dt>

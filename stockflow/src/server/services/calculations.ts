@@ -55,7 +55,7 @@ export async function listCalculations(tx: Tx) {
       input: true,
       result: true,
       updatedAt: true,
-      supplier: { select: { name: true } },
+      supplier: { select: { id: true, name: true } },
       createdBy: { select: { name: true } },
     },
   });

@@ -246,7 +246,7 @@ export function ReturnForm({ sale, rates, allowNegative }: ReturnFormProps) {
                       </p>
                     )}
                   </Split>
-                  <div className="mt-2.5 grid gap-2.5 sm:flex sm:items-center sm:justify-between">
+                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:flex sm:items-center sm:justify-between">
                     <QuantityStepper
                       value={quantity}
                       max={item.returnable}

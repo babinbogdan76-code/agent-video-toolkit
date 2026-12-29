@@ -16,11 +16,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BEFORE, CellText, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExpenseDialog, type ExpenseOptions, ExpensePaymentDialog } from "@/features/expenses/expense-dialog";
 import { useAddParam } from "@/hooks/use-add-param";
 import { formatDate, formatMoney } from "@/lib/format";
 import { PAYMENT_METHOD_LABELS } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 import type { ExpenseListItem } from "@/server/services/expenses";
 
 type Dialog = { kind: "edit" | "pay" | "delete"; expense: ExpenseListItem };
@@ -156,7 +157,7 @@ export function ExpenseList({ items, options, manage }: ExpenseListProps) {
               <TableHead>Дата</TableHead>
               <TableHead>Категорія</TableHead>
               <TableHead className="w-full">Опис</TableHead>
-              <TableHead>Оплата</TableHead>
+              <TableHead from="medium">Оплата</TableHead>
               <TableHead from="medium">Записано</TableHead>
               <TableHead numeric>Сума</TableHead>
               {manage && (
@@ -172,7 +173,9 @@ export function ExpenseList({ items, options, manage }: ExpenseListProps) {
                 <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
                   {formatDate(expense.expense_date, "UTC", { short: true })}
                 </TableCell>
-                <TableCell className="font-medium whitespace-nowrap">{expense.category_name}</TableCell>
+                <TableCell className="font-medium">
+                  <CellText>{expense.category_name}</CellText>
+                </TableCell>
                 <TableCell className="min-w-32">
                   {expense.description ?? ""}
                   {expense.supplier_name && (
@@ -180,14 +183,18 @@ export function ExpenseList({ items, options, manage }: ExpenseListProps) {
                   )}
                   {origin(expense)}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">
+                <TableCell from="medium" className="text-muted-foreground">
                   <PaymentState expense={expense} />
                 </TableCell>
-                <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
-                  {expense.user_name}
+                <TableCell from="medium" className="text-muted-foreground">
+                  <CellText>{expense.user_name}</CellText>
                 </TableCell>
                 <TableCell numeric className="font-semibold">
                   <Amount expense={expense} />
+                  {/* Без власного стовпця стан оплати стоїть під сумою, як на телефоні. */}
+                  <span className={cn("mt-0.5 block text-xs font-normal text-muted-foreground", BEFORE.medium)}>
+                    <PaymentState expense={expense} />
+                  </span>
                 </TableCell>
                 {manage && <TableCell className="py-0 text-right">{menu(expense)}</TableCell>}
               </TableRow>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Figure } from "@/components/figure";
 import { Field } from "@/components/form/field";
 import { NumberInput } from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
@@ -114,9 +115,9 @@ export function PaymentFields({ due, draft, onChange, settled, cashReceived = tr
             ))}
           </div>
           {settled.change && (
-            <p className="mt-3 flex items-baseline justify-between gap-3" aria-live="polite">
+            <p className="@container mt-3 flex flex-wrap items-baseline gap-x-3" aria-live="polite">
               <span className="text-muted-foreground">Решта</span>
-              <span className="text-xl font-display tabular-nums">{formatMoney(settled.change)}</span>
+              <Figure className="ml-auto fit-xl">{formatMoney(settled.change)}</Figure>
             </p>
           )}
         </div>

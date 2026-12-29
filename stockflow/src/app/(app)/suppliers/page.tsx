@@ -6,11 +6,13 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { PageHeader, Row, Rows } from "@/components/layout/page";
 import { Pagination } from "@/components/list/pagination";
 import { SearchField } from "@/components/list/search-field";
+import { Phones } from "@/components/phones";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AddSupplierButton } from "@/features/suppliers/supplier-actions";
 import { dec } from "@/lib/decimal";
 import { PRODUCTS_FORMS, formatCount, formatMoney } from "@/lib/format";
+import { phoneEntries } from "@/lib/phone";
 import { page } from "@/lib/schemas/common";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -71,7 +73,12 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                 subtitle={
                   <>
                     {item.contact_name && <span className="block">{item.contact_name}</span>}
-                    {item.phone && <span className="block whitespace-nowrap">{item.phone}</span>}
+                    {item.phone &&
+                      phoneEntries(item.phone).map(({ text }) => (
+                        <span key={text} className="block">
+                          {text}
+                        </span>
+                      ))}
                     {!item.contact_name && !item.phone && formatCount(item.product_count, PRODUCTS_FORMS)}
                   </>
                 }
@@ -111,7 +118,9 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                     <TableCell from="medium" className="text-muted-foreground">
                       {item.contact_name}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{item.phone}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {item.phone && <Phones value={item.phone} className="py-0.5 whitespace-nowrap hover:underline" />}
+                    </TableCell>
                     <TableCell>{item.currency}</TableCell>
                     <TableCell numeric from="medium">
                       {item.product_count}

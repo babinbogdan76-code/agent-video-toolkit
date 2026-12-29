@@ -16,6 +16,7 @@ import { RETURN_CONDITION_LABELS, RETURN_REASON_LABELS } from "@/lib/labels";
 import { resolvePeriod } from "@/lib/period";
 import { page } from "@/lib/schemas/common";
 import { returnReasons } from "@/lib/schemas/sales";
+import { cn, wrapLong } from "@/lib/utils";
 import { can, requireAnyPermission } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { RETURNS_PAGE_SIZE, type ReturnListItem, listReturns } from "@/server/services/returns";
@@ -35,7 +36,7 @@ const FORMS = ["повернення", "повернення", "повернен
 const Items = ({ entry }: { entry: ReturnListItem }) => (
   <>
     {(entry.items ?? []).map((item) => (
-      <span key={item.name + item.condition} className="block">
+      <span key={item.name + item.condition} className={cn("block", wrapLong(item.name))}>
         {item.name}: {formatQuantity(item.quantity, item.unit)}, {RETURN_CONDITION_LABELS[item.condition].toLowerCase()}
       </span>
     ))}
@@ -136,7 +137,7 @@ export default async function ReturnsPage({ searchParams }: PageProps<"/returns"
                         {entry.sale_number}
                       </Link>
                     </TableCell>
-                    <TableCell className="max-w-sm">
+                    <TableCell className="max-w-sm min-w-36">
                       <Items entry={entry} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">

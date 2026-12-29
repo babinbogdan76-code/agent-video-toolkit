@@ -14,6 +14,7 @@ import { ReportHeader, periodParams } from "@/features/reports/report-header";
 import { PRODUCTS_FORMS, formatCount, formatMoney, formatPercent, formatQuantity } from "@/lib/format";
 import { resolvePeriod } from "@/lib/period";
 import { page } from "@/lib/schemas/common";
+import { cn, wrapLong } from "@/lib/utils";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { productProfit, productSortKeys } from "@/server/repositories/reports";
@@ -123,7 +124,7 @@ export default async function ProductReportPage({ searchParams }: PageProps<"/re
                           <Link
                             href={`/products/${item.id}`}
                             prefetch={false}
-                            className="font-medium underline-offset-4 hover:underline"
+                            className={cn("font-medium underline-offset-4 hover:underline", wrapLong(item.name))}
                           >
                             {item.name}
                           </Link>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Notice } from "@/components/feedback/notice";
 import { Columns, Fact, Facts, PageHeader, Rows, Section, Stack } from "@/components/layout/page";
+import { Phones } from "@/components/phones";
 import { Button } from "@/components/ui/button";
 import { PurchaseRow } from "@/features/purchases/purchase-row";
 import { SupplierActions } from "@/features/suppliers/supplier-actions";
@@ -107,12 +108,12 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
             <div className="grid gap-1">
               {supplier.contactName && <p className="pb-1 font-medium">{supplier.contactName}</p>}
               {supplier.phone && (
-                <a
-                  href={`tel:${supplier.phone.replace(/[^\d+]/g, "")}`}
-                  className="flex min-h-11 items-center gap-3 rounded-lg"
-                >
-                  <Phone aria-hidden className="size-[1.125rem] text-muted-foreground" /> {supplier.phone}
-                </a>
+                <div className="flex gap-3">
+                  <Phone aria-hidden className="mt-[0.8125rem] size-[1.125rem] shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <Phones value={supplier.phone} className="rounded-lg py-3" />
+                  </div>
+                </div>
               )}
               {supplier.email && (
                 <a

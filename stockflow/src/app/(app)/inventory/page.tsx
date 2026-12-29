@@ -6,7 +6,7 @@ import { z } from "zod";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageHeader, Row, Rows, Section, Stack } from "@/components/layout/page";
 import { Pagination } from "@/components/list/pagination";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CellText, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CountProgress, InventoryStatusBadge } from "@/features/inventory/inventory-status";
 import { StartInventoryButton } from "@/features/inventory/start-inventory";
 import { dec } from "@/lib/decimal";
@@ -139,8 +139,8 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
                         <TableCell>
                           <InventoryStatusBadge status={item.status} />
                         </TableCell>
-                        <TableCell from="medium" className="whitespace-nowrap text-muted-foreground">
-                          {item.user_name}
+                        <TableCell from="medium" className="text-muted-foreground">
+                          <CellText>{item.user_name}</CellText>
                         </TableCell>
                         <TableCell numeric from="medium">
                           {formatNumber(item.counted)} із {formatNumber(item.items)}

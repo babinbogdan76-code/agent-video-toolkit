@@ -40,7 +40,7 @@ import { type ActionOptions, useAction } from "@/hooks/use-action";
 import { dec } from "@/lib/decimal";
 import { PRODUCTS_FORMS, VARIANTS_FORMS, formatCount, formatMoney } from "@/lib/format";
 import type { ProductListItem } from "@/server/repositories/catalog";
-import { cn } from "@/lib/utils";
+import { cn, wrapLong } from "@/lib/utils";
 
 interface Option {
   id: string;
@@ -210,13 +210,13 @@ export function ProductList({ items, total, categories, suppliers, archived }: P
                     />
                   </TableCell>
                 )}
-                <TableCell>
+                <TableCell className="min-w-44">
                   <Link href={`/products/${item.id}`} prefetch={false} className="flex items-center gap-3 rounded-lg">
                     <ProductThumb id={item.thumb_id} className="size-10" />
                     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="min-w-0">
-                        <span className="line-clamp-2 font-medium">{item.name}</span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className={cn("line-clamp-2 font-medium", wrapLong(item.name))}>{item.name}</span>
+                        <span className={cn("block text-xs text-muted-foreground", wrapLong(item.sku))}>
                           {item.sku}
                           {item.variant_count > 1 && ` та ще ${formatCount(item.variant_count - 1, VARIANTS_FORMS)}`}
                         </span>

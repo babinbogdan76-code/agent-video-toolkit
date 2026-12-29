@@ -49,7 +49,10 @@ export function ImportColumns({
   const row = (field: ImportUpload["fields"][number]) => {
     const column = mapping[field.key];
     return (
-      <li key={field.key} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[1fr_1.2fr] sm:items-center sm:gap-6">
+      <li
+        key={field.key}
+        className="grid gap-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center sm:gap-6"
+      >
         <label htmlFor={`column-${field.key}`}>
           <span className="block text-sm font-medium">{field.label}</span>
           <span className="block text-xs text-pretty text-muted-foreground">{field.hint}</span>

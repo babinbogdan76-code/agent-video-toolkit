@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { today } from "../support/dates";
-import { expect, open, test } from "./support/fixtures";
+import { expect, isPhone, open, test } from "./support/fixtures";
 import { pickProduct } from "./support/pick";
 import { type Product, type Shop, query } from "./support/shop";
 
@@ -121,6 +121,48 @@ test("витрата: неоплачена, оплата, зміна і вида
     [shop.tenantId],
   );
   expect(Number(left!.total)).toBe(0);
+});
+
+test("категорія й постачальник в архіві лишаються в записаній витраті та в доборі списку", async ({ page, shop }) => {
+  const categoryId = (await shop.call("POST", "/api/expense-categories", { name: "Обладнання", isOperating: true })).id;
+  const supplierId = await shop.supplier("Майстерня меблів");
+  await shop.call("POST", "/api/expenses", {
+    categoryId,
+    supplierId,
+    description: "Вітрина",
+    amount: "5000",
+    currency: "UAH",
+    exchangeRate: "1",
+    expenseDate: today(),
+    payment: null,
+  });
+  await shop.call("DELETE", `/api/expense-categories/${categoryId}`);
+  await shop.call("POST", `/api/suppliers/${supplierId}/archive`, { archived: true });
+
+  await open(page, `/expenses?category=${categoryId}`);
+  if (isPhone(page)) await page.getByRole("button", { name: "Фільтри, вибрано: 1" }).click();
+  await expect(page.getByLabel("Категорія").filter({ visible: true }).locator("option:checked")).toHaveText(
+    "Обладнання (в архіві)",
+  );
+  if (isPhone(page)) await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await menu(page, "Змінити");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Категорія").locator("option:checked")).toHaveText("Обладнання (в архіві)");
+  await expect(dialog.getByLabel("Постачальник").locator("option:checked")).toHaveText("Майстерня меблів (в архіві)");
+  await dialog.getByLabel("Сума").fill("5100");
+  await dialog.getByRole("button", { name: "Зберегти" }).click();
+  await expect(page.getByText("Витрату змінено")).toBeVisible();
+  expect(
+    await query("SELECT 1 FROM expenses WHERE category_id = $1 AND supplier_id = $2 AND amount = 5100", [
+      categoryId,
+      supplierId,
+    ]),
+  ).toHaveLength(1);
+
+  await open(page, "/expenses?add=1");
+  await expect(dialog.getByLabel("Категорія").getByRole("option", { name: /Обладнання/ })).toHaveCount(0);
 });
 
 test("власна категорія витрат, яка не зменшує прибуток", async ({ page, shop }) => {

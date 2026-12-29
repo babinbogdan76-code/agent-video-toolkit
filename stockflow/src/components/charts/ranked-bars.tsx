@@ -27,7 +27,7 @@ export function RankedBars({
 }) {
   const longest = maxDec(dec(0), ...items.map((item) => dec(item.value)));
   return (
-    <ol className={cn("grid gap-1", className)}>
+    <ol className={cn("grid grid-cols-1 gap-1", className)}>
       {items.map((item) => {
         const width = longest.greaterThan(0) ? Math.max(0, dec(item.value).div(longest).times(100).toNumber()) : 0;
         const content = (

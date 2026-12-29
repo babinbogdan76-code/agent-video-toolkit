@@ -8,7 +8,7 @@ import { db } from "@/server/db/client";
 import { withTenant } from "@/server/db/tenant";
 import { catalogByIds, findByBarcode, listProducts, searchCatalog } from "@/server/repositories/catalog";
 import { listMovements, listStock } from "@/server/repositories/stock";
-import { createCategory, categoryTree } from "@/server/services/categories";
+import { categoryTree, createCategory, deleteCategory } from "@/server/services/categories";
 import { createExpense, deleteExpense } from "@/server/services/expenses";
 import { exportDataset } from "@/server/services/exports";
 import { uploadImport } from "@/server/services/imports";
@@ -470,6 +470,40 @@ describe("ролі та дозволи", () => {
     expect((await loadContext(session))?.roleKey).toBe("ADMIN");
     await updateMember(owner, member.membershipId, { roleId: adminRole.id, status: "DISABLED", categoryScope: [] });
     expect(await loadContext(session)).toBeNull();
+  });
+
+  it("категорію, якою обмежено працівника, не видалити, а його доступ можна змінити завжди", async () => {
+    const owner = await createOrg();
+    const { id: kitchen } = await createCategory(owner, { name: "Кухня", parentId: null });
+    const { id: decor } = await createCategory(owner, { name: "Декор", parentId: null });
+    await addProduct(owner, { name: "Ваза", categoryId: decor });
+    const member = await addMember(owner, "MANAGER", [kitchen]);
+    const roleId = (await inTenant(owner, listRoles)).find((role) => role.key === "MANAGER")!.id;
+    const session = { sessionId: key(), userId: member.userId, name: "x", email: "x", activeTenantId: owner.tenantId };
+    const set = (status: "ACTIVE" | "DISABLED", categoryScope: string[]) =>
+      updateMember(owner, member.membershipId, { roleId, status, categoryScope });
+    const seen = async (): Promise<string[]> => {
+      const ctx = (await loadContext(session))!;
+      return (
+        await inTenant(ctx, (tx) => listProducts(tx, ctx, { q: "", stock: "all", sort: "name", page: 1 }))
+      ).items.map((item) => item.name);
+    };
+
+    await expect(deleteCategory(owner, kitchen)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining(member.userName),
+    });
+
+    // Працівник пішов: категорія більше нікого не обмежує, і її можна прибрати.
+    await set("DISABLED", [kitchen]);
+    await deleteCategory(owner, kitchen);
+    // Він повернувся: видалена категорія не відкриває йому решти товарів, а змінити чи вимкнути доступ можна.
+    await set("ACTIVE", [kitchen]);
+    expect(await seen()).toEqual([]);
+    await expect(set("ACTIVE", [key()])).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await set("ACTIVE", [decor]);
+    expect(await seen()).toEqual(["Ваза"]);
+    await expect(set("ACTIVE", [kitchen])).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("керівник користувачів не може підвищити права понад власні", async () => {

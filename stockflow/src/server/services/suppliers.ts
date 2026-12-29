@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import type { Currency } from "@/lib/domain/currency";
+import { archivedName } from "@/lib/options";
 import type { SupplierInput } from "@/lib/schemas/catalog";
 import { likePattern, normalizeSearch } from "@/lib/search";
 import { json } from "@/server/api/json";
@@ -56,12 +57,25 @@ export async function listSuppliers(
 }
 export type SupplierListItem = Awaited<ReturnType<typeof listSuppliers>>["items"][number];
 
-export async function supplierOptions(tx: Tx): Promise<{ id: string; name: string; currency: Currency }[]> {
-  return tx.supplier.findMany({
-    where: { archivedAt: null },
+interface SupplierOption {
+  id: string;
+  name: string;
+  currency: Currency;
+  archived: boolean;
+}
+
+/** Постачальники для вибору. `selected`: уже вибраний, він лишається у списку навіть з архіву. */
+export async function supplierOptions(tx: Tx, selected?: string | null): Promise<SupplierOption[]> {
+  const rows = await tx.supplier.findMany({
+    where: selected ? { OR: [{ archivedAt: null }, { id: selected }] } : { archivedAt: null },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, currency: true },
+    select: { id: true, name: true, currency: true, archivedAt: true },
   });
+  return rows.map(({ archivedAt, name, ...row }) => ({
+    ...row,
+    name: archivedAt ? archivedName(name) : name,
+    archived: archivedAt !== null,
+  }));
 }
 
 /** Картка постачальника. Суми закупівель і борг рахуються окремо за кожною валютою та разом у базовій. */

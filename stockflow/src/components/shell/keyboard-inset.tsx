@@ -39,6 +39,11 @@ export function KeyboardInset() {
       // Пошук товару стає під шапку сам (ProductPicker).
       if (field.getAttribute("role") !== "combobox") field.scrollIntoView({ block: "nearest" });
     };
+    // Поле, яке зникло разом зі своїм вікном, у Safari не повідомляє про втрату фокуса. Екранна клавіатура, закрившись,
+    // сама змінить висоту вікна, а зі сканером чи зовнішньою клавіатурою жодної події не було б.
+    const removal = new MutationObserver(() => {
+      if (!opensKeyboard(document.activeElement)) update();
+    });
     const update = (): void => {
       cancelAnimationFrame(frame);
       if (pressed) return;
@@ -46,8 +51,13 @@ export function KeyboardInset() {
         const open = touch.matches && opensKeyboard(document.activeElement);
         const inset =
           open && viewport ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)) : 0;
-        if (open) root.dataset.keyboard = "open";
-        else delete root.dataset.keyboard;
+        if (open) {
+          root.dataset.keyboard = "open";
+          removal.observe(document.body, { childList: true, subtree: true });
+        } else {
+          delete root.dataset.keyboard;
+          removal.disconnect();
+        }
         root.style.setProperty("--keyboard", `${inset}px`);
         if (open && viewport) root.style.setProperty("--visible", `${Math.round(viewport.height)}px`);
         else root.style.removeProperty("--visible");
@@ -71,6 +81,7 @@ export function KeyboardInset() {
     viewport?.addEventListener("scroll", update);
     return () => {
       cancelAnimationFrame(frame);
+      removal.disconnect();
       document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("pointerup", release, true);
       document.removeEventListener("pointercancel", release, true);

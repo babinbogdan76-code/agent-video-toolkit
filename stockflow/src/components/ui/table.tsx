@@ -1,11 +1,14 @@
 import type * as React from "react";
-import { cn } from "@/lib/utils";
+import { cn, wrapLong } from "@/lib/utils";
 
 /**
  * Другорядні стовпці з'являються, коли таблиці вистачає місця: рахується її власна ширина, а не ширина екрана.
  * Без них вона вміщається на планшеті, а головні числа не ховаються за прокручуванням.
  */
 const FROM = { medium: "hidden @min-[54rem]:table-cell", wide: "hidden @min-[66rem]:table-cell" };
+
+/** Значення такого стовпця всередині сусіднього: видно, доки власний не вміщається. */
+export const BEFORE = { medium: "@min-[54rem]:hidden" };
 
 interface ColumnProps {
   numeric?: boolean;
@@ -53,10 +56,14 @@ export const TableHead = ({ className, numeric, from, ...props }: React.Componen
   />
 );
 
+/*
+ * wrap-normal: стовпець буває завширшки рівно з найдовше слово, і тоді загальний дозвіл рвати слова на межі рядка
+ * спрацював би через соту частку пікселя. Назву зовсім без пробілів переносить wrapLong.
+ */
 export const TableCell = ({ className, numeric, from, ...props }: React.ComponentProps<"td"> & ColumnProps) => (
   <td
     className={cn(
-      "px-2 py-2.5 align-middle first:pl-4 last:pr-4 @min-[54rem]:px-3",
+      "px-2 py-2.5 align-middle wrap-normal first:pl-4 last:pr-4 @min-[54rem]:px-3",
       numeric && "text-right whitespace-nowrap tabular-nums",
       from && FROM[from],
       className,
@@ -64,3 +71,18 @@ export const TableCell = ({ className, numeric, from, ...props }: React.Componen
     {...props}
   />
 );
+
+/**
+ * Стовпець із підписом, який вводить людина: категорія витрат, ім'я працівника, артикул. Короткий лишається в одному
+ * рядку, довгий переноситься і займає не більше 12rem, тому таблиця не виходить за екран.
+ */
+export const CellText = ({ children }: { children: string | null }) =>
+  children && (
+    <span
+      className={
+        children.length > 22 ? cn("inline-block max-w-48 min-w-28 align-top", wrapLong(children)) : "whitespace-nowrap"
+      }
+    >
+      {children}
+    </span>
+  );

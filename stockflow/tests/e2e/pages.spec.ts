@@ -1,6 +1,6 @@
 import { test } from "./support/filled";
 import { expect, isPhone, open, watch } from "./support/fixtures";
-import { brokenWords, cutText, overflow, overlappingText, violations, wideTable } from "./support/page-checks";
+import { layoutProblems, overflow, violations } from "./support/page-checks";
 import { Shop } from "./support/shop";
 
 /** Сторінки поділено на частини, щоб вони перевірялися паралельно. */
@@ -22,16 +22,7 @@ for (let part = 0; part < PARTS; part++) {
           found.push("форма з паролем без method=post");
         for (const width of theme === "dark" ? [] : isPhone(page) ? [320, 375, 430, 768] : [1024, 1280, 1440]) {
           await page.setViewportSize({ width, height: 800 });
-          const wide = await overflow(page);
-          if (wide) found.push(`ширина ${width}: ${wide}`);
-          const broken = await brokenWords(page);
-          if (broken.length > 0) found.push(`ширина ${width}, розірвані слова: ${broken.join(", ")}`);
-          const cut = await cutText(page);
-          if (cut.length > 0) found.push(`ширина ${width}, обрізаний текст: ${cut.join(", ")}`);
-          const overlapping = await overlappingText(page);
-          if (overlapping.length > 0) found.push(`ширина ${width}, текст поверх тексту: ${overlapping.join(", ")}`);
-          const table = await wideTable(page);
-          if (table) found.push(`ширина ${width}, таблиця не вміщається: ${table}`);
+          found.push(...(await layoutProblems(page)).map((problem) => `ширина ${width}: ${problem}`));
         }
         if (theme === "light")
           await page.setViewportSize(isPhone(page) ? { width: 393, height: 852 } : { width: 1440, height: 900 });

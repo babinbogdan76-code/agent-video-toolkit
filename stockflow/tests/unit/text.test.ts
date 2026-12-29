@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { gtinCheckDigit, isValidGtin, normalizeBarcode } from "@/lib/barcode";
 import { newId } from "@/lib/id";
 import { CURRENCY_NAMES, currencyTitle } from "@/lib/labels";
+import { phoneEntries } from "@/lib/phone";
 import { likePattern, normalizeSearch, searchTokens } from "@/lib/search";
+import { wrapLong } from "@/lib/utils";
 
 describe("пошук", () => {
   it("не розрізняє регістр, апострофи, ґ/г, є/е, ї/і та розкладку", () => {
@@ -49,4 +51,33 @@ it("ідентифікатори UUID v7 унікальні та впорядк�
 it("назва валюти посеред рядка пишеться з малої літери, а США лишається великими", () => {
   const codes = Object.keys(CURRENCY_NAMES) as (keyof typeof CURRENCY_NAMES)[];
   expect(codes.map(currencyTitle)).toEqual(["UAH, гривня", "USD, долар США", "EUR, євро", "CNY, юань"]);
+});
+
+describe("телефони постачальника", () => {
+  it("кожен номер набирається окремо, без внутрішнього номера й імені", () => {
+    expect(phoneEntries("+380 67 123 45 67, +380 50 765 43 21")).toEqual([
+      { text: "+380 67 123 45 67", dial: "+380671234567" },
+      { text: "+380 50 765 43 21", dial: "+380507654321" },
+    ]);
+    expect(phoneEntries("(044) 123-45-67 дод. 12; Олексій 067 1234567")).toEqual([
+      { text: "(044) 123-45-67 дод. 12", dial: "0441234567" },
+      { text: "Олексій 067 1234567", dial: "0671234567" },
+    ]);
+    expect(phoneEntries("044 123-45-67 / 067 123 45 67").map(({ dial }) => dial)).toEqual(["0441234567", "0671234567"]);
+  });
+
+  it("риска всередині номера, коротка чи незрозуміла частина нового номера не дають", () => {
+    expect(phoneEntries("044 123-45-67/68")).toEqual([{ text: "044 123-45-67/68", dial: "0441234567" }]);
+    expect(phoneEntries("+380 67 123 45 67, дод. 12").map(({ dial }) => dial)).toEqual(["+380671234567", null]);
+    expect(phoneEntries("пишіть у Telegram")).toEqual([{ text: "пишіть у Telegram", dial: null }]);
+    expect(phoneEntries("0671234567 0507654321")[0]!.dial).toBeNull();
+    expect(phoneEntries("0671234567, 0671234567"), "записаний двічі показано раз").toHaveLength(1);
+  });
+});
+
+describe("перенесення довгих назв", () => {
+  it("будь-де переноситься лише назва без пробілів, звичайні слова лишаються цілими", () => {
+    expect(wrapLong("Кабель_USB-C_Lightning_2м_чорний_обплетений")).toBe("wrap-anywhere");
+    expect(wrapLong("Електроводонагрівач накопичувальний, сушарка-обігрівач")).toBe("");
+  });
 });

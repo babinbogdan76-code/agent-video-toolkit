@@ -16,7 +16,7 @@ import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, formatRelative, variantLabel } from "@/lib/format";
 import { MOVEMENT_LABELS, type MovementType } from "@/lib/labels";
 import type { MovementDocument, MovementListItem } from "@/server/repositories/stock";
-import { cn } from "@/lib/utils";
+import { cn, wrapLong } from "@/lib/utils";
 
 const ICONS: Record<MovementType, LucideIcon> = {
   RECEIPT: ArrowDownToLine,
@@ -195,11 +195,11 @@ export function Movements({
                         <Link
                           href={`/products/${item.product_id}`}
                           prefetch={false}
-                          className="font-medium hover:underline"
+                          className={cn("font-medium hover:underline", wrapLong(item.product_name))}
                         >
                           {item.product_name}
                         </Link>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className={cn("block text-xs text-muted-foreground", wrapLong(item.sku))}>
                           {label ? `${label}, ${item.sku}` : item.sku}
                         </span>
                       </TableCell>

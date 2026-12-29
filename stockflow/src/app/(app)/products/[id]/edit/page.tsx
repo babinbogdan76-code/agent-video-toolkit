@@ -17,15 +17,18 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
   const ctx = await requirePage("products.manage");
   const { id } = await params;
   const { product, hasMovements, ...data } = await orNotFound(id, () =>
-    withTenant(ctx.tenantId, async (tx) => ({
-      product: await getProduct(tx, ctx, id),
-      hasMovements: Boolean(
-        await tx.stockMovement.findFirst({ where: { variant: { productId: id } }, select: { id: true } }),
-      ),
-      categories: await categoryOptions(tx, ctx),
-      suppliers: can(ctx, "suppliers.view") ? await supplierOptions(tx) : [],
-      rates: await loadRates(tx, ctx),
-    })),
+    withTenant(ctx.tenantId, async (tx) => {
+      const found = await getProduct(tx, ctx, id);
+      return {
+        product: found,
+        hasMovements: Boolean(
+          await tx.stockMovement.findFirst({ where: { variant: { productId: id } }, select: { id: true } }),
+        ),
+        categories: await categoryOptions(tx, ctx),
+        suppliers: can(ctx, "suppliers.view") ? await supplierOptions(tx, found.supplierId) : [],
+        rates: await loadRates(tx, ctx),
+      };
+    }),
   );
   const values = {
     name: product.name,

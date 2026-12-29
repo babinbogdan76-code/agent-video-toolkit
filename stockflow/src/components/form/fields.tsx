@@ -76,7 +76,7 @@ export function NumberField<V extends FieldValues, T>({
   className,
   suffix,
   ...input
-}: BoundProps<V, T> & InputProps & { suffix?: React.ReactNode }) {
+}: BoundProps<V, T> & InputProps & { suffix?: string }) {
   return (
     <Field
       label={label}
@@ -97,13 +97,15 @@ export function NumberInput({
   className,
   onFocus,
   ...props
-}: React.ComponentProps<"input"> & { suffix?: React.ReactNode }) {
+}: React.ComponentProps<"input"> & { suffix?: string }) {
   return (
     <span className="relative block">
       <Input
         inputMode="decimal"
         autoComplete="off"
-        className={cn("tabular-nums", suffix && "pr-14", className)}
+        className={cn("tabular-nums", className)}
+        // Позначка займає рівно своє місце: для «₴» менше, ніж для «компл.», решта поля лишається числу.
+        style={suffix ? { paddingRight: `calc(${(suffix.length * 0.8 + 0.3).toFixed(1)}ch + 1.125rem)` } : undefined}
         onFocus={(event) => {
           selectOnFocus(event);
           onFocus?.(event);

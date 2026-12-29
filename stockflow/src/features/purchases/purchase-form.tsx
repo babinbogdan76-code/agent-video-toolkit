@@ -36,6 +36,7 @@ import { ALLOCATION_LABELS, PURCHASE_COST_LABELS, currencyTitle } from "@/lib/la
 import { typedNumber } from "@/lib/schemas/common";
 import { type PurchaseFormValues, allocationMethods, purchaseCostTypes, purchaseSchema } from "@/lib/schemas/purchases";
 import { UNIT_INFO } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 interface PurchaseFormProps {
   purchase?: { id: string; number: string; status: "DRAFT" | "ORDERED" };
@@ -276,14 +277,14 @@ export function PurchaseForm({
                         name={`items.${index}.quantity`}
                         label="Кількість"
                         suffix={UNIT_INFO[item.unit].short}
-                        className="w-[8.5rem]"
+                        className="max-w-[8.5rem] min-w-[6.5rem] flex-1"
                       />
                       <NumberField
                         form={form}
                         name={`items.${index}.unitPrice`}
                         label="Ціна одиниці"
                         suffix={CURRENCY_SYMBOL[currency]}
-                        className="w-[8.5rem]"
+                        className="max-w-44 min-w-32 flex-[1.4]"
                       />
                       {line && (
                         <p className="min-w-32 flex-1 pb-2 text-right text-xs text-muted-foreground lg:pb-1.5">
@@ -329,9 +330,9 @@ export function PurchaseForm({
                     return (
                       <li
                         key={field.key}
-                        className="grid grid-cols-2 gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto] sm:items-end"
+                        className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto]"
                       >
-                        <SelectField form={form} name={`costs.${index}.type`} label="Вид">
+                        <SelectField form={form} name={`costs.${index}.type`} label="Вид" className="max-sm:col-span-2">
                           {purchaseCostTypes.map((type) => (
                             <option key={type} value={type}>
                               {PURCHASE_COST_LABELS[type]}
@@ -374,7 +375,10 @@ export function PurchaseForm({
                           size="icon"
                           onClick={() => costs.remove(index)}
                           aria-label="Прибрати витрату"
-                          className="justify-self-end text-muted-foreground max-sm:col-span-2 max-sm:-my-2"
+                          className={cn(
+                            "justify-self-end text-muted-foreground max-sm:col-start-2",
+                            code === "UAH" && "max-sm:-my-2",
+                          )}
                         >
                           <Trash2 />
                         </Button>

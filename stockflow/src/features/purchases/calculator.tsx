@@ -7,6 +7,7 @@ import type { POST } from "@/app/api/calculations/route";
 import type { DELETE, PUT } from "@/app/api/calculations/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { Figure } from "@/components/figure";
 import { NumberField, SelectField, TextField } from "@/components/form/fields";
 import { FormDialog } from "@/components/form/form-dialog";
 import { PriceField } from "@/components/form/price-field";
@@ -26,6 +27,7 @@ import { type RateTable } from "@/lib/domain/currency";
 import { DomainError } from "@/lib/domain/error";
 import { type ImportCalculatorResult, calculateImport } from "@/lib/domain/import-calculator";
 import { formatDate, formatMoney, formatNumber, formatPercent, inputNumber } from "@/lib/format";
+import { withSelected } from "@/lib/options";
 import { calculationSchema } from "@/lib/schemas/purchases";
 import { cn } from "@/lib/utils";
 import type { CalculationItem } from "@/server/services/calculations";
@@ -235,9 +237,9 @@ export function Calculator({ saved, suppliers, rates, timezone }: CalculatorProp
 
       <Stack className="max-xl:order-1 xl:sticky xl:top-5">
         <Section title="Собівартість">
-          <p>
+          <p className="@container">
             <span className="block text-xs text-muted-foreground">Повна собівартість одиниці</span>
-            <span className="text-3xl font-display tabular-nums">{result ? formatMoney(result.unitCost) : "–"}</span>
+            <Figure className="fit-3xl">{result ? formatMoney(result.unitCost) : "–"}</Figure>
             {result?.unitCostUsd && (
               <span className="ml-2 text-sm text-muted-foreground tabular-nums">
                 {formatMoney(result.unitCostUsd, "USD")}
@@ -375,7 +377,7 @@ function SaveDialog({
       />
       <SelectField form={form} name="supplierId" label="Постачальник" optional>
         <option value="">Не вказано</option>
-        {suppliers.map((supplier) => (
+        {withSelected(suppliers, current?.supplier).map((supplier) => (
           <option key={supplier.id} value={supplier.id}>
             {supplier.name}
           </option>
