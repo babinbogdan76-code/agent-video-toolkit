@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Field } from "@/components/form/field";
 import { pillClass, pillRow } from "@/components/list/pills";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFilters } from "@/hooks/use-filters";
@@ -113,6 +114,7 @@ export function PeriodTabs({
   className?: string;
 }) {
   const { apply, pending } = useFilters();
+  const { timezone } = useSession();
   const [choosing, setChoosing] = useState(false);
   const select = (key: PeriodKey): void => {
     if (key === "custom") setChoosing(true);
@@ -142,7 +144,7 @@ export function PeriodTabs({
               className={pillClass(active)}
             >
               {key === "custom" && <CalendarRange aria-hidden className="size-4" />}
-              {key === "custom" && active ? formatRange(value.from, value.to) : label}
+              {key === "custom" && active ? formatRange(value.from, value.to, timezone) : label}
             </button>
           );
         })}

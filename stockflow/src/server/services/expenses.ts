@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { dec, roundMoney } from "@/lib/decimal";
 import type { Currency } from "@/lib/domain/currency";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, localDate } from "@/lib/format";
 import type {
   ExpenseInput,
   ExpenseListQuery,
@@ -121,8 +121,7 @@ export async function updateExpense(ctx: RequestContext, id: string, input: Expe
         dec(current.amount).equals(dec(data.amount)) &&
         current.currency === data.currency &&
         dec(current.exchangeRate).equals(dec(data.exchangeRate)) &&
-        new Intl.DateTimeFormat("en-CA", { timeZone: ctx.settings.timezone }).format(current.paidAt) ===
-          input.payment.paidAt);
+        localDate(current.paidAt, ctx.settings.timezone) === input.payment.paidAt);
     if (!samePayment) {
       await voidPayments(tx, ctx, id);
       if (input.payment) await pay(tx, ctx, id, data, input.payment);

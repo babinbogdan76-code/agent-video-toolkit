@@ -50,7 +50,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         {!setup.sales && <FirstSteps setup={setup} permissions={ctx.permissions} />}
         {!analytics && <OwnSales ctx={ctx} />}
         {data?.current && setup.sales && (
-          <ProfitSummary current={data.current} previous={data.previous} comparison={comparisonLabel(period)} />
+          <ProfitSummary
+            current={data.current}
+            previous={data.previous}
+            comparison={comparisonLabel(period, ctx.settings.timezone)}
+          />
         )}
         {analytics && <QuickActions permissions={ctx.permissions} className="lg:hidden" />}
         {data?.stock && setup.products && (

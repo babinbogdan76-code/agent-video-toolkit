@@ -176,12 +176,12 @@ export function formatDate(
 }
 
 /** Проміжок між двома днями: «5 березня», «1–15 березня», «28 лютого – 3 березня». Рік показано, лише якщо він не поточний. */
-export function formatRange(from: string, to: string, now: Date = new Date()): string {
-  const current = String(now.getFullYear());
+export function formatRange(from: string, to: string, timezone: string, now: Date = new Date()): string {
+  const current = localDate(now, timezone).slice(0, 4);
   const year = from.slice(0, 4) !== current || to.slice(0, 4) !== current;
   if (from === to) return formatDate(from, "UTC", { year });
   if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}–${formatDate(to, "UTC", { year })}`;
-  return `${formatDate(from, "UTC", { year: year && from.slice(0, 4) !== to.slice(0, 4) })} – ${formatDate(to, "UTC", { year })}`;
+  return `${formatDate(from, "UTC", { year: year && from.slice(0, 4) !== to.slice(0, 4) })}${NBSP}– ${formatDate(to, "UTC", { year })}`;
 }
 
 export function formatTime(value: string | Date, timezone: string): string {

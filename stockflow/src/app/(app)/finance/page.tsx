@@ -132,8 +132,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
               ]}
             />
             <p className="mt-3 border-t pt-3 text-xs text-pretty text-muted-foreground">
-              {comparisonLabel(period)}. Оплата товару постачальнику не є витратою в цьому звіті: її вже враховано в
-              собівартості проданого.
+              {comparisonLabel(period, timezone)}. Оплата товару постачальнику не є витратою в цьому звіті: її вже
+              враховано в собівартості проданого.
               {!adjustments.isZero() &&
                 ` Ручні коригування залишків на ${formatMoney(adjustments, "UAH", { sign: true })} на прибуток не впливають.`}
             </p>

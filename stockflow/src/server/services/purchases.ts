@@ -2,7 +2,15 @@ import "server-only";
 import type { PurchaseStatus } from "@/generated/prisma/client";
 import { type Dec, dec, roundMoney, sum, toPlain } from "@/lib/decimal";
 import { type PurchaseTotals, calculatePurchase, receiptCost } from "@/lib/domain/purchase";
-import { formatCount, formatMoney, formatQuantity, POSITIONS_FORMS, sentence, variantLabel } from "@/lib/format";
+import {
+  POSITIONS_FORMS,
+  formatCount,
+  formatMoney,
+  formatQuantity,
+  localDate,
+  sentence,
+  variantLabel,
+} from "@/lib/format";
 import type { PurchaseInput, PurchasePaymentInput } from "@/lib/schemas/purchases";
 import { json } from "@/server/api/json";
 import { audit, diffFields } from "@/server/audit";
@@ -20,7 +28,7 @@ export const toDate = (value: string): Date => new Date(`${value}T00:00:00.000Z`
 
 /** Платіж, внесений сьогодні, отримує поточний час, а внесений заднім числом полудень того дня. */
 export const paymentTime = (day: string, timezone: string, now = new Date()): Date => {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
+  const today = localDate(now, timezone);
   if (day > today)
     throw invalid("Дата оплати не може бути в майбутньому.", { paidAt: "Оберіть сьогоднішню або минулу дату" });
   return day === today ? now : new Date(`${day}T12:00:00.000Z`);
@@ -441,9 +449,7 @@ export async function closePurchase(ctx: RequestContext, id: string, operationKe
             currency: ctx.settings.baseCurrency,
             exchangeRate: 1,
             amountBase: extrasLost.toFixed(),
-            expenseDate: toDate(
-              new Intl.DateTimeFormat("en-CA", { timeZone: ctx.settings.timezone }).format(new Date()),
-            ),
+            expenseDate: toDate(localDate(new Date(), ctx.settings.timezone)),
             description: `Додаткові витрати на недоотриманий товар, закупівля ${purchase.number}`,
             supplierId: purchase.supplierId,
             purchaseId: id,

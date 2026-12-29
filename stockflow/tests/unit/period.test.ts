@@ -7,6 +7,7 @@ import {
   formatNumber,
   formatPercent,
   formatQuantity,
+  formatRange,
   formatRelative,
   plural,
 } from "@/lib/format";
@@ -95,6 +96,20 @@ describe("форматування", () => {
       "Сьогодні, 00:30",
     );
     expect(view(formatRelative("2026-03-14T10:30:00Z", KYIV, new Date("2026-03-15T10:00:00Z")))).toBe("Вчора, 12:30");
+  });
+
+  it("проміжок між днями", () => {
+    const spring = new Date("2026-03-15T10:00:00Z");
+    const range = (from: string, to: string, now = spring) => formatRange(from, to, KYIV, now);
+    expect(view(range("2026-03-05", "2026-03-05"))).toBe("5 березня");
+    expect(view(range("2026-03-01", "2026-03-15"))).toBe("1–15 березня");
+    // Перенесений рядок не починається з тире: перед ним нерозривний пробіл, а після нього звичайний.
+    expect(range("2026-02-28", "2026-03-03")).toBe("28\u00a0лютого\u00a0– 3\u00a0березня");
+    expect(view(range("2025-12-28", "2026-01-03"))).toBe("28 грудня 2025 – 3 січня 2026");
+    // У Києві вже настав 2027 рік, хоча за годинником сервера ще 2026-й.
+    const newYear = new Date("2026-12-31T22:30:00Z");
+    expect(view(range("2026-12-01", "2026-12-15", newYear))).toBe("1–15 грудня 2026");
+    expect(view(range("2027-01-01", "2027-01-15", newYear))).toBe("1–15 січня");
   });
 
   it("відмінки після числа", () => {

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Field } from "@/components/form/field";
 import { type ActivePeriod, RangeDialog, RangeFields } from "@/components/list/period";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { type FilterValues, useFilters } from "@/hooks/use-filters";
@@ -30,6 +31,7 @@ interface FiltersProps {
 /** На комп'ютері фільтри стоять у рядку, на телефоні сховані за однією кнопкою з лічильником. */
 export function Filters({ fields: own, period, className }: FiltersProps) {
   const { values, apply } = useFilters();
+  const { timezone } = useSession();
   const [open, setOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [draft, setDraft] = useState<FilterValues>({});
@@ -44,7 +46,7 @@ export function Filters({ fields: own, period, className }: FiltersProps) {
             all: "За весь час",
             options: PERIODS.map(({ key, label }) => ({
               value: key,
-              label: key === "custom" && period?.key === "custom" ? formatRange(range.from, range.to) : label,
+              label: key === "custom" && period?.key === "custom" ? formatRange(range.from, range.to, timezone) : label,
             })),
           },
           ...own,
