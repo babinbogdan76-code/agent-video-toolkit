@@ -16,6 +16,9 @@ export function niceTicks(min: number, max: number, { target = 4, integer = fals
   return ticks;
 }
 
-/** Ширина осі за найдовшим підписом розміром 12 px: цифри та літери майже однакові, пробіли й крапки вдвічі вужчі. */
+/**
+ * Ширина осі за найдовшим підписом розміром 12 px: цифра чи літера займає до 8 px, пробіл чи крапка до 3,5 px, ще 10 px
+ * відділяють підпис від сітки. «800 млн» має лишитися цілим: без першої цифри це вже інше число.
+ */
 export const axisWidth = (labels: readonly string[]): number =>
-  10 + Math.max(0, ...labels.map((label) => 7 * label.length - 3.5 * (label.match(/[\s.,]/g)?.length ?? 0)));
+  10 + Math.max(0, ...labels.map((label) => 8 * label.length - 4.5 * (label.match(/[\s.,]/g)?.length ?? 0)));

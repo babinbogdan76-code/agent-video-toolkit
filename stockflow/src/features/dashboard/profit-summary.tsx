@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { Delta } from "@/components/delta";
-import { figureLength } from "@/components/figure";
+import { figureWidth } from "@/components/figure";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { DashboardData } from "@/server/services/dashboard";
@@ -80,7 +80,10 @@ export function ProfitSummary({
 
   return (
     <section aria-label="Показники за період" className="overflow-hidden rounded-2xl border bg-card">
-      <dl className={cn("px-4", profit && "xl:grid xl:grid-cols-5 xl:px-0")}>
+      <dl
+        className={cn("px-4", profit && "xl:grid xl:grid-cols-5 xl:px-0")}
+        style={figureWidth(...lines.map((line) => formatMoney(line.value)))}
+      >
         {lines.map((line, index) => (
           <div
             key={line.label}
@@ -109,7 +112,6 @@ export function ProfitSummary({
             </dt>
             <dd className="ml-auto flex flex-col items-end xl:mt-0.5 xl:ml-0 xl:items-start">
               <span
-                style={figureLength(formatMoney(line.value))}
                 className={cn(
                   "whitespace-nowrap tabular-nums",
                   line.main
@@ -130,13 +132,14 @@ export function ProfitSummary({
           <div key={item.label} className="px-2.5 py-3 first:pl-4 min-[360px]:px-3.5 xl:px-5 xl:first:pl-5">
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
             <dd className="mt-0.5">
-              <span
-                className={cn(
-                  "block font-semibold whitespace-nowrap tabular-nums min-[360px]:text-lg",
-                  item.value.length > 9 && "max-[359px]:text-sm",
-                )}
-              >
-                {item.value}
+              {/* Стовпець не вужчий за підпис і відсоток, а довга сума зменшується під те місце, що лишилося. */}
+              <span className="@container flex h-6 items-end">
+                <span
+                  style={figureWidth(item.value)}
+                  className="fit-base font-semibold tabular-nums min-[360px]:fit-lg"
+                >
+                  {item.value}
+                </span>
               </span>
               {item.delta}
             </dd>

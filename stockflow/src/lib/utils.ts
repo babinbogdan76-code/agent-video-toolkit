@@ -2,7 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
 const merge = extendTailwindMerge({
-  extend: { classGroups: { "font-size": ["text-2xs", { fit: ["xl", "2xl", "3xl", "figure"] }] } },
+  extend: { classGroups: { "font-size": ["text-2xs", { fit: ["sm", "base", "lg", "xl", "2xl", "3xl", "figure"] }] } },
 });
 
 /**

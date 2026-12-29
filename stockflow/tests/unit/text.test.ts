@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { figureWidth } from "@/components/figure";
 import { gtinCheckDigit, isValidGtin, normalizeBarcode } from "@/lib/barcode";
 import { newId } from "@/lib/id";
 import { CURRENCY_NAMES, currencyTitle } from "@/lib/labels";
@@ -79,5 +80,20 @@ describe("перенесення довгих назв", () => {
   it("будь-де переноситься лише назва без пробілів, звичайні слова лишаються цілими", () => {
     expect(wrapLong("Кабель_USB-C_Lightning_2м_чорний_обплетений")).toBe("wrap-anywhere");
     expect(wrapLong("Електроводонагрівач накопичувальний, сушарка-обігрівач")).toBe("");
+  });
+});
+
+describe("розмір великих чисел", () => {
+  const ems = (...texts: string[]) => Number((figureWidth(...texts) as Record<string, string>)["--ems"]);
+
+  it("не менший за виміряну ширину числа", () => {
+    // Найширше з трьох рушіїв і двох накреслень, у кеглях.
+    expect(ems("592\u00a0592\u00a0737,20\u00a0₴")).toBeGreaterThanOrEqual(9.3);
+    expect(ems("1\u00a0234\u00a0567\u00a0₴")).toBeGreaterThanOrEqual(6.26);
+  });
+
+  it("числа одного ряду беруть розмір найдовшого", () => {
+    expect(ems("0\u00a0₴", "12\u00a0345,67\u00a0₴", "5\u00a0₴")).toBe(ems("12\u00a0345,67\u00a0₴"));
+    expect(ems()).toBe(1);
   });
 });

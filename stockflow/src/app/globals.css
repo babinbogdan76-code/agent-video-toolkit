@@ -281,10 +281,10 @@
   letter-spacing: -0.01em;
 }
 
-/* Велике число одним рядком: розмір обмежують ширина картки з `@container` і кількість знаків у --chars. Знак цього
-   шрифту в середньому займає половину кегля, 0.55 лишає запас. */
+/* Велике число одним рядком: розмір обмежують ширина картки з `@container` і ширина самого числа в кеглях, --ems
+   (figureWidth). */
 @utility fit-* {
-  font-size: min(--value(--text-*), calc(100cqi / (var(--chars) * 0.55)));
+  font-size: min(--value(--text-*), calc(100cqi / var(--ems)));
   line-height: 1.2;
   white-space: nowrap;
 }

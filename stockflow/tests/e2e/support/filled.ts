@@ -90,6 +90,14 @@ export async function fill(): Promise<Filled> {
     refunds: [{ method: "CASHLESS", amount: "2469135.78" }],
     exchange: null,
   });
+  // Рахунок на сотні мільйонів: стільки цифр мають вміщати підсумки, осі графіків і картки звітів.
+  const tunnel = await shop.product({
+    name: "Тунельна піч",
+    price: "12345678,90",
+    cost: "9876543,21",
+    quantity: "30",
+  });
+  await shop.sell(tunnel, "24", "296296293.60");
   await shop.call("POST", "/api/stock/operations", {
     type: "TRANSFER",
     warehouseId: shop.warehouseId,

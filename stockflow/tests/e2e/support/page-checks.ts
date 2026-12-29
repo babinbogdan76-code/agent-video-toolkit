@@ -101,6 +101,14 @@ const sticksOut = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const out = new Set<string>();
     const px = (value: string): number => parseFloat(value) || 0;
+    /** На скільки пікселів прямокутник вийшов за місце для вмісту: рамка й поля елемента до нього не входять. */
+    const excess = (box: DOMRect, parent: Element): number => {
+      const style = getComputedStyle(parent);
+      const place = parent.getBoundingClientRect();
+      const right = place.right - px(style.paddingRight) - px(style.borderRightWidth);
+      const left = place.left + px(style.paddingLeft) + px(style.borderLeftWidth);
+      return place.width === 0 ? 0 : Math.max(box.right - right, left - box.left);
+    };
     for (const element of document.querySelectorAll<HTMLElement>("body *")) {
       const parent = element.parentElement;
       if (!parent || element instanceof SVGElement || parent.closest("svg, select") || !element.checkVisibility())
@@ -112,14 +120,24 @@ const sticksOut = (page: Page): Promise<string[]> =>
       if (outer.display === "contents" || own.position === "absolute" || own.position === "fixed") continue;
       if (outer.overflowX !== "visible" || px(own.marginLeft) < 0 || px(own.marginRight) < 0) continue;
       const box = element.getBoundingClientRect();
-      const place = parent.getBoundingClientRect();
-      if (place.width === 0) continue;
-      const right = place.right - px(outer.paddingRight) - px(outer.borderRightWidth);
-      const left = place.left + px(outer.paddingLeft) + px(outer.borderLeftWidth);
-      if (box.width > 0 && (box.right > right + 1.5 || box.left < left - 1.5))
+      const over = excess(box, parent);
+      if (box.width > 0 && over > 1.5)
         out.add(
-          `«${element.textContent?.trim().slice(0, 30)}» <${element.tagName.toLowerCase()} class="${String(element.className).slice(0, 60)}"> на ${Math.round(Math.max(box.right - right, left - box.left))}`,
+          `«${element.textContent?.trim().slice(0, 30)}» <${element.tagName.toLowerCase()} class="${String(element.className).slice(0, 60)}"> на ${Math.round(over)}`,
         );
+    }
+    // Сам текст: рядок, якому заборонено переноситися, виходить за власний блок, а блок цього не показує.
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (texts.nextNode()) {
+      const node = texts.currentNode;
+      if (!node.nodeValue?.trim() || !node.parentElement?.checkVisibility()) continue;
+      let block: Element = node.parentElement;
+      while (["inline", "contents"].includes(getComputedStyle(block).display)) block = block.parentElement!;
+      if (block.closest("svg, select") || getComputedStyle(block).overflowX !== "visible") continue;
+      range.selectNodeContents(node);
+      const over = excess(range.getBoundingClientRect(), block);
+      if (over > 1.5) out.add(`рядок «${node.nodeValue.trim().slice(0, 30)}» на ${Math.round(over)}`);
     }
     return [...out];
   });

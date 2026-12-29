@@ -29,8 +29,10 @@ describe("вісь графіка", () => {
   });
 
   it("лишає підписам стільки місця, скільки займає найдовший", () => {
-    expect(axisWidth(["0", "20"])).toBe(24);
-    expect(axisWidth(["0", "3\u00a0000"])).toBe(41.5);
+    expect(axisWidth(["0", "20"])).toBe(26);
+    expect(axisWidth(["0", "3\u00a0000"])).toBe(45.5);
+    // Виміряно в Chrome: 51 px сам підпис і 8 px до сітки.
+    expect(axisWidth(["0", "800\u00a0млн"])).toBeGreaterThan(59);
     expect(axisWidth(["-150\u00a0тис.", "0"])).toBeGreaterThan(axisWidth(["150\u00a0тис.", "0"]));
     expect(axisWidth([])).toBe(10);
   });

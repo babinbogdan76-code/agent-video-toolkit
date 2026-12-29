@@ -2,6 +2,7 @@ import { ChartColumn } from "lucide-react";
 import type { Metadata } from "next";
 import { RankedBars } from "@/components/charts/ranked-bars";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { figureWidth } from "@/components/figure";
 import { Section } from "@/components/layout/page";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ReportHeader } from "@/features/reports/report-header";
@@ -50,19 +51,28 @@ export default async function CategoryReportPage({ searchParams }: PageProps<"/r
               }))}
             />
           </Section>
-          <div className="grid gap-3 lg:hidden">
+          <div
+            className="grid gap-3 lg:hidden"
+            style={figureWidth(
+              ...rows.flatMap((row) => [row.revenue, row.cost, row.profit].map((sum) => formatMoney(sum))),
+            )}
+          >
             {byProfit.map((row) => (
               <Section key={row.id ?? "none"} title={row.name}>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm tabular-nums">
-                  {[
-                    ["Виручка", formatMoney(row.revenue)],
-                    ["Собівартість", formatMoney(row.cost)],
-                    ["Валовий прибуток", formatMoney(row.profit)],
-                    ["Націнка", formatPercent(row.markup)],
-                  ].map(([label, value]) => (
+                  {(
+                    [
+                      ["Виручка", formatMoney(row.revenue)],
+                      ["Собівартість", formatMoney(row.cost)],
+                      ["Валовий прибуток", formatMoney(row.profit)],
+                      ["Націнка", formatPercent(row.markup)],
+                    ] as const
+                  ).map(([label, value]) => (
                     <div key={label}>
                       <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="font-semibold">{value}</dd>
+                      <dd className="@container">
+                        <span className="block fit-sm font-semibold">{value}</span>
+                      </dd>
                     </div>
                   ))}
                 </dl>
