@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { test } from "./support/filled";
-import { expect, isPhone, open } from "./support/fixtures";
+import { fill } from "./support/filled";
+import { expect, isPhone, open, test } from "./support/fixtures";
 import { brokenWords, cutText, overflow, violations } from "./support/page-checks";
 
 /** Уже вибраний варіант не повинен нічого змінювати, тому його не натискаємо. */
@@ -32,6 +32,7 @@ function listen(page: Page): { events: number } {
 /** Чи відбулося хоч щось: зміна на сторінці, запит, перехід або вибір файлу. Сам фокус на кнопці не рахується. */
 async function press(page: Page, seen: { events: number }, selector: string, name: string): Promise<boolean> {
   const index = (await names(page, selector)).indexOf(name);
+  if (index < 0) throw new Error(`Немає кнопки «${name}»: ${page.url()}`);
   const before = seen.events;
   await page.evaluate(() => {
     const seen = window as unknown as { changes: number };
@@ -73,35 +74,55 @@ async function windowProblems(page: Page): Promise<string[]> {
   ];
 }
 
+/** Входить у нову крамницю і повертає адреси її сторінок. */
+async function enter(page: Page): Promise<string[]> {
+  const { shop, paths } = await fill();
+  await page.context().clearCookies();
+  await page.context().addCookies((await shop.http.storageState()).cookies);
+  await shop.http.dispose();
+  return paths;
+}
+
 const PARTS = 6;
 for (let part = 0; part < PARTS; part++) {
-  test(`кожна кнопка щось робить, а її вікно вміщається, частина ${part + 1}`, async ({ page, filled }) => {
+  test(`кожна кнопка щось робить, а її вікно вміщається, частина ${part + 1}`, async ({ page }) => {
     test.setTimeout(150_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
     const seen = listen(page);
     // Найтісніший екран: iPhone SE або збільшений масштаб, на комп'ютері перша ширина з боковим меню.
     await page.setViewportSize(isPhone(page) ? { width: 320, height: 568 } : { width: 1024, height: 768 });
     const problems: Record<string, string[]> = {};
-    for (const path of filled.paths.filter((_, index) => index % PARTS === part)) {
+    let paths = await enter(page);
+    for (const index of [...paths.keys()].filter((index) => index % PARTS === part)) {
+      const title = paths[index]!.replace(/[0-9a-f-]{36}/, ":id");
       // Меню застосунку однакове всюди: його кнопки перевіряються на головній.
-      const buttons = path === "/" ? BUTTONS : `main ${BUTTONS}`;
-      await open(page, path);
-      const url = page.url();
+      const buttons = title === "/" ? BUTTONS : `main ${BUTTONS}`;
+      const start = async (menu?: string): Promise<void> => {
+        await open(page, paths[index]!);
+        if (menu) await press(page, seen, buttons, menu);
+      };
+      const pressAndCheck = async (selector: string, name: string, menu?: string): Promise<void> => {
+        // Попереднє натискання провело операцію, і кнопки вже немає: потрібна крамниця, де її ще не натискали.
+        if (!(await names(page, selector)).includes(name)) {
+          paths = await enter(page);
+          await start(menu);
+        }
+        const reacted = await press(page, seen, selector, name);
+        const found = [...(reacted ? [] : ["нічого не робить"]), ...(await windowProblems(page))];
+        if (found.length > 0) problems[[title, menu, name].filter(Boolean).join(", ")] = found;
+      };
+      await start();
       for (const name of new Set(await names(page, buttons))) {
         if (name.startsWith("Вийти")) continue;
-        const check = async (label: string, reacted: boolean): Promise<void> => {
-          const found = [...(reacted ? [] : ["нічого не робить"]), ...(await windowProblems(page))];
-          if (found.length > 0) problems[`${path.replace(/[0-9a-f-]{36}/, ":id")} ${label}`] = found;
-        };
         // Відкрите вікно, інша адреса або зникла кнопка: починаємо зі свіжої сторінки.
-        const untouched = page.url() === url && (await page.locator(`${WINDOW}, [role=menu]`).count()) === 0;
-        if (!untouched || !(await names(page, buttons)).includes(name)) await open(page, path);
-        await check(name, await press(page, seen, buttons, name));
+        const untouched =
+          page.url().endsWith(paths[index]!) && (await page.locator(`${WINDOW}, [role=menu]`).count()) === 0;
+        if (!untouched || !(await names(page, buttons)).includes(name)) await start();
+        await pressAndCheck(buttons, name);
         for (const item of await names(page, MENU_ITEMS)) {
           if (item.startsWith("Вийти")) continue;
-          await open(page, path);
-          await press(page, seen, buttons, name);
-          await check(`${name}, ${item}`, await press(page, seen, MENU_ITEMS, item));
+          await start(name);
+          await pressAndCheck(MENU_ITEMS, item, name);
         }
       }
     }
