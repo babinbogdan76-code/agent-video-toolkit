@@ -141,13 +141,27 @@ test("продаж: другий дотик, що припав уже на че�
   await open(page, "/sale");
   await addToCart(page, "Глечик");
   await openCheckout(page);
+  // Другий дотик припадає на чек тієї самої миті, коли він з'явився.
+  const second = page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        new MutationObserver((_, observer) => {
+          const buttons = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')];
+          const button = buttons.find(({ textContent }) => textContent === "Новий продаж");
+          if (!button) return;
+          observer.disconnect();
+          button.click();
+          resolve(button.ariaDisabled);
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
   await confirmButton(page).click();
-  const again = receipt(page).getByRole("button", { name: "Новий продаж" });
-  // Чек ще виїжджає знизу, коли на нього припадає другий дотик.
-  await again.dispatchEvent("click");
-  await expect(receipt(page)).toBeVisible();
+  expect(await second, "кнопка, яка ще не діє, такою і виглядає").toBe("true");
   await page.waitForTimeout(1000);
   await expect(receipt(page)).toBeVisible();
+  const again = receipt(page).getByRole("button", { name: "Новий продаж" });
+  await expect(again).toBeEnabled();
+  await expect(again).toBeFocused();
   await again.click();
   await expect(receipt(page)).toBeHidden();
   expect(await shop.salesCount()).toBe(1);
