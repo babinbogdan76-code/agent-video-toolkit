@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct } from "./support/pick";
 import { type Product, type Shop, query } from "./support/shop";
 
 const sale = async (shop: Shop, product: Product, quantity: string): Promise<string> =>
@@ -24,8 +25,7 @@ test("обмін з доплатою: старий товар на складі,
   await page.getByRole("textbox", { name: "Кількість до повернення: Склянка" }).fill("1");
   await page.getByRole("button", { name: "Не підійшов" }).click();
   await page.getByRole("radio", { name: "Інший товар" }).click();
-  await page.getByRole("combobox", { name: "Товар на обмін" }).fill("Миска");
-  await page.getByRole("option", { name: /Миска/ }).click();
+  await pickProduct(page, "Миска", page.getByRole("combobox", { name: "Товар на обмін" }));
   await expect(page.getByText("50 ₴").filter({ visible: true }).first(), "доплата покупця").toBeVisible();
   await page.getByRole("button", { name: "Провести обмін" }).dblclick();
   await expect(page).toHaveURL(`/sales/${id}`);

@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct } from "./support/pick";
 import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale";
 import { query } from "./support/shop";
 
@@ -41,8 +42,7 @@ test("закупівля, отримання частинами, продаж, �
   await test.step("закупівля: 10 шт. по 60 ₴ і доставка 100 ₴", async () => {
     await open(page, "/purchases/new");
     await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
-    await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill("глечик");
-    await page.getByRole("option", { name: /Глечик/ }).click();
+    await pickProduct(page, "глечик");
     await page.getByLabel("Кількість").fill("10");
     await page.getByLabel("Ціна одиниці").fill("60");
     await page.getByRole("button", { name: "Додати", exact: true }).click();

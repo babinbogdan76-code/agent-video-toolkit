@@ -1,14 +1,12 @@
 import { type Page, expect } from "@playwright/test";
 import { isPhone } from "./fixtures";
+import { pickProduct } from "./pick";
 
 /** Поле пошуку товару: на телефоні воно в шапці, на комп'ютері в основній колонці. */
 export const productSearch = (page: Page) =>
   page.getByRole("combobox", { name: /^Назва, артикул/ }).filter({ visible: true });
 
-export async function addToCart(page: Page, name: string): Promise<void> {
-  await productSearch(page).fill(name);
-  await page.getByRole("option", { name }).first().click();
-}
+export const addToCart = (page: Page, name: string): Promise<void> => pickProduct(page, name, productSearch(page));
 
 /** На телефоні чек відкривається знизу, на комп'ютері завжди видно праворуч. */
 export async function openCheckout(page: Page): Promise<void> {

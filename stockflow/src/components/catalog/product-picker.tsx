@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type CatalogItem, useCatalogSearch } from "@/hooks/use-catalog-search";
 import { showProblem } from "@/hooks/use-action";
+import { useSteadyList } from "@/hooks/use-steady-list";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,8 @@ interface ProductPickerProps {
   invalid?: boolean;
 }
 
+/** Менша зміна висоти вікна означає панель Safari, а не клавіатуру. */
+const KEYBOARD_MIN = 120;
 /** Схоже на штрихкод або артикул, а не на слово: такий код шукаємо точно. */
 const CODE = /^[\dA-Z][\w.-]{3,}$/i;
 
@@ -61,12 +64,38 @@ export function ProductPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [status, setStatus] = useState<ScanStatus | null>(null);
+  const [raised, setRaised] = useState(false);
   const visible = open && (suggest || text.trim() !== "");
-  const { items, loading, loaded, error, query } = useCatalogSearch(text, { warehouseId, enabled: visible });
+  const search = useCatalogSearch(text, { warehouseId, enabled: visible });
+  const { loading, loaded, error, query } = search;
+  const { items, panel, settling, moved, press, release } = useSteadyList(search.items);
 
   useEffect(() => {
     if (focusOnDesktop && window.matchMedia("(min-width: 1024px)").matches) input.current?.focus();
   }, [focusOnDesktop]);
+
+  // Підказки відкриваються під полем, а на телефоні там стоїть клавіатура. Щойно вона піднялася, поле переїжджає під
+  // шапку сторінки, і над клавіатурою видно кілька товарів, а не один. У касі поле вже стоїть у шапці, рухати нічого.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport || !window.matchMedia("(pointer: coarse)").matches) return;
+    const check = (): void => {
+      if (!root.current || viewport.height > window.innerHeight - KEYBOARD_MIN) return;
+      viewport.removeEventListener("resize", check);
+      setRaised(root.current.getBoundingClientRect().top > window.innerHeight / 5);
+    };
+    const frame = requestAnimationFrame(check);
+    viewport.addEventListener("resize", check);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", check);
+      setRaised(false);
+    };
+  }, [open]);
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (raised) root.current?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+  }, [raised]);
 
   const choose = (item: CatalogItem, scanning = false): PickResult => {
     setText("");
@@ -104,6 +133,8 @@ export function ProductPicker({
         if (!root.current?.contains(event.relatedTarget)) setOpen(false);
       }}
     >
+      {/* Коротку сторінку інакше не було б куди прокрутити. */}
+      {raised && <span aria-hidden className="pointer-events-none absolute top-0 left-0 h-dvh w-px" />}
       <Search
         aria-hidden
         className="pointer-events-none absolute top-[1.375rem] left-3.5 size-[1.125rem] -translate-y-1/2 text-muted-foreground lg:top-5"
@@ -157,8 +188,13 @@ export function ProductPicker({
         onCode={(code) => void lookup(code, true)}
       />
       {visible && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-lg">
-          <ul id={listId} role="listbox" aria-label="Знайдені товари">
+        <div
+          ref={panel}
+          // Дотик до списку або до порожнього місця в ньому не забирає фокус із поля, інакше підказки закрилися б.
+          onMouseDown={(event) => event.preventDefault()}
+          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-lg keyboard:max-h-[min(22rem,calc(var(--visible)-env(safe-area-inset-top)-8.625rem))]"
+        >
+          <ul id={listId} role="listbox" aria-label="Знайдені товари" aria-busy={loading || settling}>
             {items.map((item, index) => (
               <li
                 key={item.id}
@@ -166,13 +202,15 @@ export function ProductPicker({
                 role="option"
                 aria-selected={index === active}
                 className={cn(
-                  "cursor-pointer rounded-xl px-2.5 py-2",
+                  "cursor-pointer rounded-xl px-2.5 py-2 transition-opacity",
                   index === active && "bg-accent",
-                  loading && "opacity-60",
+                  (loading || moved(index)) && "opacity-60",
                 )}
                 onPointerMove={() => setActive(index)}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(item)}
+                onPointerDown={() => press(index)}
+                onClick={() => {
+                  if (release()) choose(item);
+                }}
               >
                 <CatalogItemContent item={item} price={price} />
                 {selected?.has(item.id) && (

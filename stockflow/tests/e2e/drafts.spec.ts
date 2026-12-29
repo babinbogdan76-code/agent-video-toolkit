@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct as pick } from "./support/pick";
 import { type Shop, query } from "./support/shop";
 
 /** iPhone вивантажує сторінку, коли людина переходить в інший застосунок. Для форми це те саме, що перезавантаження. */
@@ -12,10 +13,6 @@ const count = async (table: "purchases" | "products", shop: Shop): Promise<numbe
     (await query<{ count: string }>(`SELECT count(*) AS count FROM ${table} WHERE tenant_id = $1`, [shop.tenantId]))[0]!
       .count,
   );
-const pick = async (page: Page, name: string): Promise<void> => {
-  await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill(name);
-  await page.getByRole("option", { name: new RegExp(name) }).click();
-};
 const supplier = (shop: Shop, name = "Гончарня") =>
   shop.call<{ id: string }>("POST", "/api/suppliers", {
     name,

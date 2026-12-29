@@ -16,7 +16,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, back, actions, children }: PageHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 -mx-4 mb-4 bg-background/94 px-4 pt-[env(safe-area-inset-top)] pb-1 backdrop-blur-md sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-5 lg:bg-transparent lg:px-0 lg:pb-0 lg:backdrop-blur-none">
+    <header className="sticky top-0 z-30 -mx-4 mb-4 bg-background px-4 pt-[env(safe-area-inset-top)] pb-1 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-5 lg:bg-transparent lg:px-0 lg:pb-0">
       {/* На вузькому екрані кнопки переходять під заголовок, а не стискають його до розірваних слів. */}
       <div className="flex min-h-14 flex-wrap items-center gap-2 py-1 lg:min-h-11 lg:gap-3 lg:py-0">
         {back && (

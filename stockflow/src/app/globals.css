@@ -51,6 +51,7 @@
   --overlay: rgb(15 18 23 / 0.45);
   --nav: 4rem;
   --keyboard: 0px;
+  --visible: 100dvh;
   /* Сповіщення на телефоні стоїть під шапкою, щоб не закривати її кнопок. */
   --toast-top: calc(env(safe-area-inset-top) + 4rem);
 }
@@ -163,7 +164,7 @@
     font-stretch: 100%;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(env(safe-area-inset-top) + 5rem);
     scroll-padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 5rem);
   }
 
@@ -194,6 +195,11 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  /* Навколо SVG браузер малює рамку й після дотику: графік лишався б обведеним. Вона потрібна лише клавіатурі. */
+  :focus:not(:focus-visible) {
+    outline: none;
   }
 
   /* Стрілки в числових полях заважають на телефоні й псують вирівнювання. */

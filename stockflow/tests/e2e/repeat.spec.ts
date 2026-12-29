@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct } from "./support/pick";
 import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale";
 import { type Product, type Shop, query } from "./support/shop";
 
@@ -20,10 +21,7 @@ const supplier = async (shop: Shop): Promise<string> =>
       notes: "",
     })
   ).id;
-const pick = async (page: Page): Promise<void> => {
-  await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill("Глечик");
-  await page.getByRole("option", { name: /Глечик/ }).click();
-};
+const pick = (page: Page): Promise<void> => pickProduct(page, "Глечик");
 
 interface Form {
   name: string;

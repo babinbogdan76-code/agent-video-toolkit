@@ -9,7 +9,8 @@ const opensKeyboard = (element: Element | null): boolean =>
 
 /**
  * Safari на iPhone не зменшує сторінку, коли відкриває клавіатуру, тому панель дій опинилася б під нею.
- * Тут вимірюється висота клавіатури, а стилі піднімають панель і ховають нижнє меню.
+ * Тут вимірюється висота клавіатури, а стилі піднімають панель і ховають нижнє меню. Окремо записано висоту видимої
+ * частини: Safari вміє зсувати її всередині сторінки, і тоді до низу екрана вже не стільки, скільки займає клавіатура.
  *
  * Натискання на кнопку забирає фокус із поля, і панель опускається. Доки палець на екрані, вона мусить стояти на місці:
  * інакше кнопка втекла б з-під нього, а натискання зникло б.
@@ -31,6 +32,8 @@ export function KeyboardInset() {
         if (open) root.dataset.keyboard = "open";
         else delete root.dataset.keyboard;
         root.style.setProperty("--keyboard", `${inset}px`);
+        if (open && viewport) root.style.setProperty("--visible", `${Math.round(viewport.height)}px`);
+        else root.style.removeProperty("--visible");
       });
     };
     const press = (): void => {

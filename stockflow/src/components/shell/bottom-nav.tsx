@@ -32,7 +32,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Головне меню"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/96 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden print:hidden keyboard:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden keyboard:hidden"
     >
       <ul className="mx-auto grid h-(--nav) max-w-lg auto-cols-fr grid-flow-col">
         {items.map((item) => {

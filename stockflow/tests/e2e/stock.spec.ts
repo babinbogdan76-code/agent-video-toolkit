@@ -1,11 +1,8 @@
 import type { ElementHandle, Page } from "@playwright/test";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct as pick } from "./support/pick";
 import { type Shop, query } from "./support/shop";
 
-const pick = async (page: Page, name: string): Promise<void> => {
-  await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill(name);
-  await page.getByRole("option", { name: new RegExp(name) }).click();
-};
 const quantity = (page: Page, name: string) => page.getByRole("textbox", { name: `Кількість: ${name}` });
 const enter = async (page: Page, name: string, value: string): Promise<void> => {
   await quantity(page, name).fill(value);
