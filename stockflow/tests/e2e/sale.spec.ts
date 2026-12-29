@@ -153,14 +153,40 @@ test("без інтернету продаж не проводиться, а ч�
   await context.setOffline(true);
   await expect(page.getByText("Немає інтернету. Дані на екрані можуть бути застарілими")).toBeVisible();
   await expect(confirmButton(page)).toBeDisabled();
+  // Зі зв'язком застосунок сам оновлює сторінку. Перезавантаження посеред цього Safari вважає перерваним.
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/sale");
   await context.setOffline(false);
   await expect(page.getByText("З'єднання відновлено")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await (await refreshed).finished();
   await page.reload();
   await expect(page.getByText("1 позиція").first()).toBeVisible();
   await openCheckout(page);
   await confirmButton(page).click();
   await expect(receipt(page)).toBeVisible();
+  expect(await shop.salesCount()).toBe(1);
+});
+
+test("зв'язок зник одразу після продажу: підсумок із рештою лишається на екрані", async ({ page, context, shop }) => {
+  await cartWith(page, shop);
+  await page.getByLabel("Отримано готівкою").fill("200");
+  const change = receipt(page).getByText(/Решта\s*50\s₴/);
+  await page.route(SALES, async (route) => {
+    const response = await route.fetch();
+    await context.setOffline(true);
+    await route.fulfill({ response });
+  });
+  await confirmButton(page).click();
+  await expect(change).toBeVisible();
+  await expect(page.getByText("Немає інтернету. Дані на екрані можуть бути застарілими")).toBeAttached();
+  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/sale");
+  await context.setOffline(false);
+  await (await refreshed).finished();
+  await expect(change).toBeVisible();
+  // Підсумок, який щойно з'явився, не закривається: людина ще не встигла його побачити.
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "Новий продаж" }).click();
+  await expect(receipt(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "До оплати" }), "чек порожній").toBeHidden();
   expect(await shop.salesCount()).toBe(1);
 });
 

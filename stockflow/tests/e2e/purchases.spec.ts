@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
+import { pickProduct } from "./support/pick";
 import { type Product, type Shop, query } from "./support/shop";
 
 async function supplier(shop: Shop, currency = "UAH"): Promise<string> {
@@ -54,8 +55,7 @@ test("закупівля в юанях: курс, вага доставки й �
   await expect(page.getByLabel("Валюта закупівлі")).toHaveValue("CNY");
   await page.getByLabel(/^Курс/).first().fill("5,8");
   for (const [index, name] of ["Чохол", "Чайник"].entries()) {
-    await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill(name);
-    await page.getByRole("option", { name: new RegExp(name) }).click();
+    await pickProduct(page, name);
     await page.getByRole("textbox", { name: "Кількість" }).nth(index).fill("10");
     await page
       .getByLabel("Ціна одиниці")
@@ -112,8 +112,7 @@ test("скасована закупівля і видалена чернетка
 
   await open(page, "/purchases/new");
   await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
-  await page.getByRole("combobox", { name: "Знайти товар і додати" }).fill("Глечик");
-  await page.getByRole("option", { name: /Глечик/ }).click();
+  await pickProduct(page, "Глечик");
   await page.getByRole("button", { name: "У чернетки" }).click();
   await expect(page.getByText("Чернетка").filter({ visible: true }).first()).toBeVisible();
   await menu(page, "Видалити чернетку");
@@ -149,8 +148,10 @@ test("калькулятор імпорту: повна собівартість
   await page.getByRole("dialog").getByLabel("Назва").fill("Чохли, авіа");
   await page.getByRole("dialog").getByRole("button", { name: "Зберегти" }).click();
   await expect(page.getByText("Розрахунок збережено")).toBeVisible();
+  const saved = page.getByRole("button", { name: /Чохли, авіа.*301,95/ });
+  await expect(saved).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: /Чохли, авіа.*301,95/ }).click();
+  await saved.click();
   await expect(page.getByRole("textbox", { name: "Ціна одиниці" })).toHaveValue("35");
   await page.getByRole("button", { name: "Дії: Чохли, авіа" }).click();
   await page.getByRole("menuitem", { name: "Видалити" }).click();

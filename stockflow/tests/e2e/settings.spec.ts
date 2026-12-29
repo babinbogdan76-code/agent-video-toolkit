@@ -132,17 +132,12 @@ test("склади: новий, основний і заборона видал�
     await page.getByRole("menuitem", { name: item }).click();
   };
   await menu("Ринок", "Зробити основним");
-  await expect
-    .poll(
-      async () =>
-        (
-          await query<{ name: string }>("SELECT name FROM warehouses WHERE tenant_id = $1 AND is_default", [
-            shop.tenantId,
-          ])
-        )[0]!.name,
-    )
-    .toBe("Ринок");
+  const market = page.getByRole("listitem").filter({ hasText: "Ринок" });
+  await expect(market.getByText("Основний", { exact: true })).toBeVisible();
+  const main = await query("SELECT name FROM warehouses WHERE tenant_id = $1 AND is_default", [shop.tenantId]);
+  expect(main).toEqual([{ name: "Ринок" }]);
   await page.reload();
+  await expect(market.getByText("Основний", { exact: true })).toBeVisible();
   await menu("Основний склад", "Видалити");
   await page.getByRole("button", { name: "Видалити", exact: true }).click();
   await expect(page.getByText("На складі ще є товар")).toBeVisible();
