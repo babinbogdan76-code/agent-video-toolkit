@@ -16,13 +16,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SupplierDialog, type SupplierValues } from "@/features/suppliers/supplier-dialog";
 
-export function AddSupplierButton() {
+export function AddSupplierButton({ wide }: { wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="max-lg:size-11 max-lg:px-0" aria-label="Додати постачальника">
-        <Plus /> <span className="max-lg:hidden">Додати постачальника</span>
+      <Button
+        onClick={() => setOpen(true)}
+        className={wide ? undefined : "max-lg:size-11 max-lg:px-0"}
+        aria-label="Додати постачальника"
+      >
+        <Plus /> <span className={wide ? undefined : "max-lg:hidden"}>Додати постачальника</span>
       </Button>
       {open && (
         <SupplierDialog

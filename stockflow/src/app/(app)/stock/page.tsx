@@ -274,7 +274,11 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
         <EmptyState
           icon={Boxes}
           title="На складі ще порожньо"
-          description="Спершу додайте товари в каталог, потім оформіть закупівлю або надходження."
+          description={
+            can(ctx, "products.manage")
+              ? "Спершу додайте товари в каталог, потім оформіть закупівлю або надходження."
+              : "Коли товар надійде, він з'явиться тут."
+          }
         >
           <Button asChild>
             <Link href="/products">До каталогу</Link>

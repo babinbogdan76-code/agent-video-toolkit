@@ -141,3 +141,54 @@ test("закупівля, отримання частинами, продаж, �
       await expect(page.locator("main").getByText(text).filter({ visible: true }).first()).toBeVisible();
   });
 });
+
+const step = (page: Page, title: string | RegExp) => page.getByRole("main").getByRole("link", { name: title });
+const go = (page: Page, name: string) =>
+  page.getByRole("navigation").getByRole("link", { name, exact: true }).filter({ visible: true }).click();
+
+test("перший день: підказки ведуть від порожнього обліку до першого прибутку, без жодної адреси", async ({ page }) => {
+  await open(page, "/");
+  await step(page, "Додайте товари").click();
+  await expect(page.getByRole("link", { name: "Завантажити з таблиці" })).toBeVisible();
+  const add = page.getByRole("main").getByRole("button", { name: "Додати товар" });
+  await expect(add, "головна кнопка порожнього каталогу підписана і на телефоні").toHaveText("Додати товар");
+  await add.click();
+  const dialog = page.getByRole("dialog", { name: "Новий товар" });
+  await dialog.getByLabel("Назва").fill("Кошик плетений");
+  await dialog.getByRole("textbox", { name: "Ціна продажу" }).fill("450");
+  await dialog.getByRole("textbox", { name: "Закупівельна ціна" }).fill("300");
+  await dialog.getByLabel("Зараз у наявності").fill("4");
+  await dialog.getByRole("button", { name: "Додати", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await go(page, "Головна");
+  await expect(step(page, /Додайте товари.*зроблено/)).toBeVisible();
+  await expect(step(page, /Запишіть залишки.*зроблено/)).toBeVisible();
+  await step(page, "Проведіть перший продаж").click();
+  await addToCart(page, "кошик");
+  await openCheckout(page);
+  await confirmButton(page).click();
+  await receipt(page).getByRole("button", { name: "Новий продаж" }).click();
+  await expect(receipt(page)).toBeHidden();
+
+  await go(page, "Головна");
+  await expect(fact(page, "Виручка")).toContainText("450 ₴");
+  await expect(fact(page, "Валовий прибуток")).toContainText("150 ₴");
+  await expect(page.getByText("Перші кроки"), "підказки зникають, коли вже нема чого підказувати").toHaveCount(0);
+});
+
+test("працівникові не пропонують кроків, на які він не має права", async ({ browser, shop }) => {
+  const steps = async (role: "ADMIN" | "MANAGER" | "EMPLOYEE") => {
+    const { client } = await shop.employee(role);
+    const context = await browser.newContext({ storageState: await client.http.storageState() });
+    const page = await context.newPage();
+    await open(page, "/");
+    const links = page.getByRole("main").getByRole("listitem").getByRole("link");
+    const found = await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+    await context.close();
+    return found;
+  };
+  expect(await steps("ADMIN")).toEqual(["/products", "/stock/operation?type=RECEIPT", "/sale"]);
+  expect(await steps("MANAGER")).toEqual(["/products", "/sale"]);
+  expect(await steps("EMPLOYEE")).toEqual(["/sale"]);
+});

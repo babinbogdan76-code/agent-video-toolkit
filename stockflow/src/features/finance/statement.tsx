@@ -1,9 +1,18 @@
 import type * as React from "react";
+import Link from "next/link";
 import { Delta } from "@/components/delta";
 import { Split } from "@/components/layout/split";
+import { LinkPressed } from "@/components/list/link-pressed";
 import { dec } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+interface StatementPart {
+  id: string;
+  label: string;
+  value: string;
+  href?: string;
+}
 
 export interface StatementLine {
   label: React.ReactNode;
@@ -14,8 +23,8 @@ export interface StatementLine {
   good?: "up" | "down";
   /** Проміжний підсумок і головний результат. */
   level?: "total" | "result";
-  /** З чого складається рядок. */
-  parts?: { id: string; label: React.ReactNode; value: string }[];
+  /** З чого складається рядок. Частина з адресою веде до своїх записів. */
+  parts?: StatementPart[];
 }
 
 /** Обчислення у стовпчик: знак, назва з поясненням, сума. Так само, як його писали б на папері. */
@@ -59,12 +68,7 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
               <ul className="grid gap-1 text-xs text-muted-foreground">
                 {line.parts.map((part) => (
                   <li key={part.id}>
-                    <Split
-                      as="span"
-                      end={<span className="whitespace-nowrap tabular-nums">{formatMoney(part.value)}</span>}
-                    >
-                      <span className="break-words">{part.label}</span>
-                    </Split>
+                    <Part {...part} />
                   </li>
                 ))}
               </ul>
@@ -73,6 +77,26 @@ export function Statement({ lines, className }: { lines: StatementLine[]; classN
         </div>
       ))}
     </dl>
+  );
+}
+
+function Part({ label, value, href }: StatementPart) {
+  const row = (
+    <Split as="span" end={<span className="whitespace-nowrap tabular-nums">{formatMoney(value)}</span>}>
+      <span className={cn("break-words", href && "underline decoration-border underline-offset-4")}>{label}</span>
+    </Split>
+  );
+  if (!href) return row;
+  return (
+    // Натискати можна весь рядок, а не лише слово: пальцем у дрібний підпис не влучити.
+    <Link
+      href={href}
+      prefetch={false}
+      className="relative -mx-2 flex min-h-10 items-center overflow-hidden rounded-lg px-2 transition-colors hover:bg-accent/60 active:bg-accent lg:min-h-8"
+    >
+      {row}
+      <LinkPressed />
+    </Link>
   );
 }
 

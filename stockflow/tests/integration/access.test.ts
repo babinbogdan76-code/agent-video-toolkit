@@ -2,16 +2,18 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS } from "@/lib/permissions";
 import { productSchema, supplierSchema } from "@/lib/schemas/catalog";
 import { expenseSchema } from "@/lib/schemas/finance";
+import { stockOperationSchema } from "@/lib/schemas/stock";
 import { loadContext } from "@/server/auth/context";
 import { db } from "@/server/db/client";
 import { withTenant } from "@/server/db/tenant";
 import { catalogByIds, findByBarcode, listProducts, searchCatalog } from "@/server/repositories/catalog";
-import { listStock } from "@/server/repositories/stock";
+import { listMovements, listStock } from "@/server/repositories/stock";
 import { createCategory, categoryTree } from "@/server/services/categories";
 import { createExpense, deleteExpense } from "@/server/services/expenses";
 import { exportDataset } from "@/server/services/exports";
 import { uploadImport } from "@/server/services/imports";
-import { applyInventory, startInventory } from "@/server/services/inventory";
+import { applyInventory, assertInventory, getInventory, startInventory } from "@/server/services/inventory";
+import { listNotifications } from "@/server/services/notifications";
 import { bulkProducts, createProduct, duplicateProduct, getProduct, updateProduct } from "@/server/services/products";
 import { cancelPurchase, getPurchase } from "@/server/services/purchases";
 import { getSale } from "@/server/services/sales";
@@ -326,6 +328,11 @@ describe("ролі та дозволи", () => {
     expect((await db().productVariant.findUniqueOrThrow({ where: { id: variantId } })).purchasePrice?.toFixed()).toBe(
       "60",
     );
+    // Надходження без закупівлі: залишок росте за поточною собівартістю, а не за надісланою.
+    const warehouseId = await defaultWarehouse(owner);
+    const receipt = { type: "RECEIPT", warehouseId, reason: "x", items: [{ variantId, quantity: "1", unitCost: "1" }] };
+    await stockOperation(admin, stockOperationSchema.parse(receipt), key());
+    expect(await stockOf(owner, variantId)).toEqual({ quantity: "4", cost: "240" });
   });
 
   it("працівник із дозволеними категоріями бачить і продає лише їх", async () => {
@@ -363,6 +370,94 @@ describe("ролі та дозволи", () => {
     // Зведені дані всієї організації для такого працівника закриті, навіть якщо роль їх дозволяє.
     expect(employee.permissions.has("dashboard.view")).toBe(false);
     expect(employee.permissions.has("sales.viewAll")).toBe(false);
+  });
+
+  it("обмежений категоріями працівник не бачить і не змінює на складі чужого товару", async () => {
+    const owner = await createOrg();
+    const allowed = await createCategory(owner, { name: "Чай", parentId: null });
+    const hidden = await createCategory(owner, { name: "Кава", parentId: null });
+    const tea = await addProduct(owner, { name: "Сенча", quantity: "5", categoryId: allowed.id, minStock: "9" });
+    const coffee = await addProduct(owner, { name: "Арабіка", quantity: "5", categoryId: hidden.id, minStock: "9" });
+    const warehouseId = await defaultWarehouse(owner);
+    const { id: toWarehouseId } = await createWarehouse(owner, { name: "Другий", address: null });
+    const count = await startInventory(owner, { warehouseId, categoryId: null, comment: null }, key());
+    // Типові права адміністратора: складські операції, інвентаризація і сповіщення про залишки.
+    const admin = await addMember(owner, "ADMIN", [allowed.id]);
+
+    const operation = (type: string, variantId: string): Promise<unknown> =>
+      stockOperation(
+        admin,
+        stockOperationSchema.parse({
+          type,
+          warehouseId,
+          ...(type === "TRANSFER" ? { toWarehouseId } : {}),
+          reason: "Перевірка",
+          items: [{ variantId, ...(type === "ADJUSTMENT" ? { actualQuantity: "4" } : { quantity: "1" }) }],
+        }),
+        key(),
+      );
+    for (const type of ["RECEIPT", "WRITE_OFF", "ADJUSTMENT", "TRANSFER"])
+      await expect(operation(type, coffee.variantId), type).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await stockOf(owner, coffee.variantId, warehouseId)).quantity).toBe("5");
+    await operation("WRITE_OFF", tea.variantId);
+    expect((await stockOf(owner, tea.variantId)).quantity).toBe("4");
+
+    // Інвентаризація рахує весь склад, тому її для такого працівника наче немає.
+    await expect(inTenant(admin, (tx) => getInventory(tx, admin, count.id))).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(inTenant(admin, (tx) => assertInventory(tx, admin, count.id))).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+
+    const names = async (ctx: Ctx) => ({
+      journal: (await inTenant(ctx, (tx) => listMovements(tx, ctx, { q: "" }))).items.map((item) => item.product_name),
+      alerts: (await listNotifications(ctx, 1, "all")).items.map(({ body }) => body.split(":")[0]).sort(),
+      unread: (await listNotifications(ctx, 1, "all")).unread,
+    });
+    expect(await names(admin)).toEqual({ journal: ["Сенча", "Сенча"], alerts: ["Сенча"], unread: 1 });
+    expect((await names(owner)).alerts).toEqual(["Арабіка", "Сенча"]);
+  });
+
+  it("журнал руху веде лише до документів, які людина може відкрити", async () => {
+    const owner = await createOrg();
+    const product = await addProduct(owner, { quantity: "5" });
+    const purchase = await orderPurchase(owner, {
+      items: [{ variantId: product.variantId, quantity: "2", unitPrice: "50" }],
+    });
+    await receive(owner, purchase.id);
+    const item = { variantId: product.variantId, quantity: "1" };
+    const sale = await sell(owner, [item], "100");
+    const [sold] = (await inTenant(owner, (tx) => getSale(tx, owner, sale.id))).items;
+    await giveBack(owner, sale.id, {
+      reason: "NOT_SUITABLE",
+      items: [{ saleItemId: sold!.id, quantity: "1", condition: "RESALABLE" }],
+      refunds: [{ method: "CASH", amount: "100" }],
+    });
+    const role = (await inTenant(owner, listRoles)).find(({ key }) => key === "EMPLOYEE")!;
+    await updateRolePermissions(owner, role.id, { permissions: ["sales.create", "stock.view"] });
+    const employee = await addMember(owner, "EMPLOYEE");
+    const own = await sell(employee, [item], "100");
+
+    const documents = async (ctx: Ctx) =>
+      (await inTenant(ctx, (tx) => listMovements(tx, ctx, { q: "" }))).items.map(({ type, document }) => [
+        type,
+        document && `${document.type} ${document.id}`,
+      ]);
+    expect(await documents(owner)).toEqual([
+      ["SALE", `SALE ${own.id}`],
+      ["RETURN", `SALE ${sale.id}`],
+      ["SALE", `SALE ${sale.id}`],
+      ["RECEIPT", `PURCHASE ${purchase.id}`],
+      ["RECEIPT", null],
+    ]);
+    expect(await documents(employee)).toEqual([
+      ["SALE", `SALE ${own.id}`],
+      ["RETURN", null],
+      ["SALE", null],
+      ["RECEIPT", null],
+      ["RECEIPT", null],
+    ]);
   });
 
   it("вимкнений учасник втрачає доступ одразу, зміна ролі діє з наступного запиту", async () => {

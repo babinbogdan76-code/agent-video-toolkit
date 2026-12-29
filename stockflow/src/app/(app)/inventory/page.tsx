@@ -1,6 +1,7 @@
 import { ClipboardList } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { z } from "zod";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageHeader, Row, Rows, Section, Stack } from "@/components/layout/page";
@@ -11,7 +12,7 @@ import { StartInventoryButton } from "@/features/inventory/start-inventory";
 import { dec } from "@/lib/decimal";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { page } from "@/lib/schemas/common";
-import { can, requirePage } from "@/server/auth/context";
+import { can, requirePage, seesWholeStock } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { listWarehouses } from "@/server/repositories/stock";
 import { categoryOptions } from "@/server/services/categories";
@@ -24,6 +25,7 @@ const scopeOf = (item: InventoryListItem): string => `${item.warehouse_name}, ${
 
 export default async function InventoriesPage({ searchParams }: PageProps<"/inventory">) {
   const ctx = await requirePage("stock.view");
+  if (!seesWholeStock(ctx)) forbidden();
   const query = querySchema.parse(await searchParams);
   const canCount = can(ctx, "inventory.count");
   const { list, warehouses, categories } = await withTenant(ctx.tenantId, async (tx) => ({
@@ -159,7 +161,11 @@ export default async function InventoriesPage({ searchParams }: PageProps<"/inve
         <EmptyState
           icon={ClipboardList}
           title="Інвентаризацій ще не було"
-          description="Порахуйте товар на полицях, і система покаже нестачі, надлишки та їхню вартість. Залишки зміняться лише після вашого підтвердження."
+          description={
+            canCount
+              ? "Порахуйте товар на полицях, і система покаже нестачі, надлишки та їхню вартість. Залишки зміняться лише після вашого підтвердження."
+              : "Коли товар порахують, результат з'явиться тут."
+          }
         >
           {canCount && <StartInventoryButton wide warehouses={warehouses} categories={categories} />}
         </EmptyState>

@@ -15,6 +15,10 @@ export const PRODUCTS_PAGE_SIZE = 40;
 export const categoryScope = (ctx: Pick<RequestContext, "categoryScope">, column: Prisma.Sql): Prisma.Sql =>
   ctx.categoryScope === null ? Prisma.sql`true` : Prisma.sql`${column} = ANY(${[...ctx.categoryScope]}::uuid[])`;
 
+/** Те саме обмеження для запитів Prisma: умова на товар. */
+export const inScope = (ctx: Pick<RequestContext, "categoryScope">): Prisma.ProductWhereInput =>
+  ctx.categoryScope === null ? {} : { categoryId: { in: [...ctx.categoryScope] } };
+
 /** Кожне слово запиту має бути в назві, артикулі, штрихкоді, варіанті, категорії або постачальнику. */
 export function matchesSearch(q: string, column: Prisma.Sql): Prisma.Sql {
   const tokens = searchTokens(q);

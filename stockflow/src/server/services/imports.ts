@@ -4,6 +4,7 @@ import { dec, roundCost } from "@/lib/decimal";
 import { type Currency, type RateTable, rateOf } from "@/lib/domain/currency";
 import {
   IMPORT_FIELDS,
+  importFields,
   type ImportField,
   type ImportMapping,
   type ImportRow,
@@ -31,17 +32,12 @@ import { type StockLine, applyStock, assertWarehouse } from "@/server/services/s
 
 const CHUNK = 500;
 const PAGE_SIZE = 50;
-const COST_FIELDS: readonly ImportField[] = ["purchasePrice", "purchaseCurrency"];
 
 const chunks = <T>(items: readonly T[], size = CHUNK): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
-/** Поля, доступні користувачеві: закупівельні ціни може завантажити лише той, хто має право їх бачити. */
-const allowedFields = (ctx: RequestContext) =>
-  IMPORT_FIELDS.filter((field) => can(ctx, "costs.view") || !COST_FIELDS.includes(field.key));
-
 const allowedMapping = (ctx: RequestContext, mapping: ImportMapping): ImportMapping => {
-  const keys = new Set(allowedFields(ctx).map((field) => field.key));
+  const keys = new Set(importFields(ctx.permissions).map((field) => field.key));
   return Object.fromEntries(Object.entries(mapping).filter(([key]) => keys.has(key as ImportField)));
 };
 
@@ -73,7 +69,7 @@ export async function uploadImport(ctx: RequestContext, file: Uint8Array, fileNa
     sample: table.rows.slice(0, 3),
     rowsTotal: table.rows.length,
     mapping,
-    fields: allowedFields(ctx).map(({ key, label, hint }) => ({ key, label, hint })),
+    fields: importFields(ctx.permissions).map(({ key, label, hint }) => ({ key, label, hint })),
   };
 }
 export type ImportUpload = Awaited<ReturnType<typeof uploadImport>>;

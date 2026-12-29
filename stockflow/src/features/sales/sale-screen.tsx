@@ -292,11 +292,15 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
               <EmptyState
                 icon={PackagePlus}
                 title="У каталозі ще немає товарів"
-                description="Додайте товар і його залишок, після цього він з'явиться в касі."
+                description={
+                  can("products.manage")
+                    ? "Додайте товар і його залишок, після цього він з'явиться в касі."
+                    : "Коли їх додадуть, вони з'являться тут."
+                }
               >
                 {can("products.manage") && (
                   <Button asChild>
-                    <Link href="/products/new">Додати товар</Link>
+                    <Link href="/products?add=1">Додати товар</Link>
                   </Button>
                 )}
               </EmptyState>

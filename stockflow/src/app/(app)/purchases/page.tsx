@@ -158,7 +158,11 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/purcha
         <EmptyState
           icon={PackagePlus}
           title="Закупівель ще немає"
-          description="Оформіть замовлення постачальнику: доставка й комісії розподіляться між товарами, а залишки зміняться, коли товар приїде."
+          description={
+            manage
+              ? "Оформіть замовлення постачальнику: доставка й комісії розподіляться між товарами, а залишки зміняться, коли товар приїде."
+              : "Коли їх оформлять, вони з'являться тут."
+          }
         >
           {manage && (
             <Button asChild>

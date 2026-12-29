@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { DELETE } from "@/app/api/expenses/[id]/route";
 import { ConfirmAction } from "@/components/feedback/confirm";
 import { Split } from "@/components/layout/split";
+import { useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,15 +61,14 @@ const Amount = ({ expense }: { expense: ExpenseListItem }) => (
   </>
 );
 
-export function ExpenseList({
-  items,
-  options,
-  manage,
-}: {
+interface ExpenseListProps {
   items: ExpenseListItem[];
   options: ExpenseOptions;
   manage: boolean;
-}) {
+}
+
+export function ExpenseList({ items, options, manage }: ExpenseListProps) {
+  const { can } = useSession();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = (): void => setDialog(null);
 
@@ -103,14 +103,17 @@ export function ExpenseList({
     );
   };
   const origin = (expense: ExpenseListItem) =>
-    expense.purchase_id && (
-      <Link
-        href={`/purchases/${expense.purchase_id}`}
-        prefetch={false}
-        className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground"
-      >
-        Відкрити закупівлю
-      </Link>
+    expense.purchase_id &&
+    can("purchases.view") && (
+      <span className="mt-1 block text-xs">
+        <Link
+          href={`/purchases/${expense.purchase_id}`}
+          prefetch={false}
+          className="rounded underline decoration-border underline-offset-4 hover:decoration-foreground"
+        >
+          Відкрити закупівлю
+        </Link>
+      </span>
     );
 
   return (
@@ -140,7 +143,7 @@ export function ExpenseList({
               <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 {formatDate(expense.expense_date, "UTC", { short: true })}
               </p>
-              {expense.purchase_id && <p className="mt-1 text-xs">{origin(expense)}</p>}
+              {origin(expense)}
             </Split>
             {menu(expense)}
           </li>
@@ -175,7 +178,7 @@ export function ExpenseList({
                   {expense.supplier_name && (
                     <span className="block text-xs text-muted-foreground">{expense.supplier_name}</span>
                   )}
-                  {expense.purchase_id && <span className="block text-xs">{origin(expense)}</span>}
+                  {origin(expense)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   <PaymentState expense={expense} />

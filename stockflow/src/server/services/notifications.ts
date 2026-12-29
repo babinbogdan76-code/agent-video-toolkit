@@ -7,6 +7,7 @@ import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
 import type { RequestContext } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
+import { categoryScope } from "@/server/repositories/catalog";
 
 interface NewNotification {
   type: NotificationType;
@@ -195,8 +196,17 @@ export function notifyFailure(ctx: RequestContext, title: string, message: strin
   });
 }
 
-const visible = (ctx: RequestContext) =>
-  Prisma.sql`(n.permission IS NULL OR n.permission = ANY(${[...ctx.permissions]}::text[]))`;
+/**
+ * Сповіщення, які бачить людина. Про залишки в них сказано назвами товарів, тому працівник, якому відкрито лише окремі
+ * категорії, отримує тільки ті, що ведуть до одного товару з цих категорій.
+ */
+function visible(ctx: RequestContext): Prisma.Sql {
+  const allowed = Prisma.sql`(n.permission IS NULL OR n.permission = ANY(${[...ctx.permissions]}::text[]))`;
+  if (ctx.categoryScope === null) return allowed;
+  return Prisma.sql`(${allowed} AND (n.permission IS DISTINCT FROM 'stock.view' OR EXISTS (
+    SELECT 1 FROM products p
+    WHERE p.tenant_id = n.tenant_id AND '/products/' || p.id = n.link AND ${categoryScope(ctx, Prisma.sql`p.category_id`)})))`;
+}
 
 export async function unreadCount(tx: Tx, ctx: RequestContext): Promise<number> {
   const rows = await tx.$queryRaw<{ count: number }[]>`

@@ -178,7 +178,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
               : "Коли їх додадуть, вони з'являться тут."
           }
         >
-          {manage && <QuickAddButton />}
+          {manage && <QuickAddButton wide />}
           {can(ctx, "data.import") && (
             <Button asChild variant="secondary">
               <Link href="/data">Завантажити з таблиці</Link>

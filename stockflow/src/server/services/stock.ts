@@ -8,11 +8,11 @@ import { newId } from "@/lib/id";
 import type { StockOperationInput } from "@/lib/schemas/stock";
 import { UNIT_INFO } from "@/lib/units";
 import { audit } from "@/server/audit";
-import type { RequestContext } from "@/server/auth/context";
-import { assertCan } from "@/server/auth/context";
+import { type RequestContext, assertCan, can } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { AppError, invalid, notFound } from "@/server/errors";
 import { once } from "@/server/idempotency";
+import { inScope } from "@/server/repositories/catalog";
 import { evaluateStockAlerts } from "@/server/services/notifications";
 import { loadRates } from "@/server/services/rates";
 
@@ -409,7 +409,7 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
     once(tx, ctx, { key: operationKey, operation: `stock.${input.type}`, request: input }, async () => {
       const warehouse = await assertWarehouse(tx, input.warehouseId);
       const variants = await tx.productVariant.findMany({
-        where: { id: { in: input.items.map((item) => item.variantId) }, archivedAt: null },
+        where: { id: { in: input.items.map((item) => item.variantId) }, archivedAt: null, product: inScope(ctx) },
         select: { id: true, sku: true, product: { select: { name: true, unit: true } } },
       });
       const variantOf = (id: string) => {
@@ -449,6 +449,8 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
           assertQuantityFitsUnit(item.quantity, variant.product.unit, variant.product.name);
         }
         if (input.type === "RECEIPT") {
+          // Хто не бачить закупівельних цін, той і не задає їх: товар стає на облік за поточною собівартістю.
+          const setsCost = can(ctx, "costs.view");
           for (const item of input.items) {
             lines.push({
               warehouseId: warehouse.id,
@@ -456,7 +458,7 @@ export async function stockOperation(ctx: RequestContext, input: StockOperationI
               type: "RECEIPT",
               quantity: item.quantity,
               reason: input.reason,
-              cost: item.unitCost === null ? null : roundCost(dec(item.unitCost).times(dec(item.quantity))),
+              cost: setsCost && item.unitCost !== null ? roundCost(dec(item.unitCost).times(dec(item.quantity))) : null,
             });
           }
           summary = `Надходження без закупівлі, склад «${warehouse.name}»: ${input.reason}`;

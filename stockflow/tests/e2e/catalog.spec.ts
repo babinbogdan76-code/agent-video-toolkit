@@ -176,7 +176,8 @@ test("копія, архів і видалення: товар з історіє
   await open(page, `/products/${sold.id}`);
   await menu("Перенести в архів");
   await confirm.getByRole("button", { name: "Перенести" }).click();
-  await expect(page.getByText("Товар в архіві")).toBeVisible();
+  // Те саме каже й повідомлення знизу, тому шукаємо позначку на самій сторінці.
+  await expect(page.getByRole("main").getByText("Товар в архіві")).toBeVisible();
   await catalog(page);
   await expect(card(page, "Глечик")).toHaveCount(0);
   await catalog(page, "?archived=1");

@@ -5,7 +5,7 @@ import { assertInventory, countItem, listInventoryItems } from "@/server/service
 
 export const GET = apiRoute({ permission: "stock.view", query: inventoryItemsSchema }, ({ ctx, params, query }) =>
   withTenant(ctx.tenantId, async (tx) => {
-    await assertInventory(tx, params.id!);
+    await assertInventory(tx, ctx, params.id!);
     return listInventoryItems(tx, ctx, params.id!, query);
   }),
 );

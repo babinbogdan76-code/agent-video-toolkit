@@ -3,7 +3,7 @@ import { Prisma, type StockMovementType, type StockReferenceType } from "@/gener
 import type { MovementListQuery, StockListQuery } from "@/lib/schemas/stock";
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
-import { type RequestContext, can } from "@/server/auth/context";
+import { type RequestContext, can, seesWholeStock } from "@/server/auth/context";
 import type { Tx } from "@/server/db/tenant";
 import { categoryScope, inCategory, matchesSearch } from "@/server/repositories/catalog";
 
@@ -134,6 +134,32 @@ export async function stockTotals(tx: Tx, ctx: RequestContext, warehouseId?: str
   return { ...row, withoutRate, cost: can(ctx, "costs.view") ? row.cost : null };
 }
 
+export interface MovementDocument {
+  type: "SALE" | "PURCHASE" | "INVENTORY";
+  id: string;
+}
+
+/** Документ, який спричинив рух, якщо людина має право його відкрити. Для повернення це чек, у якому воно показане. */
+function movementDocument(
+  ctx: RequestContext,
+  row: {
+    reference_type: StockReferenceType;
+    reference_id: string | null;
+    sale_id: string | null;
+    sold_by: string | null;
+  },
+): MovementDocument | null {
+  if (row.sale_id)
+    return can(ctx, "sales.viewAll") || (can(ctx, "sales.create") && row.sold_by === ctx.userId)
+      ? { type: "SALE", id: row.sale_id }
+      : null;
+  if (row.reference_id && row.reference_type === "PURCHASE_RECEIPT" && can(ctx, "purchases.view"))
+    return { type: "PURCHASE", id: row.reference_id };
+  if (row.reference_id && row.reference_type === "INVENTORY_COUNT" && seesWholeStock(ctx))
+    return { type: "INVENTORY", id: row.reference_id };
+  return null;
+}
+
 /** Журнал рухів. Сторінки за номером запису: нові операції не зсувають уже переглянуте. */
 export async function listMovements(
   tx: Tx,
@@ -154,6 +180,9 @@ export async function listMovements(
       reason: string | null;
       reference_type: StockReferenceType;
       reference_id: string | null;
+      /** Чек, за яким товар продали або повернули, і хто його провів. */
+      sale_id: string | null;
+      sold_by: string | null;
       operation_id: string;
       occurred_at: Date;
       warehouse_name: string;
@@ -170,10 +199,12 @@ export async function listMovements(
     }[]
   >`
     SELECT m.id, m.seq, m.type::text AS type, m.quantity, m.unit_cost, m.total_cost, m.quantity_before, m.quantity_after, m.reason, m.reference_type::text AS reference_type,
-      m.reference_id, m.operation_id, m.occurred_at, w.name AS warehouse_name, u.name AS user_name, v.id AS variant_id, v.product_id, p.name AS product_name, p.unit::text AS unit,
+      m.reference_id, s.id AS sale_id, s.created_by AS sold_by, m.operation_id, m.occurred_at, w.name AS warehouse_name, u.name AS user_name, v.id AS variant_id, v.product_id, p.name AS product_name, p.unit::text AS unit,
       v.sku, v.color, v.size, v.model, v.configuration
     FROM stock_movements m
     JOIN product_variants v ON v.id = m.variant_id JOIN products p ON p.id = v.product_id JOIN warehouses w ON w.id = m.warehouse_id LEFT JOIN users u ON u.id = m.user_id
+    LEFT JOIN returns r ON m.reference_type = 'RETURN' AND r.id = m.reference_id
+    LEFT JOIN sales s ON s.id = CASE m.reference_type WHEN 'SALE' THEN m.reference_id WHEN 'RETURN' THEN r.sale_id END
     WHERE m.tenant_id = ${ctx.tenantId}::uuid
       AND ${query.type ? Prisma.sql`m.type = ${query.type}::"StockMovementType"` : Prisma.sql`true`}
       AND ${query.warehouse ? Prisma.sql`m.warehouse_id = ${query.warehouse}::uuid` : Prisma.sql`true`}
@@ -186,8 +217,9 @@ export async function listMovements(
   const showCosts = can(ctx, "costs.view");
   const page = rows.slice(0, pageSize);
   return {
-    items: json(page).map((row) => ({
+    items: json(page).map(({ reference_type, reference_id, sale_id, sold_by, ...row }) => ({
       ...row,
+      document: movementDocument(ctx, { reference_type, reference_id, sale_id, sold_by }),
       unit_cost: showCosts ? row.unit_cost : null,
       total_cost: showCosts ? row.total_cost : null,
     })),

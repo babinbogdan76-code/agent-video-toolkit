@@ -22,12 +22,16 @@ type Dialog =
   | { kind: "edit"; category: CategoryNode }
   | { kind: "delete"; category: CategoryNode };
 
-export function AddCategoryButton({ parents }: { parents: { id: string; name: string }[] }) {
+export function AddCategoryButton({ parents, wide }: { parents: { id: string; name: string }[]; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="max-lg:size-11 max-lg:px-0" aria-label="Додати категорію">
-        <Plus /> <span className="max-lg:hidden">Додати категорію</span>
+      <Button
+        onClick={() => setOpen(true)}
+        className={wide ? undefined : "max-lg:size-11 max-lg:px-0"}
+        aria-label="Додати категорію"
+      >
+        <Plus /> <span className={wide ? undefined : "max-lg:hidden"}>Додати категорію</span>
       </Button>
       {open && <CategoryDialog parents={parents} onClose={() => setOpen(false)} />}
     </>

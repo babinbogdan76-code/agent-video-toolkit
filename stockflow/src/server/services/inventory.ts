@@ -7,7 +7,7 @@ import type { inventoryCountSchema, inventoryItemsSchema, inventoryStartSchema }
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
 import { audit } from "@/server/audit";
-import { type RequestContext, assertCan, can } from "@/server/auth/context";
+import { type RequestContext, assertCan, can, seesWholeStock } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { AppError, conflict, invalid, notFound } from "@/server/errors";
 import { once } from "@/server/idempotency";
@@ -300,7 +300,13 @@ export async function cancelInventory(ctx: RequestContext, id: string) {
   });
 }
 
+/** Інвентаризація показує весь склад, тому для працівника з обмеженням за категоріями її наче немає. */
+function assertVisible(ctx: RequestContext): void {
+  if (!seesWholeStock(ctx)) throw notFound("Інвентаризацію");
+}
+
 export async function listInventories(tx: Tx, ctx: RequestContext, page: number) {
+  assertVisible(ctx);
   const size = 30;
   const rows = await tx.$queryRaw<
     {
@@ -339,6 +345,7 @@ export async function listInventories(tx: Tx, ctx: RequestContext, page: number)
 export type InventoryListItem = Awaited<ReturnType<typeof listInventories>>["items"][number];
 
 export async function getInventory(tx: Tx, ctx: RequestContext, id: string) {
+  assertVisible(ctx);
   const count = await tx.inventoryCount.findFirst({
     where: { id },
     include: {
@@ -361,7 +368,8 @@ export async function getInventory(tx: Tx, ctx: RequestContext, id: string) {
 export type InventoryDetails = Awaited<ReturnType<typeof getInventory>>;
 
 /** Для запитів, які читають лише частину інвентаризації: чужої або видаленої для них не існує. */
-export async function assertInventory(tx: Tx, id: string): Promise<void> {
+export async function assertInventory(tx: Tx, ctx: RequestContext, id: string): Promise<void> {
+  assertVisible(ctx);
   if (!(await tx.inventoryCount.findFirst({ where: { id }, select: { id: true } }))) throw notFound("Інвентаризацію");
 }
 

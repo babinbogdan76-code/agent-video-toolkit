@@ -32,6 +32,8 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
     listSuppliers(tx, ctx, { ...query, archived: Boolean(query.archived) }),
   );
   const manage = can(ctx, "suppliers.manage");
+  /** Немає жодного постачальника, а не лише таких, яких шукають: тоді кнопка додавання стоїть посеред сторінки. */
+  const empty = list.items.length === 0 && !query.q && !query.archived && query.page === 1;
   const debt = (value: string | null) =>
     value && dec(value).greaterThan(0) ? (
       <span className="font-medium text-warning">борг {formatMoney(value)}</span>
@@ -52,7 +54,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                 </Link>
               </Button>
             )}
-            {manage && !query.archived && <AddSupplierButton />}
+            {manage && !query.archived && !empty && <AddSupplierButton />}
           </>
         }
       >
@@ -153,8 +155,14 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
         <EmptyState
           icon={Users}
           title="Постачальників ще немає"
-          description="Додайте першого, щоб оформлювати закупівлі та бачити борги перед ним."
-        />
+          description={
+            manage
+              ? "Додайте першого, щоб оформлювати закупівлі та бачити борги перед ним."
+              : "Коли їх додадуть, вони з'являться тут."
+          }
+        >
+          {manage && empty && <AddSupplierButton wide />}
+        </EmptyState>
       )}
     </>
   );

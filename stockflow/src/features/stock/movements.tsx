@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, formatRelative, variantLabel } from "@/lib/format";
 import { MOVEMENT_LABELS, type MovementType } from "@/lib/labels";
-import type { MovementListItem } from "@/server/repositories/stock";
+import type { MovementDocument, MovementListItem } from "@/server/repositories/stock";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<MovementType, LucideIcon> = {
@@ -28,13 +28,14 @@ const ICONS: Record<MovementType, LucideIcon> = {
   INVENTORY: ClipboardCheck,
 };
 
-/** Документ, який спричинив рух. Для повернення це чек, у якому воно показане. */
-const documentHref = (item: MovementListItem): string | null => {
-  if (!item.reference_id) return null;
-  if (item.reference_type === "SALE") return `/sales/${item.reference_id}`;
-  if (item.reference_type === "INVENTORY_COUNT") return `/inventory/${item.reference_id}`;
-  return null;
+const DOCUMENT_PATHS: Record<MovementDocument["type"], string> = {
+  SALE: "/sales",
+  PURCHASE: "/purchases",
+  INVENTORY: "/inventory",
 };
+
+const documentHref = ({ document }: MovementListItem): string | null =>
+  document && `${DOCUMENT_PATHS[document.type]}/${document.id}`;
 
 interface MovementsProps {
   items: MovementListItem[];

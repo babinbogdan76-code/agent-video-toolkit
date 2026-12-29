@@ -1,6 +1,7 @@
 import { isValidGtin, normalizeBarcode } from "@/lib/barcode";
 import { type Numeric, dec } from "@/lib/decimal";
 import type { Currency } from "@/lib/domain/currency";
+import type { PermissionKey } from "@/lib/permissions";
 import { normalizeSearch } from "@/lib/search";
 import type { Unit } from "@/lib/units";
 
@@ -59,12 +60,14 @@ export const IMPORT_FIELDS = [
     key: "purchasePrice",
     label: "Закупівельна ціна",
     hint: "Ціна закупівлі однієї одиниці",
+    needs: "costs.view",
     aliases: ["ціна закупівлі", "закупка", "собівартість", "purchase price", "cost", "закупочная цена"],
   },
   {
     key: "purchaseCurrency",
     label: "Валюта закупівлі",
     hint: "UAH, USD, EUR або CNY. Якщо порожньо, UAH",
+    needs: "costs.view",
     aliases: ["purchase currency", "валюта закупки"],
   },
   {
@@ -83,6 +86,7 @@ export const IMPORT_FIELDS = [
     key: "quantity",
     label: "Кількість",
     hint: "Початковий залишок нового товару на основному складі. Для наявних товарів не змінюється",
+    needs: "stock.adjust",
     aliases: ["залишок", "к сть", "кть", "quantity", "qty", "stock", "количество", "остаток"],
   },
   {
@@ -112,6 +116,10 @@ export const IMPORT_FIELDS = [
   },
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number]["key"];
+
+/** Стовпці, які людина має право завантажити. Решти у файлі для неї наче немає. */
+export const importFields = (permissions: ReadonlySet<PermissionKey>) =>
+  IMPORT_FIELDS.filter((field) => !("needs" in field) || permissions.has(field.needs));
 
 /** Поле товару до номера стовпця у файлі. */
 export type ImportMapping = Partial<Record<ImportField, number>>;

@@ -2,6 +2,9 @@ import { today } from "../../support/dates";
 import { test as base } from "./fixtures";
 import { Shop, query } from "./shop";
 
+/** Закупівельні ціни товарів крамниці: такими їх показує сторінка або передає сервер. */
+export const PURCHASE_PRICES = /481[.,]37|987(\s|&nbsp;)?654[.,]32/;
+
 interface Filled {
   shop: Shop;
   paths: string[];
@@ -28,7 +31,7 @@ export async function fill(): Promise<Filled> {
     name: "Глечик керамічний ручної роботи з дуже довгою назвою для перевірки перенесення",
     categoryId: category,
     price: "1249,50",
-    cost: "480",
+    cost: "481,37",
     quantity: "7",
     barcode: "4820000000017",
   });
@@ -56,16 +59,22 @@ export async function fill(): Promise<Filled> {
     place: true,
   };
   const purchase = (await shop.call("POST", "/api/purchases", order)).id;
-  const received = (await shop.call("POST", "/api/purchases", order)).id;
-  const [line] = await query<{ id: string }>(
-    "SELECT id FROM purchase_items WHERE purchase_id = $1 AND variant_id = $2",
-    [received, kiln.variantId],
-  );
-  await shop.call("POST", `/api/purchases/${received}/receive`, {
-    warehouseId: shop.warehouseId,
-    comment: "",
-    items: [{ itemId: line!.id, quantity: "8" }],
-  });
+  const partlyReceived = async (quantity: string): Promise<string> => {
+    const { id } = await shop.call("POST", "/api/purchases", order);
+    const [line] = await query<{ id: string }>(
+      "SELECT id FROM purchase_items WHERE purchase_id = $1 AND variant_id = $2",
+      [id, kiln.variantId],
+    );
+    await shop.call("POST", `/api/purchases/${id}/receive`, {
+      warehouseId: shop.warehouseId,
+      comment: "",
+      items: [{ itemId: line!.id, quantity }],
+    });
+    return id;
+  };
+  const received = await partlyReceived("8");
+  // Завершена з недопоставкою: доставка недоотриманого стає витратою, яка веде назад до закупівлі.
+  await shop.call("POST", `/api/purchases/${await partlyReceived("1")}/close`, {});
   const sale = ((await (await shop.sell(jug, "2", "2499")).json()) as { id: string }).id;
   await shop.sell(low);
   const large = ((await (await shop.sell(kiln, "12", "14814814.68")).json()) as { id: string }).id;

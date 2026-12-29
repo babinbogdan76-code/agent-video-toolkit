@@ -5,6 +5,7 @@ import { type RequestContext, assertCan } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
 import { AppError, invalid, notFound } from "@/server/errors";
 import { logger } from "@/server/logger";
+import { inScope } from "@/server/repositories/catalog";
 import { processImage } from "@/server/storage/images";
 import { deleteObject, getObject, putObject } from "@/server/storage/s3";
 
@@ -57,14 +58,14 @@ export async function addAttachment(ctx: RequestContext, productId: string, file
 
 const scoped = (ctx: RequestContext, productId: string) => ({
   id: productId,
-  ...(ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : {}),
+  ...inScope(ctx),
 });
 
 export async function removeAttachment(ctx: RequestContext, id: string) {
   assertCan(ctx, "products.manage");
   const orphans = await withTenant(ctx.tenantId, async (tx) => {
     const attachment = await tx.attachment.findFirst({
-      where: { id, product: ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : undefined },
+      where: { id, product: inScope(ctx) },
       include: { product: { select: { name: true } } },
     });
     if (!attachment) throw notFound("Фото");
@@ -105,7 +106,7 @@ export async function orderAttachments(ctx: RequestContext, productId: string, i
 export async function readAttachment(ctx: RequestContext, id: string, size: "full" | "thumb"): Promise<Response> {
   const attachment = await withTenant(ctx.tenantId, (tx) =>
     tx.attachment.findFirst({
-      where: { id, product: ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : undefined },
+      where: { id, product: inScope(ctx) },
       select: { storageKey: true, thumbKey: true, mimeType: true },
     }),
   );

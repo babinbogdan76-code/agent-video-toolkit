@@ -147,11 +147,11 @@ export function QuickAdd({ photosEnabled, children }: { photosEnabled: boolean; 
   );
 }
 
-export function QuickAddButton() {
+export function QuickAddButton({ wide }: { wide?: boolean }) {
   const open = useContext(OpenQuickAdd);
   return (
-    <Button onClick={open} className="max-lg:size-11 max-lg:px-0" aria-label="Додати товар">
-      <Plus /> <span className="max-lg:hidden">Додати товар</span>
+    <Button onClick={open} className={wide ? undefined : "max-lg:size-11 max-lg:px-0"} aria-label="Додати товар">
+      <Plus /> <span className={wide ? undefined : "max-lg:hidden"}>Додати товар</span>
     </Button>
   );
 }

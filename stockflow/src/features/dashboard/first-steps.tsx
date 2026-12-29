@@ -5,23 +5,38 @@ import type { PermissionKey } from "@/lib/permissions";
 import type { SetupState } from "@/server/services/dashboard";
 import { cn } from "@/lib/utils";
 
-/** Порядок першого запуску. Позначки ставить сама система, коли крок справді зроблено. */
+interface Step {
+  done: boolean;
+  title: string;
+  text: string;
+  href: string;
+  action: string;
+  needs: PermissionKey;
+}
+
+/**
+ * Порядок першого запуску. Позначки ставить сама система, коли крок справді зроблено. Кожен бачить лише кроки, на які
+ * має право: працівнику не пропонують того, чого йому не дозволено.
+ */
 export function FirstSteps({ setup, permissions }: { setup: SetupState; permissions: ReadonlySet<PermissionKey> }) {
-  const steps = [
+  const all: Step[] = [
     {
       done: setup.products,
       title: "Додайте товари",
-      text: "По одному або всі разом із таблиці Excel чи CSV.",
-      href: permissions.has("data.import") ? "/data" : "/products?add=1",
-      action: permissions.has("data.import") ? "Імпортувати" : "Додати",
+      text: permissions.has("data.import")
+        ? "По одному або всі разом із таблиці Excel чи CSV."
+        : "Досить назви та ціни, решту можна дописати пізніше.",
+      // Порожній каталог пропонує обидва способи: додати товар або завантажити таблицю.
+      href: "/products",
+      action: "Додати",
       needs: "products.manage",
     },
     {
       done: setup.stock,
       title: "Запишіть залишки",
-      text: "Оприбуткуйте наявний товар або оформіть закупівлю та отримайте її.",
+      text: "Оприбуткуйте наявний товар або отримайте закупівлю.",
       href: "/stock/operation?type=RECEIPT",
-      action: "Оприбуткувати",
+      action: "Записати",
       needs: "stock.adjust",
     },
     {
@@ -32,7 +47,9 @@ export function FirstSteps({ setup, permissions }: { setup: SetupState; permissi
       action: "Продати",
       needs: "sales.create",
     },
-  ] as const;
+  ];
+  const steps = all.filter((step) => permissions.has(step.needs));
+  if (steps.length === 0) return null;
   const next = steps.findIndex((step) => !step.done);
   return (
     <Section title="Перші кроки" flush>
@@ -40,7 +57,7 @@ export function FirstSteps({ setup, permissions }: { setup: SetupState; permissi
         {steps.map((step, index) => (
           <li key={step.title}>
             <Link
-              href={permissions.has(step.needs) ? step.href : "/"}
+              href={step.href}
               className="flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-accent/60 active:bg-accent"
             >
               <span

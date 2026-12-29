@@ -46,6 +46,13 @@ export interface SessionUser {
 export const can = (ctx: Pick<RequestContext, "permissions">, permission: PermissionKey): boolean =>
   ctx.permissions.has(permission);
 
+/**
+ * Чи видно людині весь склад. Інвентаризація і зведені сповіщення про залишки називають товари всіх категорій, тому
+ * працівнику, якому відкрито лише окремі категорії, їх не показують.
+ */
+export const seesWholeStock = (ctx: Pick<RequestContext, "permissions" | "categoryScope">): boolean =>
+  can(ctx, "stock.view") && ctx.categoryScope === null;
+
 export function assertCan(ctx: Pick<RequestContext, "permissions">, ...permissions: PermissionKey[]): void {
   if (!permissions.every((permission) => ctx.permissions.has(permission))) {
     throw new AppError("FORBIDDEN", "У вас немає дозволу на цю дію. Зверніться до власника організації.");

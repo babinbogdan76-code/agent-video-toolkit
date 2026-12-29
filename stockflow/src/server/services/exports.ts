@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { dec } from "@/lib/decimal";
 import { margin, markup } from "@/lib/domain/finance";
-import { IMPORT_FIELDS } from "@/lib/domain/product-import";
+import { IMPORT_FIELDS, importFields } from "@/lib/domain/product-import";
 import { formatDayShort, formatMonth, localDate } from "@/lib/format";
 import { MOVEMENT_LABELS, PURCHASE_STATUS_LABELS, SALE_STATUS_LABELS } from "@/lib/labels";
 import { type Period, resolvePeriod } from "@/lib/period";
@@ -460,9 +460,7 @@ export async function exportDataset(ctx: RequestContext, key: ExportDataset, que
 /** Порожній файл із правильними заголовками та поясненнями до кожного стовпця. */
 export async function importTemplate(ctx: RequestContext): Promise<Response> {
   assertCan(ctx, "data.import");
-  const fields = IMPORT_FIELDS.filter(
-    (field) => can(ctx, "costs.view") || (field.key !== "purchasePrice" && field.key !== "purchaseCurrency"),
-  );
+  const fields = importFields(ctx.permissions);
   const bold = (value: string) => ({ value, fontWeight: "bold" as const });
   const file = await writeExcelFile([
     {

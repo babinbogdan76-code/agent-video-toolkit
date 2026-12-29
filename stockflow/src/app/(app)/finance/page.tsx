@@ -102,16 +102,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                     .filter((item) => item.is_operating)
                     .map((item) => ({
                       id: item.id,
+                      label: item.name,
                       value: item.amount,
-                      label: (
-                        <Link
-                          href={withParams("/expenses", { ...periodParams, category: item.id })}
-                          prefetch={false}
-                          className="underline decoration-border underline-offset-4 hover:decoration-foreground"
-                        >
-                          {item.name}
-                        </Link>
-                      ),
+                      href: withParams("/expenses", { ...periodParams, category: item.id }),
                     })),
                 },
                 {

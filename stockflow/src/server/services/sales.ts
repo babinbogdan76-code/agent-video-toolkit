@@ -12,6 +12,7 @@ import { type RequestContext, assertCan, can } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
 import { AppError, invalid, notFound } from "@/server/errors";
 import { once } from "@/server/idempotency";
+import { inScope } from "@/server/repositories/catalog";
 import { nextNumber } from "@/server/services/numbers";
 import { loadRates } from "@/server/services/rates";
 import { applyStock, assertQuantityFitsUnit, assertWarehouse } from "@/server/services/stock";
@@ -44,7 +45,7 @@ async function loadCart(
     where: {
       id: { in: cart.items.map((item) => item.variantId) },
       archivedAt: null,
-      product: { archivedAt: null, ...(ctx.categoryScope ? { categoryId: { in: [...ctx.categoryScope] } } : {}) },
+      product: { archivedAt: null, ...inScope(ctx) },
     },
     select: {
       id: true,

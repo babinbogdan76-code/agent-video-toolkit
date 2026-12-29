@@ -12,6 +12,7 @@ import { MOVEMENT_LABELS } from "@/lib/labels";
 import { movementListSchema, movementTypes } from "@/lib/schemas/stock";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
+import { inScope } from "@/server/repositories/catalog";
 import { listMovements, listWarehouses } from "@/server/repositories/stock";
 
 export const metadata: Metadata = { title: "Журнал рухів" };
@@ -23,7 +24,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/stock/
     list: await listMovements(tx, ctx, query),
     warehouses: await listWarehouses(tx, true),
     product: query.product
-      ? await tx.product.findFirst({ where: { id: query.product }, select: { id: true, name: true } })
+      ? await tx.product.findFirst({ where: { id: query.product, ...inScope(ctx) }, select: { id: true, name: true } })
       : null,
   }));
   const params = {

@@ -114,7 +114,11 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         <EmptyState
           icon={HandCoins}
           title="Витрат ще немає"
-          description="Записуйте оренду, рекламу, доставку та інші витрати, щоб бачити чистий прибуток. Оплату товару постачальнику вносьте в самій закупівлі."
+          description={
+            manage
+              ? "Записуйте оренду, рекламу, доставку та інші витрати, щоб бачити чистий прибуток. Оплату товару постачальнику вносьте в самій закупівлі."
+              : "Коли їх запишуть, вони з'являться тут."
+          }
         >
           {manage && <AddExpenseButton options={options} wide />}
         </EmptyState>

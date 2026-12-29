@@ -33,12 +33,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     // Рушій Safari: E2E_SAFARI=1. Потрібен встановлений WebKit (npx playwright install webkit) або образ mcr.microsoft.com/playwright.
-    // Штучної камери в ньому немає, а Service Worker вимкнено: через нього тест не може обірвати запит.
+    // Штучної камери в ньому немає, а Service Worker вимкнено: через нього тест не може обірвати запит. Права від рушія
+    // не залежать, тому обхід посилань за ролями тут не повторюється.
     ...(process.env.E2E_SAFARI
       ? [
           {
             name: "safari",
-            testIgnore: /(desktop|scanner|pwa)\.spec/,
+            testIgnore: /(desktop|scanner|pwa|roles)\.spec/,
             use: { ...devices["iPhone 15"], browserName: "webkit" as const, serviceWorkers: "block" as const },
           },
         ]

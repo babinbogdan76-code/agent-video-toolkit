@@ -28,6 +28,9 @@ export function watch(page: Page): string[] {
 /**
  * Слід сторінки: фокус, набране і запити до API. Друкується лише для тесту, що впав: коли збій трапляється раз на сотню
  * запусків, саме з цього видно, чи помилилася людина в тесті, чи застосунок загубив набране.
+ *
+ * Якщо тест несподівано опинився на сторінці входу, а cookies немає жодної, впав мережевий процес рушія WebKit для Linux:
+ * cookies він тримає лише в пам'яті, а перехід після цього завершується без помилки. На iPhone вони зберігаються на диску.
  */
 async function trail(page: Page): Promise<() => Promise<string>> {
   type Step = [at: number, text: string];
@@ -65,8 +68,13 @@ async function trail(page: Page): Promise<() => Promise<string>> {
       .locator("body")
       .ariaSnapshot({ timeout: 2_000 })
       .catch(() => "сторінка вже закрита");
+    const cookies = await page
+      .context()
+      .cookies()
+      .catch(() => []);
     return [
       page.url(),
+      `cookies: ${cookies.map(({ name }) => name).join(", ") || "жодної"}`,
       ...[...steps, ...requests.slice(-40)]
         .sort(([a], [b]) => a - b)
         .map(([at, text]) => `${new Date(at).toISOString().slice(11, 23)} ${text}`),

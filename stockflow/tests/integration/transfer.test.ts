@@ -1,4 +1,6 @@
+import { readSheet } from "read-excel-file/node";
 import { describe, expect, it } from "vitest";
+import { IMPORT_FIELDS, suggestMapping } from "@/lib/domain/product-import";
 import type { ExportDataset } from "@/lib/schemas/exports";
 import { EXPORT_DATASETS } from "@/lib/schemas/exports";
 import { db } from "@/server/db/client";
@@ -6,7 +8,7 @@ import { parseTable } from "@/server/files/parse";
 import { createCategory } from "@/server/services/categories";
 import { exportDataset, importTemplate } from "@/server/services/exports";
 import { commitImport, previewImport, uploadImport } from "@/server/services/imports";
-import { bulkProducts } from "@/server/services/products";
+import { listRoles, updateRolePermissions } from "@/server/services/users";
 import { checkIntegrity } from "@/server/services/settings";
 import { today } from "../support/dates";
 import {
@@ -49,6 +51,9 @@ const download = async (ctx: Ctx, dataset: ExportDataset, format: "csv" | "xlsx"
   const response = await exportDataset(ctx, dataset, { format, ...query });
   return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
 };
+
+const templateColumns = async (ctx: Ctx): Promise<string[]> =>
+  (await readSheet(Buffer.from(await (await importTemplate(ctx)).arrayBuffer())))[0]!.map(String);
 
 describe("імпорт", () => {
   it("показує перегляд, помилки та дублікати до збереження, потім завантажує одним махом", async () => {
@@ -263,6 +268,29 @@ describe("імпорт", () => {
     expect(view.rows[0]!.purchasePrice).toBeNull();
   });
 
+  it("без права на складські операції файл не змінює залишків", async () => {
+    const owner = await createOrg();
+    const role = (await inTenant(owner, listRoles)).find((item) => item.key === "ADMIN")!;
+    await updateRolePermissions(owner, role.id, { permissions: ["data.import", "stock.view"] });
+    const member = await addMember(owner, "ADMIN");
+    const file = csv("Кружка;CUP-1;;;;;;;;100;7;");
+    const upload = await uploadImport(member, file, "a.csv");
+    expect(upload.fields.map((field) => field.key)).not.toContain("quantity");
+    // Стовпець, указаний прямим запитом, теж не береться до уваги.
+    const view = await previewImport(member, upload.id, {
+      mapping: { ...upload.mapping, quantity: 10 },
+      filter: "all",
+      page: 1,
+    });
+    expect(view.rows[0]!.quantity).toBeNull();
+    expect(await load(member, file)).toMatchObject({ created: 1, errors: 0 });
+    expect(await db().stockMovement.count({ where: { tenantId: owner.tenantId } })).toBe(0);
+    const columns = await templateColumns(member);
+    expect(columns).toContain("Ціна продажу");
+    expect(columns).not.toContain("Кількість");
+    expect(columns).not.toContain("Закупівельна ціна");
+  });
+
   it("3000 рядків завантажуються однією транзакцією за секунди", async () => {
     const ctx = await createOrg();
     const rows = Array.from({ length: 3000 }, (_, i) =>
@@ -404,6 +432,8 @@ describe("експорт", () => {
     const ctx = await createOrg();
     const bytes = new Uint8Array(await (await importTemplate(ctx)).arrayBuffer());
     await expect(parseTable(bytes)).rejects.toMatchObject({ code: "VALIDATION" }); // без рядків завантажувати нічого
-    await bulkProducts(ctx, { action: "archive", ids: [(await addProduct(ctx)).id] });
+    const columns = await templateColumns(ctx);
+    expect(columns).toHaveLength(IMPORT_FIELDS.length);
+    expect(Object.values(suggestMapping(columns)).sort((a, b) => a - b)).toEqual(columns.map((_, index) => index));
   });
 });
