@@ -9,7 +9,7 @@ import { PurchaseRow } from "@/features/purchases/purchase-row";
 import { SupplierActions } from "@/features/suppliers/supplier-actions";
 import { dec, sum } from "@/lib/decimal";
 import { PRODUCTS_FORMS, formatCount, formatMoney } from "@/lib/format";
-import { CURRENCY_NAMES } from "@/lib/labels";
+import { currencyTitle } from "@/lib/labels";
 import { purchaseListSchema } from "@/lib/schemas/purchases";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -132,9 +132,7 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
               )}
             </div>
             <Facts className="mt-3 border-t pt-3">
-              <Fact label="Валюта розрахунків">
-                {supplier.currency}, {CURRENCY_NAMES[supplier.currency].toLowerCase()}
-              </Fact>
+              <Fact label="Валюта розрахунків">{currencyTitle(supplier.currency)}</Fact>
               <Fact label="Товари">
                 {supplier._count.products > 0 ? (
                   <Link

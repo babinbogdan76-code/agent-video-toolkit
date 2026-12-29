@@ -190,6 +190,23 @@ test("каса відкрита цілий день: нову версію во�
   expect(new URL((await reloaded).url()).pathname).toBe("/sale");
 });
 
+test("посилання-запрошення показують один раз: нова версія чекає, доки його закриють", async ({ page, shop }) => {
+  const email = `seller-${shop.tenantId}@example.test`;
+  await open(page, "/settings/users");
+  await deploy(page);
+  await page.getByRole("button", { name: "Запросити працівника" }).click();
+  await page.getByRole("dialog").getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Запросити", exact: true }).click();
+  const link = page.getByLabel("Посилання-запрошення");
+  await expect(link).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await expect(link).toBeVisible();
+  const reloaded = page.waitForEvent("request", isDocument);
+  await page.getByRole("dialog").getByRole("button", { name: "Закрити" }).click();
+  await reloaded;
+  await expect(page.locator("main").getByText(email).filter({ visible: true }).first()).toBeVisible();
+});
+
 test("після виходу назад у застосунок не повернутися навіть кнопкою «Назад»", async ({ page, shop }) => {
   await shop.product({ name: "Секретний товар" });
   await open(page, "/products");

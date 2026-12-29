@@ -1,6 +1,7 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useWatch } from "react-hook-form";
 import type { POST } from "@/app/api/users/invitations/route";
@@ -16,6 +17,7 @@ import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { invitationSchema } from "@/lib/schemas/settings";
 
 export function InviteButton({ roles }: { roles: RoleOption[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<{ email: string; url: string; sent: boolean } | null>(null);
   return (
@@ -36,7 +38,11 @@ export function InviteButton({ roles }: { roles: RoleOption[] }) {
       {created && (
         <ResponsiveDialog
           open
-          onOpenChange={(next) => !next && setCreated(null)}
+          onOpenChange={(next) => {
+            if (next) return;
+            setCreated(null);
+            router.refresh();
+          }}
           title={created.sent ? "Запрошення надіслано" : "Передайте це посилання"}
         >
           <div className="grid gap-4">
@@ -74,6 +80,9 @@ function InviteDialog({
   const form = useSchemaForm(invitationSchema, { email: "", roleId: roles.at(-1)?.id ?? "" });
   const roleId = useWatch({ control: form.control, name: "roleId" });
   const action = useAction<typeof POST>("POST", "/api/users/invitations", {
+    // Посилання показують один раз, а з новою версією StockFlow оновлення перезавантажило б сторінку. Тому список
+    // користувачів оновиться, коли посилання закриють.
+    refresh: false,
     onSuccess: ({ url, sent }) => onCreated({ email: form.getValues("email").trim(), url, sent }),
     onProblem: (error) => applyFieldErrors(form, error),
   });

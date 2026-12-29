@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gtinCheckDigit, isValidGtin, normalizeBarcode } from "@/lib/barcode";
 import { newId } from "@/lib/id";
+import { CURRENCY_NAMES, currencyTitle } from "@/lib/labels";
 import { likePattern, normalizeSearch, searchTokens } from "@/lib/search";
 
 describe("пошук", () => {
@@ -43,4 +44,9 @@ it("ідентифікатори UUID v7 унікальні та впорядк�
   expect(new Set(ids).size).toBe(200);
   expect([...ids].sort()).toEqual(ids);
   expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+it("назва валюти посеред рядка пишеться з малої літери, а США лишається великими", () => {
+  const codes = Object.keys(CURRENCY_NAMES) as (keyof typeof CURRENCY_NAMES)[];
+  expect(codes.map(currencyTitle)).toEqual(["UAH, гривня", "USD, долар США", "EUR, євро", "CNY, юань"]);
 });

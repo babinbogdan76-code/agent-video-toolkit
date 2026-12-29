@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FindByCode } from "@/features/products/find-by-code";
 import { ProductList } from "@/features/products/product-list";
-import { QuickAddButton } from "@/features/products/quick-add";
+import { QuickAdd, QuickAddButton } from "@/features/products/quick-add";
 import { productListSchema } from "@/lib/schemas/catalog";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -89,7 +89,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   ];
 
   return (
-    <>
+    <QuickAdd photosEnabled={photosEnabled}>
       <PageHeader
         title={query.archived ? "Архів товарів" : "Товари"}
         back={query.archived ? { href: "/products", label: "Товари" } : undefined}
@@ -123,7 +123,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {manage && !query.archived && !empty && <QuickAddButton photosEnabled={photosEnabled} />}
+            {manage && !query.archived && !empty && <QuickAddButton />}
           </>
         }
       >
@@ -178,7 +178,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
               : "Коли їх додадуть, вони з'являться тут."
           }
         >
-          {manage && <QuickAddButton photosEnabled={photosEnabled} />}
+          {manage && <QuickAddButton />}
           {can(ctx, "data.import") && (
             <Button asChild variant="secondary">
               <Link href="/data">Завантажити з таблиці</Link>
@@ -186,6 +186,6 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           )}
         </EmptyState>
       )}
-    </>
+    </QuickAdd>
   );
 }

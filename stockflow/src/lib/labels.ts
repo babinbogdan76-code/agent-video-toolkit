@@ -79,6 +79,11 @@ export const INVENTORY_STATUS_LABELS = {
 export const COSTING_LABELS = { WEIGHTED_AVERAGE: "Середньозважена", FIFO: "FIFO, перша партія першою" } as const;
 
 export const CURRENCY_NAMES = { UAH: "Гривня", USD: "Долар США", EUR: "Євро", CNY: "Юань" } as const;
+/** Код і назва посеред рядка: «USD, долар США». */
+export const currencyTitle = (code: keyof typeof CURRENCY_NAMES): string => {
+  const name = CURRENCY_NAMES[code];
+  return `${code}, ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+};
 
 export const REMINDER_LABELS = {
   ONCE: "Один раз, коли проблема з'явилася",

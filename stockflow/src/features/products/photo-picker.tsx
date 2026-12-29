@@ -2,6 +2,7 @@
 
 import { Camera, ImagePlus, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { toast } from "sonner";
 import type { POST } from "@/app/api/products/[id]/photos/route";
 import { uploadFile } from "@/lib/api";
 import { PHOTO_ACCEPT, prepareImage } from "@/lib/image";
@@ -27,14 +28,34 @@ export async function uploadPhotos(
   return { failed };
 }
 
-/** Фото для товару, якого ще немає: файли чекають на пристрої, доки товар не збережено. */
+/**
+ * Фото для товару, якого ще немає: файли чекають на пристрої, доки товар не збережено, і тоді завантажуються. Форма
+ * лишається на екрані до кінця: якби вона зникла раніше, застосунок згорнули б, і телефон обірвав би завантаження.
+ */
+export function useNewPhotos() {
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploaded, setUploaded] = useState<number | null>(null);
+  const upload = async (productId: string): Promise<void> => {
+    if (files.length === 0) return;
+    setUploaded(0);
+    const { failed } = await uploadPhotos(productId, files, setUploaded);
+    setUploaded(null);
+    if (failed.length > 0)
+      toast.error(
+        failed.length < files.length ? "Товар додано, але частина фото не завантажилася" : "Товар додано, але без фото",
+        { description: failed.join("\n"), duration: 10_000 },
+      );
+  };
+  const progress =
+    uploaded === null ? null : `Товар додано. Завантажуємо фото: ${uploaded}\u00a0з\u00a0${files.length}`;
+  return { files, setFiles, upload, progress };
+}
+
 export function PhotoPicker({
-  files,
-  onChange,
+  photos: { files, setFiles },
   disabled,
 }: {
-  files: readonly File[];
-  onChange: (files: File[]) => void;
+  photos: ReturnType<typeof useNewPhotos>;
   disabled?: boolean;
 }) {
   return (
@@ -46,7 +67,7 @@ export function PhotoPicker({
             type="button"
             disabled={disabled}
             aria-label={`Прибрати фото ${index + 1}`}
-            onClick={() => onChange(files.filter((_, i) => i !== index))}
+            onClick={() => setFiles(files.filter((_, i) => i !== index))}
             className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full border bg-popover text-foreground"
           >
             <X className="size-4" />
@@ -55,7 +76,7 @@ export function PhotoPicker({
       ))}
       {files.length < MAX_PHOTOS && (
         <li>
-          <AddPhotoTile disabled={disabled} onFiles={(added) => onChange([...files, ...added].slice(0, MAX_PHOTOS))} />
+          <AddPhotoTile disabled={disabled} onFiles={(added) => setFiles([...files, ...added].slice(0, MAX_PHOTOS))} />
         </li>
       )}
     </ul>

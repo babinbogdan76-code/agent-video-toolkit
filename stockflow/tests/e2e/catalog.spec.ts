@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import sharp from "sharp";
 import { expect, open, test } from "./support/fixtures";
 import { productSearch } from "./support/sale";
@@ -6,6 +6,13 @@ import { query } from "./support/shop";
 
 const card = (page: Page, name: string) => page.getByRole("link", { name: new RegExp(name) }).filter({ visible: true });
 const catalog = async (page: Page, params = ""): Promise<void> => open(page, `/products${params}`);
+const jpeg = async (name: string, color: string) => ({
+  name,
+  mimeType: "image/jpeg",
+  buffer: await sharp({ create: { width: 4032, height: 3024, channels: 3, background: color } })
+    .jpeg()
+    .toBuffer(),
+});
 
 test("повна картка: варіанти зі своїми артикулами, цінами та залишками", async ({ page, shop }) => {
   await open(page, "/products/new");
@@ -223,18 +230,11 @@ test("масові операції: ціна на відсоток і кате�
 
 test("фото з телефона зменшуються, показуються в каталозі, змінюють порядок і видаляються", async ({ page, shop }) => {
   const product = await shop.product({ name: "Ваза" });
-  const photo = (color: string): Promise<Buffer> =>
-    sharp({ create: { width: 4032, height: 3024, channels: 3, background: color } })
-      .jpeg()
-      .toBuffer();
   await open(page, `/products/${product.id}`);
   await page
     .locator('input[type="file"]')
     .first()
-    .setInputFiles([
-      { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: await photo("#b5452c") },
-      { name: "IMG_0002.jpg", mimeType: "image/jpeg", buffer: await photo("#2c5fb5") },
-    ]);
+    .setInputFiles([await jpeg("IMG_0001.jpg", "#b5452c"), await jpeg("IMG_0002.jpg", "#2c5fb5")]);
   await expect(page.getByRole("button", { name: "Фото 2 з 2" })).toBeVisible();
 
   const image = page.getByRole("button", { name: "Відкрити фото на весь екран" }).locator("img");
@@ -273,6 +273,80 @@ test("фото з телефона зменшуються, показуютьс�
   await expect(page.getByText("Фото видалено")).toBeVisible();
   await catalog(page);
   await expect(page.locator("main li img").first()).toBeVisible();
+});
+
+test("перші товари додають один за одним: вікно лишається, хоч каталог уже не порожній", async ({ page, shop }) => {
+  await catalog(page);
+  await page.getByRole("button", { name: "Додати товар" }).click();
+  const dialog = page.getByRole("dialog", { name: "Новий товар" });
+  const name = dialog.getByLabel("Назва");
+  for (const title of ["Чашка", "Блюдце"]) {
+    await name.fill(title);
+    await dialog.getByRole("textbox", { name: "Ціна продажу" }).fill("120");
+    await dialog.getByRole("button", { name: "Додати ще один" }).click();
+    await expect(page.getByText(`Додано: ${title}`)).toBeVisible();
+    await expect(name).toHaveValue("");
+  }
+  await name.fill("Глечик");
+  await expect(page.locator("main li", { hasText: "Блюдце" })).toBeVisible();
+  await expect(name).toHaveValue("Глечик");
+  expect(await query("SELECT name FROM products WHERE tenant_id = $1", [shop.tenantId])).toHaveLength(2);
+});
+
+/** Швидке додавання з фото в повільній мережі: кожне фото чекає, доки тест його відпустить. */
+async function quickAdd(page: Page) {
+  const waiting: Route[] = [];
+  await page.route("**/api/products/*/photos", (route) => void waiting.push(route));
+  const dialog = page.getByRole("dialog", { name: "Новий товар" });
+  return {
+    dialog,
+    progress: page.getByText(/Завантажуємо фото/),
+    add: async (name: string, ...photos: Awaited<ReturnType<typeof jpeg>>[]): Promise<void> => {
+      await dialog.getByLabel("Назва").fill(name);
+      await dialog.getByRole("textbox", { name: "Ціна продажу" }).fill("350");
+      await dialog.locator('input[type="file"]').setInputFiles(photos);
+      await dialog.getByRole("button", { name: "Додати", exact: true }).click();
+    },
+    send: async (): Promise<void> => {
+      await expect.poll(() => waiting.length).toBe(1);
+      await waiting.pop()!.continue();
+    },
+  };
+}
+
+test("швидке додавання чекає, доки фото завантажаться, і каже, якого не вдалося", async ({ page, shop }) => {
+  void shop;
+  const { dialog, progress, add, send } = await quickAdd(page);
+  await catalog(page, "?add=1");
+  await add("Ваза", await jpeg("IMG_0001.jpg", "#b5452c"), {
+    name: "IMG_0002.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("це не фото"),
+  });
+  await expect(progress).toHaveText("Товар додано. Завантажуємо фото: 0 з 2");
+  await send();
+  await expect(progress).toHaveText("Товар додано. Завантажуємо фото: 1 з 2");
+  await send();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Товар додано, але частина фото не завантажилася")).toBeVisible();
+  await expect(page.getByText(/^IMG_0002\.jpg: /)).toBeVisible();
+  await expect(card(page, "Ваза").locator("img")).toBeVisible();
+});
+
+test("вікно можна закрити, доки фото ще завантажується: воно дійде, а нове вікно лишиться", async ({ page, shop }) => {
+  void shop;
+  const { dialog, progress, add, send } = await quickAdd(page);
+  await catalog(page, "?add=1");
+  await add("Глечик", await jpeg("IMG_0003.jpg", "#2c5fb5"));
+  await expect(progress).toBeVisible();
+  await dialog.getByRole("button", { name: "Закрити" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Додати товар" }).first().click();
+  await dialog.getByLabel("Назва").fill("Тарілка");
+  await send();
+  await expect(page.getByText("Додано: Глечик")).toBeVisible();
+  await expect(page.locator("main li", { hasText: "Глечик" }).locator("img")).toBeVisible();
+  await expect(dialog.getByLabel("Назва")).toHaveValue("Тарілка");
 });
 
 test("файл, що лише зветься фотографією, відхилено зрозумілим повідомленням", async ({ page, shop }) => {

@@ -10,6 +10,7 @@ import type { PUT } from "@/app/api/products/[id]/route";
 import { DraftNotice } from "@/components/feedback/draft-notice";
 import { Notice } from "@/components/feedback/notice";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
+import { ActionProgress } from "@/components/form/action-progress";
 import { BarcodeField } from "@/components/form/barcode-field";
 import { NumberField, SelectField, TextField, TextareaField } from "@/components/form/fields";
 import { GuardedForm } from "@/components/form/guarded-form";
@@ -20,7 +21,7 @@ import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { CategoryDialog } from "@/features/products/category-dialog";
 import { type VariantFormValues, emptyVariant } from "@/features/products/defaults";
-import { PhotoPicker, uploadPhotos } from "@/features/products/photo-picker";
+import { PhotoPicker, useNewPhotos } from "@/features/products/photo-picker";
 import { SupplierDialog } from "@/features/suppliers/supplier-dialog";
 import { type ActionOptions, useAction } from "@/hooks/use-action";
 import { useFormDraft } from "@/hooks/use-draft";
@@ -53,12 +54,12 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
   const form = useSchemaForm(productSchema, start);
   const draft = useFormDraft(form, `product:${product?.id ?? "new"}`, start, Boolean(product));
   const variants = useFieldArray({ control: form.control, name: "variants", keyName: "key" });
-  const [photos, setPhotos] = useState<File[]>([]);
+  const photos = useNewPhotos();
   const [extraCategories, setExtraCategories] = useState<typeof categories>([]);
   const [extraSuppliers, setExtraSuppliers] = useState<typeof suppliers>([]);
   const [dialog, setDialog] = useState<"category" | "supplier" | null>(null);
   // Текст і ціни збереже чернетка, а вибрані фото пристрій не пам'ятає.
-  useUnsavedGuard(photos.length > 0 && !form.formState.isSubmitSuccessful);
+  useUnsavedGuard(photos.files.length > 0 && !form.formState.isSubmitSuccessful);
 
   const shared = {
     idempotent: !product,
@@ -69,11 +70,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
     persist: `${DEVICE_PREFIX}product:${tenantId}:${userId}`,
     onSuccess: async (created) => {
       draft.close();
-      if (photos.length > 0) {
-        const { failed } = await uploadPhotos(created.id, photos);
-        if (failed.length > 0)
-          toast.error("Товар додано, але частина фото не завантажилася", { description: failed.join("\n") });
-      }
+      await photos.upload(created.id);
       toast.success("Товар додано");
     },
     leave: (created) => router.replace(`/products/${created.id}`),
@@ -197,7 +194,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
 
         {!product && photosEnabled && (
           <Section title="Фото">
-            <PhotoPicker files={photos} onChange={setPhotos} disabled={action.pending} />
+            <PhotoPicker photos={photos} disabled={action.pending} />
           </Section>
         )}
 
@@ -256,6 +253,7 @@ export function ProductForm({ product, categories, suppliers, rates, photosEnabl
         <Button type="submit" pending={action.pending} disabled={action.unconfirmed}>
           {product ? "Зберегти" : "Додати товар"}
         </Button>
+        {photos.progress && <ActionProgress>{photos.progress}</ActionProgress>}
       </SubmitBar>
 
       {dialog === "category" && (

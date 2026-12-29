@@ -32,7 +32,7 @@ import { CURRENCIES, type Currency, type RateTable, convert } from "@/lib/domain
 import { DomainError } from "@/lib/domain/error";
 import { type PurchaseTotals, calculatePurchase } from "@/lib/domain/purchase";
 import { CURRENCY_SYMBOL, formatMoney, inputNumber } from "@/lib/format";
-import { ALLOCATION_LABELS, CURRENCY_NAMES, PURCHASE_COST_LABELS } from "@/lib/labels";
+import { ALLOCATION_LABELS, PURCHASE_COST_LABELS, currencyTitle } from "@/lib/labels";
 import { typedNumber } from "@/lib/schemas/common";
 import { type PurchaseFormValues, allocationMethods, purchaseCostTypes, purchaseSchema } from "@/lib/schemas/purchases";
 import { UNIT_INFO } from "@/lib/units";
@@ -190,7 +190,7 @@ export function PurchaseForm({
           {!action.unconfirmed && <DraftNotice draft={draft}>Перевірте дату та курс.</DraftNotice>}
           <Unconfirmed action={action} what="закупівлю" />
           <Section title="Постачальник і умови">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="field-columns grid gap-4 sm:grid-cols-2">
               <SelectField
                 form={form}
                 name="supplierId"
@@ -221,7 +221,7 @@ export function PurchaseForm({
               >
                 {CURRENCIES.map((code) => (
                   <option key={code} value={code}>
-                    {code}, {CURRENCY_NAMES[code].toLowerCase()}
+                    {currencyTitle(code)}
                   </option>
                 ))}
               </SelectField>

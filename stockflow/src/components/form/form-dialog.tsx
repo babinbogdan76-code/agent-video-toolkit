@@ -6,6 +6,7 @@ import type { FieldValues } from "react-hook-form";
 import type { z } from "zod";
 import { ResponsiveDialog } from "@/components/feedback/responsive-dialog";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
+import { ActionProgress } from "@/components/form/action-progress";
 import { Button } from "@/components/ui/button";
 import type { Action } from "@/hooks/use-action";
 import type { SchemaForm } from "@/hooks/use-schema-form";
@@ -21,6 +22,8 @@ interface FormDialogProps<S extends z.ZodType<unknown, FieldValues>, H> {
   submitLabel: string;
   /** Що саме зберігається, для повідомлення про обрив зв'язку. */
   what?: string;
+  /** Головне вже збережено, а дія ще триває: чого чекаємо. Вікно тоді можна закрити. */
+  progress?: string | null;
   submitVariant?: React.ComponentProps<typeof Button>["variant"];
   footer?: React.ReactNode;
   className?: string;
@@ -38,6 +41,7 @@ export function FormDialog<S extends z.ZodType<unknown, FieldValues>, H>({
   onSubmit,
   submitLabel,
   what = "зміни",
+  progress,
   submitVariant,
   footer,
   className,
@@ -47,7 +51,7 @@ export function FormDialog<S extends z.ZodType<unknown, FieldValues>, H>({
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={(next) => !action.pending && onOpenChange(next)}
+      onOpenChange={(next) => (progress || !action.pending) && onOpenChange(next)}
       title={title}
       description={description}
       persistent={form.formState.isDirty || action.unconfirmed}
@@ -64,6 +68,7 @@ export function FormDialog<S extends z.ZodType<unknown, FieldValues>, H>({
           >
             {submitLabel}
           </Button>
+          {progress && <ActionProgress>{progress}</ActionProgress>}
         </>
       }
     >

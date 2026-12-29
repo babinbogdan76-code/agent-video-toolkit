@@ -141,11 +141,11 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
       try {
         const result = await work();
         remember(null);
-        noteSaved();
         setUncertain(false);
         const { success, onSuccess, leave, refresh = true } = latest.current;
         if (success) toast.success(typeof success === "function" ? success(result) : success);
         await onSuccess?.(result);
+        noteSaved();
         startUpdate(() => {
           leave?.(result);
           if (refresh) router.refresh();

@@ -29,7 +29,7 @@ export function BarcodeField<V extends FieldValues, T>({
 }) {
   const error = (get(form.formState.errors, name) as FieldError | undefined)?.message;
   return (
-    <Field label={label} hint={hint} error={error} className={className}>
+    <Field label={label} hint={hint} error={error} optional className={className}>
       {(control) => (
         <span className="relative block">
           <Input

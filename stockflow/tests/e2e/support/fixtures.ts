@@ -117,7 +117,10 @@ export async function holdScripts(page: Page): Promise<() => void> {
 export const started = (page: Page): Promise<unknown> =>
   page.locator("html[data-started]").waitFor({ state: "attached" });
 
-/** Сторінка завантажилася і вже відповідає на дотики. */
+/**
+ * Сторінка завантажилася і вже відповідає на дотики. Сервер спершу надсилає заготовку, і React міняє її на готовий вміст
+ * не раніше, ніж за 300 мс, а на повільному комп'ютері навіть пізніше, ніж стихне мережа.
+ */
 export async function open(page: Page, path: string): Promise<void> {
   try {
     await page.goto(path);
@@ -128,6 +131,7 @@ export async function open(page: Page, path: string): Promise<void> {
   }
   await page.waitForLoadState("networkidle");
   await started(page);
+  await expect(page.locator("[data-slot=loading-screen]")).toHaveCount(0);
 }
 
 /**

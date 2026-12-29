@@ -7,7 +7,7 @@ import { SelectField, TextField, TextareaField } from "@/components/form/fields"
 import { type ActionOptions, useAction } from "@/hooks/use-action";
 import { applyFieldErrors, useSchemaForm } from "@/hooks/use-schema-form";
 import { CURRENCIES, type Currency } from "@/lib/domain/currency";
-import { CURRENCY_NAMES } from "@/lib/labels";
+import { currencyTitle } from "@/lib/labels";
 import { supplierSchema } from "@/lib/schemas/catalog";
 
 export interface SupplierValues {
@@ -68,7 +68,7 @@ export function SupplierDialog({ onClose, supplier, onSaved }: SupplierDialogPro
       <SelectField form={form} name="currency" label="Валюта розрахунків" hint="Підставляється у нову закупівлю.">
         {CURRENCIES.map((code) => (
           <option key={code} value={code}>
-            {code}, {CURRENCY_NAMES[code].toLowerCase()}
+            {currencyTitle(code)}
           </option>
         ))}
       </SelectField>

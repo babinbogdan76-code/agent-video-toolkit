@@ -109,7 +109,11 @@ export function LoadingScreen() {
       <PageHeader title={title ?? <Line className="h-5 w-44" />}>
         {list && <Skeleton className="h-11 rounded-xl lg:max-w-md" />}
       </PageHeader>
-      <div role="status" className="animate-in delay-100 duration-200 fade-in-0 fill-mode-backwards">
+      <div
+        data-slot="loading-screen"
+        role="status"
+        className="animate-in delay-100 duration-200 fade-in-0 fill-mode-backwards"
+      >
         <span className="sr-only">Завантаження</span>
         {pathname === "/" || pathname === "/finance" || pathname.startsWith("/reports") ? (
           <Dashboard />

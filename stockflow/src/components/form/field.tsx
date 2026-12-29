@@ -30,26 +30,28 @@ export function Field({ label, hint, error, required, optional, className, hideL
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div data-slot="field" className={cn("grid content-start gap-1.5", className)}>
-      <Label htmlFor={id} className={cn(hideLabel && "sr-only")}>
+      <Label htmlFor={id} className={cn("self-end", hideLabel && "sr-only")}>
         {label}
         {optional && <span className="font-normal text-muted-foreground"> (необов&apos;язково)</span>}
       </Label>
-      {children({
-        id,
-        "aria-invalid": error ? true : undefined,
-        "aria-describedby": describedBy || undefined,
-        "aria-required": required || undefined,
-      })}
-      {hint && (
-        <p id={`${id}-hint`} className="text-xs text-pretty text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      <div className="grid min-w-0 content-start gap-1.5">
+        {children({
+          id,
+          "aria-invalid": error ? true : undefined,
+          "aria-describedby": describedBy || undefined,
+          "aria-required": required || undefined,
+        })}
+        {hint && (
+          <p id={`${id}-hint`} className="text-xs text-pretty text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={`${id}-error`} role="alert" className="text-xs font-medium text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
