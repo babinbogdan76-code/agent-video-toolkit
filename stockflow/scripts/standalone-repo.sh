@@ -16,7 +16,14 @@ git init -q -b main "$target"
 git -C "$target" pull -q "$cd_root" "$commit"
 
 mkdir -p "$target/.github/workflows"
-sed -e 's#stockflow/##g' -e 's#working-directory: stockflow#working-directory: .#' .github/workflows/stockflow.yml > "$target/.github/workflows/stockflow.yml"
+# У приватному репозиторії хвилини GitHub обмежені, тому перевірки запускаються раз на зміну, а не на кожен push і ще раз
+# для pull request. Гілки main і staging розгортає Railway: на їхні перевірки він чекає.
+awk '
+  /^on:/ { print "on:\n  push:\n    branches: [main, staging]\n  pull_request:\n  workflow_dispatch:\n"; skip = 1; next }
+  /^defaults:/ { skip = 1; next }
+  /^[a-z]/ { skip = 0 }
+  !skip
+' .github/workflows/stockflow.yml | sed -e 's# in stockflow/\.#.#' -e 's#stockflow/##g' > "$target/.github/workflows/stockflow.yml"
 sed -i -E -e "s#(STOCKFLOW_REPOSITORY \?\? )\"[^\"]*\"#\1\"$repository\"#" -e 's#(STOCKFLOW_DIRECTORY \?\? )"[^"]*"#\1""#' "$target/.railway/railway.ts"
 git -C "$target" add -A
 git -C "$target" commit -qm "Move StockFlow to its own repository"
