@@ -5,8 +5,10 @@ import { Shop, visitorHeaders } from "./shop";
  * Повідомлення браузера про відповідь 4xx або обрив мережі: тести викликають їх навмисно.
  * Safari, на відміну від Chromium, ще й звітує про запит, який скасував перехід на іншу сторінку:
  * «Load failed» або «due to access control checks». Справжній збій завантаження видно в Chromium як «Failed to fetch».
+ * Про модуль WebAssembly, який загубився в мережі, розпізнавач штрихкодів пише сам.
  */
-const EXPECTED = /^Failed to load resource|Load failed$|due to access control checks\.?$/;
+const EXPECTED =
+  /^Failed to load resource|Load failed$|due to access control checks\.?$|^wasm streaming compile failed: TypeError: Failed to fetch$|^falling back to ArrayBuffer instantiation$|fetching of the wasm failed\)?$/;
 
 /** Збирає помилки сторінки. Зокрема тут видно порушення політики вмісту (CSP) і збої гідрації React. */
 export function watch(page: Page): string[] {

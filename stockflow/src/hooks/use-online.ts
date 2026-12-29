@@ -1,16 +1,19 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { withTimeout } from "@/lib/abort";
 
 const RETRY_MS = 1_500;
 /** Телефон сам каже, що мережі немає: майже напевно так і є, тож питаємо рідше. */
 const NO_NETWORK_RETRY_MS = 5_000;
 const ANSWER_MS = 5_000;
+/** Телефон щойно розблокували, і мережа ще прокидається: перша невдача нічого не означає. */
+const WAKE_MS = 5_000;
 
 const answers = (signal: AbortSignal): Promise<boolean> =>
   fetch("/api/health", {
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]),
+    signal: withTimeout(ANSWER_MS, signal),
   })
     .then(async (response) => {
       await response.text();
@@ -53,6 +56,14 @@ async function waitForServer(): Promise<void> {
 function lost(): void {
   change(false);
   void waitForServer();
+}
+
+/** Перевіряє зв'язок просто зараз. Якщо сервер так і не відповів, застосунок каже, що інтернету немає, і чекає далі сам. */
+export async function checkConnection(): Promise<boolean> {
+  if (!connected) return false;
+  if (await serverAnswers(withTimeout(WAKE_MS))) return true;
+  lost();
+  return false;
 }
 
 let listening = false;

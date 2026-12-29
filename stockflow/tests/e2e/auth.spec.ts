@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import type { Page } from "@playwright/test";
 import { expect, guest, open, test } from "./support/fixtures";
 import { BASE_URL, DATABASE_URL } from "./support/server";
 import { Client, PASSWORD, Shop, query } from "./support/shop";
@@ -26,6 +27,78 @@ guest("реєстрація створює облік і відкриває пе
     [email],
   );
   expect(user!.password, "пароль зберігається лише як хеш").not.toContain(PASSWORD);
+});
+
+const SCRIPTS = /\/_next\/static\/chunks\/.*\.js/;
+
+async function fillLogin(page: Page, email: string): Promise<void> {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Пароль", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Увійти" }).click();
+}
+
+guest(
+  "«Увійти» натиснуто раніше, ніж завантажилися скрипти: пароля немає в адресі, а вхід відбувається сам",
+  async ({ page }) => {
+    const shop = await Shop.create();
+    const addresses: string[] = [];
+    page.on("request", (request) => addresses.push(decodeURIComponent(request.url())));
+    let arrive = (): void => undefined;
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(SCRIPTS, async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    await page.goto("/login?next=/products", { waitUntil: "domcontentloaded" });
+    await fillLogin(page, shop.email);
+    await expect(page.getByLabel("Email")).toHaveValue(shop.email);
+    arrive();
+    await expect(page).toHaveURL("/products");
+    expect(addresses.filter((address) => address.includes(PASSWORD))).toEqual([]);
+  },
+);
+
+guest("скрипти загубилися в мережі: сторінка довантажує їх сама", async ({ browser }) => {
+  const shop = await Shop.create();
+  const page = await browser.newPage();
+  const lost = new Set<string>();
+  await page.route(SCRIPTS, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (lost.has(pathname)) return route.continue();
+    lost.add(pathname);
+    return route.abort();
+  });
+  let opened = 0;
+  page.on("request", (request) => (opened += Number(request.isNavigationRequest())));
+  await page.goto("/login?next=/products");
+  await expect(page.locator("html[data-started]")).toBeAttached();
+  expect(lost.size).toBeGreaterThan(5);
+  expect(opened, "сторінку не довелося оновлювати").toBe(1);
+  await expect(page.getByText("StockFlow не запустився")).toBeHidden();
+  await fillLogin(page, shop.email);
+  await expect(page).toHaveURL("/products");
+  await page.close();
+});
+
+guest("скрипти не дійшли зовсім або вимкнені: сторінка каже, що робити, і не видає пароль", async ({ browser }) => {
+  const broken = await browser.newPage();
+  await broken.route(SCRIPTS, (route) => route.abort());
+  await broken.goto("/login");
+  const problem = broken.getByText("StockFlow не запустився");
+  await expect(problem).toBeVisible();
+  await broken.unroute(SCRIPTS);
+  await broken.getByRole("link", { name: "Оновити сторінку" }).click();
+  await expect(broken.locator("html[data-started]")).toBeAttached();
+  await expect(problem).toBeHidden();
+  await broken.close();
+
+  const plain = await browser.newPage({ javaScriptEnabled: false });
+  await plain.goto("/login");
+  await fillLogin(plain, "someone@example.test");
+  await plain.waitForLoadState();
+  await expect(plain.getByLabel("Email")).toHaveValue("");
+  expect(plain.url()).toBe(`${BASE_URL}/login`);
+  await plain.close();
 });
 
 guest(

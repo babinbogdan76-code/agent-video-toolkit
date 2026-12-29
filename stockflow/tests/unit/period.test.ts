@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatCompact,
   formatDate,
@@ -96,6 +96,22 @@ describe("форматування", () => {
       "Сьогодні, 00:30",
     );
     expect(view(formatRelative("2026-03-14T10:30:00Z", KYIV, new Date("2026-03-15T10:00:00Z")))).toBe("Вчора, 12:30");
+  });
+
+  it("київський час той самий на телефоні, який знає пояс лише під колишньою назвою", async () => {
+    const { DateTimeFormat } = Intl;
+    const older = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locale, options) {
+      if (options?.timeZone === "Europe/Kyiv") throw new RangeError("invalid time zone: Europe/Kyiv");
+      return new DateTimeFormat(locale, options);
+    });
+    vi.resetModules();
+    try {
+      const format = await import("@/lib/format");
+      expect(format.formatDateTime("2026-12-31T22:30:00Z", "Europe/Kyiv")).toBe("1\u00a0січня\u00a02027, 00:30");
+      expect(() => format.localDate("2026-12-31T22:30:00Z", "Europe/Nowhere")).toThrow(RangeError);
+    } finally {
+      older.mockRestore();
+    }
   });
 
   it("проміжок між днями", () => {

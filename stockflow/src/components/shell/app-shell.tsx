@@ -2,6 +2,7 @@ import type * as React from "react";
 import { type SessionInfo, SessionProvider } from "@/components/session";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { DeviceCleanup } from "@/components/shell/device-cleanup";
+import { FreshData } from "@/components/shell/fresh-data";
 import { KeyboardInset } from "@/components/shell/keyboard-inset";
 import { NetworkStatus } from "@/components/shell/network-status";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -39,6 +40,7 @@ export function AppShell({
         <BottomNav />
         <KeyboardInset />
         <DeviceCleanup />
+        <FreshData />
       </UnreadProvider>
     </SessionProvider>
   );

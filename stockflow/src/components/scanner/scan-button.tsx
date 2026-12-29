@@ -1,12 +1,9 @@
 "use client";
 
 import { ScanBarcode } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useState } from "react";
-import type { ScannerProps } from "@/components/scanner/scanner";
+import Scanner, { type ScannerProps } from "@/components/scanner/scanner";
 import { Button } from "@/components/ui/button";
-
-export const LazyScanner = dynamic(() => import("@/components/scanner/scanner"), { ssr: false });
 
 type ScanButtonProps = Omit<React.ComponentProps<typeof Button>, "onClick" | "title"> &
   Pick<ScannerProps, "onCode" | "status" | "hint"> & {
@@ -17,7 +14,7 @@ type ScanButtonProps = Omit<React.ComponentProps<typeof Button>, "onClick" | "ti
     scannerContent?: React.ReactNode | ((close: () => void) => React.ReactNode);
   };
 
-/** Кнопка, яка відкриває камеру. Код сканера завантажується лише після натискання. */
+/** Кнопка, яка відкриває камеру. */
 export function ScanButton({
   onCode,
   status,
@@ -41,7 +38,7 @@ export function ScanButton({
         {children ?? <ScanBarcode className="size-[1.375rem]" />}
       </Button>
       {open && (
-        <LazyScanner
+        <Scanner
           title={scannerTitle}
           hint={hint}
           status={status}
@@ -52,7 +49,7 @@ export function ScanButton({
           }}
         >
           {typeof scannerContent === "function" ? scannerContent(() => setOpen(false)) : scannerContent}
-        </LazyScanner>
+        </Scanner>
       )}
     </>
   );

@@ -61,6 +61,7 @@ export function ChangePassword({ email }: { email: string }) {
   return (
     <Section title="Пароль">
       <form
+        method="post"
         noValidate
         className="grid gap-4"
         onSubmit={(event) => void form.handleSubmit((values) => void action.run(values))(event)}

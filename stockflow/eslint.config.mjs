@@ -57,6 +57,28 @@ export default tseslint.config(
     },
   },
   {
+    // Цей код виконується і в браузері, а в Safari 16.4 (iPhone 8 та X) таких можливостей ще немає.
+    files: ["src/components/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}", "src/hooks/**/*.ts", "src/lib/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "AbortSignal",
+          property: "any",
+          message: "Немає в Safari 16.4. Використовуйте withTimeout з @/lib/abort.",
+        },
+        ...[
+          ["Object", "groupBy"],
+          ["Map", "groupBy"],
+          ["Promise", "withResolvers"],
+          ["Promise", "try"],
+          ["Array", "fromAsync"],
+          ["URL", "canParse"],
+        ].map(([object, property]) => ({ object, property, message: "Немає в Safari 16.4." })),
+      ],
+    },
+  },
+  {
     files: ["scripts/**/*.ts", "tests/**/*.ts", "prisma/**/*.ts"],
     rules: { "no-console": "off" },
   },

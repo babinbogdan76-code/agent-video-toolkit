@@ -3,7 +3,8 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { decode, loadDecoder } from "@/components/scanner/decode";
 
-export type CameraState = "starting" | "ready" | "denied" | "missing" | "unsupported" | "failed";
+/** unloaded: камера працює, а розпізнавач загубився в мережі. */
+export type CameraState = "starting" | "ready" | "denied" | "missing" | "unsupported" | "failed" | "unloaded";
 
 const FRAME_DELAY = 120;
 /** Той самий код рахується знову, лише коли його прибрали з кадру на цей час. */
@@ -92,8 +93,15 @@ export function useCamera(onCode: (code: string) => void): Camera {
         if (!element) return;
         element.srcObject = stream;
         await element.play();
-        await loadDecoder();
+        const loaded = await loadDecoder().then(
+          () => true,
+          () => false,
+        );
         if (stopped) return;
+        if (!loaded) {
+          setState("unloaded");
+          return;
+        }
         const capabilities = track.current?.getCapabilities?.() as
           (MediaTrackCapabilities & { torch?: boolean }) | undefined;
         if (capabilities?.torch) setTorch(false);

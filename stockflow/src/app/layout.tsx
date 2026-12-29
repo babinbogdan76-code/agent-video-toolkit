@@ -3,8 +3,10 @@ import { headers } from "next/headers";
 import { fixel } from "@/app/fonts";
 import "@/app/globals.css";
 import { ServiceWorker } from "@/components/shell/service-worker";
+import { StartCheck } from "@/components/shell/start-check";
 import { ThemeSync } from "@/components/shell/theme-sync";
 import { Toaster } from "@/components/ui/toaster";
+import { startScript } from "@/lib/start-script";
 import { themeScript } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -36,12 +38,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="uk" className={fixel.variable} suppressHydrationWarning>
       <head>
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: startScript + themeScript }}
+        />
       </head>
       <body>
         <ThemeSync />
         {children}
         <Toaster />
+        <StartCheck />
         <ServiceWorker />
       </body>
     </html>

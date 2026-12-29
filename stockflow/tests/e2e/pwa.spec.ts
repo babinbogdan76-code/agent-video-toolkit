@@ -85,6 +85,35 @@ test("зв'язок повернувся: сторінка сама показу
   await expect(warning).toBeHidden();
 });
 
+test("застосунок був згорнутий: після повернення числа на екрані свіжі", async ({ page, shop }) => {
+  const product = await shop.product({ name: "Кава мелена", quantity: "10" });
+  await page.clock.install();
+  await open(page, "/products");
+  const row = page.locator("main li", { hasText: "Кава мелена" });
+  await expect(row).toContainText(/10\sшт\./);
+  await shop.sell(product, "3");
+  await page.clock.fastForward("02:00:00");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(row).toContainText(/7\sшт\./);
+});
+
+test("сторінка просто відкрита на екрані: оновлюється сама, але не під пальцем", async ({ page, shop }) => {
+  const product = await shop.product({ name: "Кава мелена", quantity: "10" });
+  await page.clock.install();
+  await open(page, "/products");
+  const row = page.locator("main li", { hasText: "Кава мелена" });
+  await shop.sell(product, "3");
+  let refreshes = 0;
+  page.on("request", (request) => void (refreshes += Number(request.headers()["rsc"] === "1")));
+  await page.clock.fastForward("04:30");
+  await page.mouse.click(5, 5);
+  await page.clock.fastForward("04:30");
+  await expect(row).toContainText(/10\sшт\./);
+  expect(refreshes, "людина щойно торкалася сторінки").toBe(0);
+  await page.clock.fastForward("02:00");
+  await expect(row).toContainText(/7\sшт\./);
+});
+
 test("після виходу назад у застосунок не повернутися навіть кнопкою «Назад»", async ({ page, shop }) => {
   await shop.product({ name: "Секретний товар" });
   await open(page, "/products");

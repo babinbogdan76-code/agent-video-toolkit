@@ -1,7 +1,7 @@
 "use client";
 
 import type * as React from "react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { FieldValues } from "react-hook-form";
 import type { z } from "zod";
 import { Notice } from "@/components/feedback/notice";
@@ -48,8 +48,25 @@ export function AuthForm<S extends z.ZodType<unknown, FieldValues>, H>({
     }
   });
 
+  const element = useRef<HTMLFormElement>(null);
+  const submitPressed = useEffectEvent(() => void submit());
+  // Кнопку натиснули ще до того, як завантажилися скрипти: натискання запам'ятав startScript.
+  useEffect(() => {
+    if (element.current?.dataset.pressed === undefined) return;
+    delete element.current.dataset.pressed;
+    submitPressed();
+  }, []);
+
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="grid gap-4">
+    <form
+      ref={element}
+      // Без скриптів браузер надсилає форму сам. Пароль не має потрапити в адресу навіть тоді.
+      method="post"
+      noValidate
+      suppressHydrationWarning
+      className="grid gap-4"
+      onSubmit={(event) => void submit(event)}
+    >
       {children}
       {problem && <Notice kind="danger">{problem}</Notice>}
       <Button type="submit" size="lg" pending={pending} className="mt-1 w-full">

@@ -45,12 +45,14 @@ self.addEventListener("fetch", (event) => {
 
 async function cacheFirst(request, event) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  // Повторна спроба має в адресі ?attempt, але файл той самий.
+  const file = new URL(request.url).pathname;
+  const cached = await cache.match(file);
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok && response.type === "basic") {
     const copy = response.clone();
-    event.waitUntil(cache.put(request, copy).then(() => trim(cache)));
+    event.waitUntil(cache.put(file, copy).then(() => trim(cache)));
   }
   return response;
 }

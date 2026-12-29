@@ -1,3 +1,4 @@
+import { withTimeout } from "@/lib/abort";
 import type { ApiBody, ApiResult } from "@/server/api/route";
 
 /**
@@ -56,7 +57,7 @@ export async function api<H>(method: ApiMethod, url: string, options: ApiOptions
     method,
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: withTimeout(options.signal, options.timeoutMs),
+    signal: withTimeout(options.timeoutMs ?? 30_000, options.signal),
   }) as Promise<ApiResult<H>>;
 }
 
@@ -66,7 +67,7 @@ export function uploadFile<H>(url: string, file: Blob, headers: Record<string, s
     method: "POST",
     headers: { accept: "application/json", "content-type": file.type || "application/octet-stream", ...headers },
     body: file,
-    signal: withTimeout(undefined, 120_000),
+    signal: withTimeout(120_000),
   }) as Promise<ApiResult<H>>;
 }
 
@@ -78,7 +79,7 @@ export async function fetchFile(url: string): Promise<File> {
     response = await fetch(url, {
       credentials: "same-origin",
       cache: "no-store",
-      signal: withTimeout(undefined, 120_000),
+      signal: withTimeout(120_000),
     });
     content = await response.blob();
   } catch {
@@ -94,9 +95,6 @@ export async function fetchFile(url: string): Promise<File> {
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("content-disposition") ?? "")?.[1];
   return new File([content], encoded ? decodeURIComponent(encoded) : "stockflow", { type: content.type });
 }
-
-const withTimeout = (signal?: AbortSignal, timeoutMs = 30_000): AbortSignal =>
-  signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
 
 async function send(url: string, init: RequestInit): Promise<unknown> {
   let response: Response;

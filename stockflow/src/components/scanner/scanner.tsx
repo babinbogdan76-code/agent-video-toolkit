@@ -25,26 +25,29 @@ export interface ScannerProps {
   children?: React.ReactNode;
 }
 
-const PROBLEMS: Partial<Record<CameraState, { title: string; text: string; retry: boolean }>> = {
+const PROBLEMS: Partial<Record<CameraState, { title: string; text: string; retry?: string }>> = {
   denied: {
     title: "Немає дозволу на камеру",
     text: "Дозвольте камеру для цього сайту. На iPhone: «Параметри», «Програми», «Safari», «Камера», потім поверніться сюди. Або введіть код вручну.",
-    retry: true,
+    retry: "Увімкнути камеру",
   },
   missing: {
     title: "Камеру не знайдено",
     text: "На цьому пристрої немає камери. Введіть код вручну або скористайтеся сканером, підключеним як клавіатура.",
-    retry: false,
   },
   unsupported: {
     title: "Камера недоступна",
     text: "Браузер дозволяє камеру лише на захищеній адресі, яка починається з https. Введіть код вручну.",
-    retry: false,
   },
   failed: {
     title: "Камера не запустилася",
     text: "Можливо, її зайняла інша програма. Закрийте її та спробуйте ще раз.",
-    retry: true,
+    retry: "Увімкнути камеру",
+  },
+  unloaded: {
+    title: "Сканер не завантажився",
+    text: "Перевірте інтернет і спробуйте ще раз. Або введіть код вручну.",
+    retry: "Спробувати ще раз",
   },
 };
 
@@ -175,7 +178,7 @@ export default function Scanner({
                     onClick={restart}
                     className="mt-3 h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black focus-visible:outline-white"
                   >
-                    Увімкнути камеру
+                    {problem.retry}
                   </button>
                 )}
               </div>

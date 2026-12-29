@@ -18,6 +18,8 @@ for (let part = 0; part < PARTS; part++) {
         await open(page, path);
         await expect(page.locator("main h1").first(), path).toBeVisible();
         const found = await violations(page, theme);
+        if (await page.locator("form:has([type=password]):not([method=post])").count())
+          found.push("форма з паролем без method=post");
         for (const width of theme === "dark" ? [] : isPhone(page) ? [320, 375, 430, 768] : [1024, 1280, 1440]) {
           await page.setViewportSize({ width, height: 800 });
           const wide = await overflow(page);

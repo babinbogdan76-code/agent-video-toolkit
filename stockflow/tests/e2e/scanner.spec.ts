@@ -111,3 +111,37 @@ test("камеру заборонено: застосунок пояснює, щ
   await page.getByRole("button", { name: "Ввести" }).click();
   await expect(page).toHaveURL(`/products/${product.id}`);
 });
+
+test.describe("поганий зв'язок", () => {
+  // Запити через Service Worker тест обірвати не може.
+  test.use({ serviceWorkers: "block" });
+
+  test("розпізнавач загубився в мережі: каса лишається на екрані, а сканер вмикається з наступної спроби", async ({
+    page,
+    shop,
+  }) => {
+    await shop.product({ name: "Кава мелена", barcode: CODE });
+    await open(page, "/sale");
+    const again = page.getByRole("button", { name: "Спробувати ще раз" });
+    // Спершу губиться код розпізнавача, потім його модуль WebAssembly.
+    await page.route("**/_next/static/**/*.js", (route) => route.abort());
+    await page.route("**/*.wasm", (route) => route.abort());
+    await page.getByRole("button", { name: "Сканувати штрихкод" }).click();
+    await expect(page.getByText("Сканер не завантажився")).toBeVisible();
+    await page.unroute("**/_next/static/**/*.js");
+    const lost = page.waitForEvent("requestfailed", (request) => request.url().endsWith(".wasm"));
+    await again.click();
+    await lost;
+    await expect(again).toBeVisible();
+    await page.unroute("**/*.wasm");
+    await again.click();
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByText(/Кава мелена/)
+        .first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: scanner }).click();
+    await expect(page.getByText("1 позиція").first()).toBeVisible();
+  });
+});

@@ -130,24 +130,40 @@ interface LocalParts {
   minute: number;
 }
 
+/** У переліку часових поясів Київ пишуть по-новому з 2022 року. Старіший телефон знає лише колишню назву. */
+const FORMER_NAMES: Partial<Record<string, string>> = { "Europe/Kyiv": "Europe/Kiev" };
+
+const clock = (timeZone: string): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function partsIn(timezone: string, value: string | Date): LocalParts {
+function formatterFor(timezone: string): Intl.DateTimeFormat {
   let formatter = formatters.get(timezone);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timezone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    try {
+      formatter = clock(timezone);
+    } catch (error) {
+      const former = FORMER_NAMES[timezone];
+      if (!former) throw error;
+      formatter = clock(former);
+    }
     formatters.set(timezone, formatter);
   }
+  return formatter;
+}
+
+function partsIn(timezone: string, value: string | Date): LocalParts {
   const parts: Record<string, number> = {};
-  for (const { type, value: text } of formatter.formatToParts(new Date(value)))
+  for (const { type, value: text } of formatterFor(timezone).formatToParts(new Date(value)))
     if (type !== "literal") parts[type] = Number(text);
   return parts as unknown as LocalParts;
 }

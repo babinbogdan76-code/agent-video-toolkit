@@ -1,8 +1,7 @@
 "use client";
 
-import { ChartNoAxesCombined, Table2 } from "lucide-react";
-import dynamic from "next/dynamic";
-import { useState } from "react";
+import { ChartNoAxesCombined, RotateCw, Table2 } from "lucide-react";
+import { type ComponentType, useEffect, useState, useSyncExternalStore } from "react";
 import type { TimeChartProps } from "@/components/charts/time-chart";
 import {
   type ChartPoint,
@@ -15,11 +14,61 @@ import { Section } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Бібліотека графіків важить більше за решту сторінки, тому вантажиться окремо й уже після головних чисел.
-const TimeChart = dynamic(() => import("@/components/charts/time-chart"), {
-  ssr: false,
-  loading: () => <Skeleton className="size-full rounded-xl" />,
-});
+/**
+ * Бібліотека графіків важить більше за решту сторінки, тому вантажиться окремо й уже після головних чисел. next/dynamic тут
+ * не годиться: якщо файл загубиться в мережі, він прибирає з екрана всю сторінку разом із числами.
+ */
+interface Library {
+  TimeChart: ComponentType<TimeChartProps> | null;
+  failed: boolean;
+}
+const NOT_LOADED: Library = { TimeChart: null, failed: false };
+let library = NOT_LOADED;
+let loading = false;
+const cards = new Set<() => void>();
+
+function change(next: Library): void {
+  library = next;
+  for (const update of cards) update();
+}
+
+function loadLibrary(): void {
+  if (loading || library.TimeChart) return;
+  loading = true;
+  change(NOT_LOADED);
+  void import("@/components/charts/time-chart")
+    .then(
+      ({ default: TimeChart }) => change({ TimeChart, failed: false }),
+      () => change({ TimeChart: null, failed: true }),
+    )
+    .finally(() => {
+      loading = false;
+    });
+}
+
+function subscribe(update: () => void): () => void {
+  cards.add(update);
+  return () => cards.delete(update);
+}
+
+function LazyTimeChart(props: TimeChartProps) {
+  const { TimeChart, failed } = useSyncExternalStore(
+    subscribe,
+    () => library,
+    () => NOT_LOADED,
+  );
+  useEffect(loadLibrary, []);
+  if (TimeChart) return <TimeChart {...props} />;
+  if (!failed) return <Skeleton className="size-full rounded-xl" />;
+  return (
+    <div role="status" className="grid size-full place-content-center justify-items-center gap-3 text-center">
+      <p className="text-xs text-pretty text-muted-foreground">Графік не завантажився. Ті самі числа є в таблиці.</p>
+      <Button variant="outline" size="sm" onClick={loadLibrary}>
+        <RotateCw /> Спробувати ще раз
+      </Button>
+    </div>
+  );
+}
 
 interface ChartCardProps extends Omit<TimeChartProps, "label"> {
   title: string;
@@ -133,7 +182,7 @@ export function ChartCard({ title, points, series, kind, empty, className }: Cha
             {table ? (
               <ChartTable points={points} series={series} caption={title} />
             ) : (
-              <TimeChart points={points} series={series} kind={kind} label={title} />
+              <LazyTimeChart points={points} series={series} kind={kind} label={title} />
             )}
           </div>
         </>
