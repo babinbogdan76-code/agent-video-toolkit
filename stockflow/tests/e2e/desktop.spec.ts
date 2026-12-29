@@ -53,5 +53,10 @@ test("панель показує лише продажі вибраного п�
   await page.getByRole("button", { name: "7 днів" }).click();
   await expect(revenue).toContainText("450 ₴");
   await page.getByRole("button", { name: "Таблиця: Виручка за днями" }).click();
-  await expect(page.getByRole("table").first()).toBeVisible();
+  const days = page.getByRole("table").first().locator("tbody tr");
+  await expect(days).toHaveCount(7);
+  await expect(days.nth(5)).toContainText("150 ₴");
+  await expect(days.nth(5), "учорашній день закінчився").not.toContainText("триває");
+  await expect(days.nth(6)).toContainText("300 ₴");
+  await expect(days.nth(6), "менша сьогоднішня сума не виглядає спадом").toContainText("день ще триває");
 });
