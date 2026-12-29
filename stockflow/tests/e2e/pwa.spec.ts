@@ -67,6 +67,24 @@ test("офлайн видно лише сторінку «Немає інтер�
   await expect(page.getByRole("heading", { name: "Фінанси" })).toBeVisible();
 });
 
+test("зв'язок повернувся: сторінка сама показує те, що тим часом змінили на іншому пристрої", async ({
+  page,
+  context,
+  shop,
+}) => {
+  const product = await shop.product({ name: "Кава мелена", quantity: "10" });
+  await open(page, "/products");
+  const row = page.locator("main li", { hasText: "Кава мелена" });
+  await expect(row).toContainText(/10\sшт\./);
+  await context.setOffline(true);
+  const warning = page.getByText("Дані на екрані можуть бути застарілими");
+  await expect(warning).toBeVisible();
+  await shop.sell(product, "3");
+  await context.setOffline(false);
+  await expect(row).toContainText(/7\sшт\./);
+  await expect(warning).toBeHidden();
+});
+
 test("після виходу назад у застосунок не повернутися навіть кнопкою «Назад»", async ({ page, shop }) => {
   await shop.product({ name: "Секретний товар" });
   await open(page, "/products");

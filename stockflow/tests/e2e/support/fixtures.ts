@@ -110,6 +110,20 @@ export async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
+/**
+ * Чекає, доки застосунок дочитає свіжі дані сторінки. Викликайте до дії, яка їх просить.
+ *
+ * response.finished() тут не годиться: дочитавши відповідь, Next сам закриває потік. Chromium буває вважає такий запит
+ * обірваним, і тоді finished() не завершується ніколи.
+ */
+export function refreshed(page: Page, path: string): Promise<Request> {
+  const isRefresh = (request: Request): boolean => {
+    const headers = request.headers();
+    return new URL(request.url()).pathname === path && headers["rsc"] === "1" && !headers["next-router-prefetch"];
+  };
+  return Promise.race([page.waitForEvent("requestfinished", isRefresh), page.waitForEvent("requestfailed", isRefresh)]);
+}
+
 export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 1024;
 
 export async function cachedUrls(context: BrowserContext): Promise<string[]> {

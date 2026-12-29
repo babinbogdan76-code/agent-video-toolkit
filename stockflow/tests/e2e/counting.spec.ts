@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, open, test } from "./support/fixtures";
+import { expect, open, refreshed, test } from "./support/fixtures";
 import { type Shop, query } from "./support/shop";
 
 /** Лічба там, де зв'язок зникає: у підвалі, за металевими стелажами, між ангарами. */
@@ -39,9 +39,9 @@ async function enter(page: Page, name: string, quantity: string): Promise<void> 
 
 /** Зв'язок повернувся, і сторінка вже оновила дані. */
 async function reconnect(page: Page, id: string): Promise<void> {
-  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === `/inventory/${id}`);
+  const updated = refreshed(page, `/inventory/${id}`);
   await page.context().setOffline(false);
-  await (await refreshed).finished();
+  await updated;
   await expect(page.getByText("З'єднання відновлено")).toBeVisible();
 }
 

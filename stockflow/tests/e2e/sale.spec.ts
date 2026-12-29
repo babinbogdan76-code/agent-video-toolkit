@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, open, test } from "./support/fixtures";
+import { expect, open, refreshed, test } from "./support/fixtures";
 import { addToCart, confirmButton, openCheckout, productSearch, receipt } from "./support/sale";
 import type { Shop } from "./support/shop";
 
@@ -154,10 +154,10 @@ test("без інтернету продаж не проводиться, а ч�
   await expect(page.getByText("Немає інтернету. Дані на екрані можуть бути застарілими")).toBeVisible();
   await expect(confirmButton(page)).toBeDisabled();
   // Зі зв'язком застосунок сам оновлює сторінку. Перезавантаження посеред цього Safari вважає перерваним.
-  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/sale");
+  const updated = refreshed(page, "/sale");
   await context.setOffline(false);
   await expect(page.getByText("З'єднання відновлено")).toBeVisible();
-  await (await refreshed).finished();
+  await updated;
   await page.reload();
   await expect(page.getByText("1 позиція").first()).toBeVisible();
   await openCheckout(page);
@@ -188,9 +188,9 @@ test("зв'язок зник одразу після продажу: підсу�
   await confirmButton(page).click();
   await expect(change).toBeVisible();
   await expect(page.getByText("Немає інтернету. Дані на екрані можуть бути застарілими")).toBeAttached();
-  const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/sale");
+  const updated = refreshed(page, "/sale");
   await context.setOffline(false);
-  await (await refreshed).finished();
+  await updated;
   await expect(change).toBeVisible();
   // Підсумок, який щойно з'явився, не закривається: людина ще не встигла його побачити.
   await page.waitForTimeout(800);
