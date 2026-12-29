@@ -3,47 +3,34 @@
 import { WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { showConnected, showNoConnection } from "@/hooks/use-action";
 import { useOnline } from "@/hooks/use-online";
 
-const RETRY_MS = 1_500;
+/** Посилання без зв'язку відкрило б «Немає інтернету» замість сторінки, з якою людина саме працює. */
+function stay(event: MouseEvent): void {
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  const leaves = link?.href.startsWith(`${window.location.origin}/`) && !link.getAttribute("href")!.startsWith("#");
+  if (!leaves) return;
+  event.preventDefault();
+  showNoConnection();
+}
 
-const serverAnswers = (signal: AbortSignal): Promise<boolean> =>
-  fetch("/api/health", { cache: "no-store", signal }).then(
-    (response) => response.ok,
-    () => false,
-  );
-
-/**
- * Поки немає зв'язку, застосунок про це каже. Коли він повертається, оновлює дані сторінки.
- * Телефон повідомляє про мережу трохи раніше, ніж вона починає працювати, тому спершу чекаємо на відповідь сервера.
- */
+/** Поки немає зв'язку, застосунок про це каже і лишає людину на її сторінці. Коли він повертається, оновлює дані. */
 export function NetworkStatus() {
   const online = useOnline();
   const router = useRouter();
   const wasOffline = useRef(false);
 
   useEffect(() => {
-    if (!online) wasOffline.current = true;
-    if (!online || !wasOffline.current) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const check = async (): Promise<void> => {
-      const answered = await serverAnswers(controller.signal);
-      if (controller.signal.aborted) return;
-      if (!answered) {
-        timer = setTimeout(() => void check(), RETRY_MS);
-        return;
-      }
-      wasOffline.current = false;
-      toast.success("З'єднання відновлено");
-      router.refresh();
-    };
-    void check();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
+    if (!online) {
+      wasOffline.current = true;
+      document.addEventListener("click", stay, true);
+      return () => document.removeEventListener("click", stay, true);
+    }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    showConnected();
+    router.refresh();
   }, [online, router]);
 
   if (online) return null;

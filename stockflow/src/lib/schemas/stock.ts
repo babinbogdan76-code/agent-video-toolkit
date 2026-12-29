@@ -91,6 +91,15 @@ export const inventoryCountSchema = z.object({
   quantity: optionalDecimal({ scale: 3, max: 9_999_999 }),
   /** add додає до вже порахованого: зручно під час сканування однакових товарів. */
   mode: z.enum(["set", "add"]).default("set"),
+  /** Що було записано, коли людина рахувала. Число, яке тим часом записав хтось інший, сервер не затре. */
+  before: optionalDecimal({ scale: 3, max: 9_999_999 }).optional(),
+  /** Скільки секунд тому товар порахували, якщо тоді не було зв'язку. Довше за 30 днів сервер не пам'ятає ключів. */
+  ago: z
+    .number()
+    .int()
+    .min(0)
+    .max(30 * 24 * 60 * 60)
+    .default(0),
 });
 
 export const inventoryItemsSchema = z.object({

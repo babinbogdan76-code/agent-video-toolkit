@@ -2,14 +2,14 @@ import "server-only";
 import type { z } from "zod";
 import { Prisma, type InventoryStatus } from "@/generated/prisma/client";
 import { dec, roundCost, sum } from "@/lib/decimal";
-import { POSITIONS_FORMS, formatCount, formatMoney } from "@/lib/format";
+import { POSITIONS_FORMS, formatCount, formatMoney, formatQuantity } from "@/lib/format";
 import type { inventoryCountSchema, inventoryItemsSchema, inventoryStartSchema } from "@/lib/schemas/stock";
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
 import { audit } from "@/server/audit";
 import { type RequestContext, assertCan, can } from "@/server/auth/context";
 import { type Tx, withTenant } from "@/server/db/tenant";
-import { conflict, invalid, notFound } from "@/server/errors";
+import { AppError, conflict, invalid, notFound } from "@/server/errors";
 import { once } from "@/server/idempotency";
 import { matchesSearch } from "@/server/repositories/catalog";
 import { notify } from "@/server/services/notifications";
@@ -28,7 +28,12 @@ async function lockCount(tx: Tx, id: string, forUpdate = true) {
   >`SELECT id FROM inventory_counts WHERE id = ${id}::uuid ${forUpdate ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}`;
   if (rows.length === 0) throw notFound("Інвентаризацію");
   const count = await tx.inventoryCount.findUniqueOrThrow({ where: { id } });
-  if (count.status !== "IN_PROGRESS") throw conflict("Цю інвентаризацію вже завершено, змінити її не можна.");
+  if (count.status !== "IN_PROGRESS")
+    throw new AppError(
+      "CONFLICT",
+      `Цю інвентаризацію ${count.status === "CANCELLED" ? "скасовано" : "вже завершено"}, змінити її не можна.`,
+      { details: { status: count.status } },
+    );
   return count;
 }
 
@@ -81,38 +86,117 @@ export async function startInventory(
 }
 
 /**
- * Записує фактичну кількість. Облікова кількість фіксується в цей самий момент, тому продажі, проведені
- * після підрахунку товару, не створюють хибної нестачі.
+ * Записує фактичну кількість. Облікова кількість береться на момент підрахунку, тому продажі, проведені після нього,
+ * не створюють хибної нестачі. Це стосується і числа, яке пристрій без зв'язку надіслав пізніше: `ago` каже, скільки
+ * секунд тому товар порахували, а журнал рухів показує, скільки його тоді було.
  */
-export async function countItem(ctx: RequestContext, id: string, input: z.output<typeof inventoryCountSchema>) {
+export async function countItem(
+  ctx: RequestContext,
+  id: string,
+  { ago, ...input }: z.output<typeof inventoryCountSchema>,
+  operationKey: string,
+) {
   assertCan(ctx, "inventory.count");
-  return withTenant(ctx.tenantId, async (tx) => {
-    const count = await lockCount(tx, id, false);
-    const variant = await tx.productVariant.findFirst({
-      where: { id: input.variantId, archivedAt: null },
-      select: { product: { select: { name: true, unit: true } } },
-    });
-    if (!variant) throw notFound("Товар");
-    if (input.quantity !== null) assertQuantityFitsUnit(input.quantity, variant.product.unit, variant.product.name);
+  return withTenant(ctx.tenantId, (tx) =>
+    once(tx, ctx, { key: operationKey, operation: "inventory.count", request: { id, ...input } }, async () => {
+      const count = await lockCount(tx, id, false);
+      const variant = await tx.productVariant.findFirst({
+        where: { id: input.variantId, archivedAt: null },
+        select: { product: { select: { name: true, unit: true } } },
+      });
+      if (!variant) throw notFound("Товар");
+      const { name, unit } = variant.product;
+      if (input.quantity !== null) assertQuantityFitsUnit(input.quantity, unit, name);
 
-    const balance = await tx.stockBalance.findUnique({
-      where: { warehouseId_variantId: { warehouseId: count.warehouseId, variantId: input.variantId } },
-    });
-    const expected = dec(balance?.quantity).toFixed();
-    const unitCost =
-      balance && !dec(balance.quantity).isZero()
-        ? dec(balance.totalCost).div(dec(balance.quantity)).toDecimalPlaces(6).toFixed()
-        : "0";
-    const rows = await tx.$queryRaw<{ expected_quantity: Prisma.Decimal; counted_quantity: Prisma.Decimal | null }[]>`
-      INSERT INTO inventory_items AS i (id, tenant_id, count_id, variant_id, expected_quantity, counted_quantity, unit_cost, counted_by, counted_at)
-      VALUES (gen_random_uuid(), ${ctx.tenantId}::uuid, ${id}::uuid, ${input.variantId}::uuid, ${expected}::numeric, ${input.quantity}::numeric, ${unitCost}::numeric,
-        ${input.quantity === null ? null : ctx.userId}::uuid, ${input.quantity === null ? null : new Date()}::timestamptz)
-      ON CONFLICT (count_id, variant_id) DO UPDATE SET
-        expected_quantity = EXCLUDED.expected_quantity, unit_cost = EXCLUDED.unit_cost, counted_by = EXCLUDED.counted_by, counted_at = EXCLUDED.counted_at,
-        counted_quantity = ${input.mode === "add" ? Prisma.sql`COALESCE(i.counted_quantity, 0) + EXCLUDED.counted_quantity` : Prisma.sql`EXCLUDED.counted_quantity`}
-      RETURNING i.expected_quantity, i.counted_quantity`;
-    return json({ variantId: input.variantId, name: variant.product.name, ...rows[0]! });
-  });
+      const balance = await tx.stockBalance.findUnique({
+        where: { warehouseId_variantId: { warehouseId: count.warehouseId, variantId: input.variantId } },
+      });
+      const expected = dec(balance?.quantity)
+        .minus(ago > 0 ? await movedSince(tx, ctx, count.warehouseId, input.variantId, ago) : 0)
+        .toFixed();
+      const unitCost =
+        balance && !dec(balance.quantity).isZero()
+          ? dec(balance.totalCost).div(dec(balance.quantity)).toDecimalPlaces(6).toFixed()
+          : "0";
+      const counted = { id, variantId: input.variantId, quantity: input.quantity, expected, unitCost, ago };
+      const row = await (input.mode === "add"
+        ? addCounted(tx, ctx, counted)
+        : setCounted(tx, ctx, counted, input.before, { name, unit }));
+      return { variantId: input.variantId, name, ...row };
+    }),
+  );
+}
+
+interface CountedItem {
+  id: string;
+  variantId: string;
+  quantity: string | null;
+  expected: string;
+  unitCost: string;
+  ago: number;
+}
+
+interface CountedRow {
+  expected_quantity: Prisma.Decimal;
+  counted_quantity: Prisma.Decimal | null;
+}
+
+const momentOf = (ago: number): Prisma.Sql => Prisma.sql`(now() - make_interval(secs => ${ago}::int))`;
+
+/** На скільки змінився залишок після підрахунку. */
+async function movedSince(tx: Tx, ctx: RequestContext, warehouseId: string, variantId: string, ago: number) {
+  const [row] = await tx.$queryRaw<{ moved: Prisma.Decimal }[]>`
+    SELECT COALESCE(SUM(quantity), 0) AS moved FROM stock_movements
+    WHERE tenant_id = ${ctx.tenantId}::uuid AND warehouse_id = ${warehouseId}::uuid AND variant_id = ${variantId}::uuid
+      AND created_at > ${momentOf(ago)}`;
+  return row!.moved;
+}
+
+const insertCounted = (ctx: RequestContext, item: CountedItem): Prisma.Sql => Prisma.sql`
+  INSERT INTO inventory_items AS i (id, tenant_id, count_id, variant_id, expected_quantity, counted_quantity, unit_cost, counted_by, counted_at)
+  VALUES (gen_random_uuid(), ${ctx.tenantId}::uuid, ${item.id}::uuid, ${item.variantId}::uuid, ${item.expected}::numeric, ${item.quantity}::numeric,
+    ${item.unitCost}::numeric, ${item.quantity === null ? null : ctx.userId}::uuid, ${item.quantity === null ? Prisma.sql`NULL` : momentOf(item.ago)})
+  ON CONFLICT (count_id, variant_id) DO UPDATE SET unit_cost = EXCLUDED.unit_cost, counted_by = EXCLUDED.counted_by`;
+
+/** Додає до порахованого. Облікова кількість лишається від того підрахунку, який був пізніше. */
+async function addCounted(tx: Tx, ctx: RequestContext, item: CountedItem): Promise<CountedRow> {
+  const [row] = await tx.$queryRaw<CountedRow[]>`${insertCounted(ctx, item)},
+      expected_quantity = CASE WHEN i.counted_at > EXCLUDED.counted_at THEN i.expected_quantity ELSE EXCLUDED.expected_quantity END,
+      counted_at = GREATEST(i.counted_at, EXCLUDED.counted_at),
+      counted_quantity = COALESCE(i.counted_quantity, 0) + EXCLUDED.counted_quantity
+    RETURNING i.expected_quantity, i.counted_quantity`;
+  return row!;
+}
+
+/** Замінює пораховане, але лише те, яке людина бачила. Порівняння в самому записі, тож двоє не обженуть одне одного. */
+async function setCounted(
+  tx: Tx,
+  ctx: RequestContext,
+  item: CountedItem,
+  before: string | null | undefined,
+  product: { name: string; unit: Unit },
+): Promise<CountedRow> {
+  const seen =
+    before === undefined ? Prisma.sql`true` : Prisma.sql`i.counted_quantity IS NOT DISTINCT FROM ${before}::numeric`;
+  const [row] = await tx.$queryRaw<CountedRow[]>`${insertCounted(ctx, item)},
+      expected_quantity = EXCLUDED.expected_quantity, counted_at = EXCLUDED.counted_at, counted_quantity = EXCLUDED.counted_quantity
+    WHERE ${seen}
+    RETURNING i.expected_quantity, i.counted_quantity`;
+  if (row) return row;
+  const [actual] = await tx.$queryRaw<(CountedRow & { counted_by: string | null })[]>`
+    SELECT i.expected_quantity, i.counted_quantity, u.name AS counted_by
+    FROM inventory_items i LEFT JOIN users u ON u.id = i.counted_by
+    WHERE i.tenant_id = ${ctx.tenantId}::uuid AND i.count_id = ${item.id}::uuid AND i.variant_id = ${item.variantId}::uuid`;
+  const { counted_by: author, ...current } = actual!;
+  const same = (value: Prisma.Decimal | string | null): string | null => value && dec(value).toFixed();
+  if (same(current.counted_quantity) === same(item.quantity)) return current;
+  const now =
+    current.counted_quantity === null
+      ? "підрахунок тим часом скинуто"
+      : `тим часом уже записано ${formatQuantity(current.counted_quantity, product.unit)}${author ? ` (${author})` : ""}`;
+  const refused =
+    item.quantity === null ? "не скинуто" : `ваші ${formatQuantity(item.quantity, product.unit)} не записано`;
+  throw new AppError("CONFLICT", `«${product.name}»: ${now}, тому ${refused}.`, { details: json(current) });
 }
 
 const summarySql = (tenantId: string, id: string): Prisma.Sql => Prisma.sql`

@@ -166,6 +166,16 @@ test("без інтернету продаж не проводиться, а ч�
   expect(await shop.salesCount()).toBe(1);
 });
 
+test("браузер помиляється, що мережі немає: сервер відповідає, тому продаж працює", async ({ page, shop }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => false }));
+  await cartWith(page, shop);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.getByText("З'єднання відновлено")).toBeVisible();
+  await confirmButton(page).click();
+  await expect(receipt(page)).toBeVisible();
+  expect(await shop.salesCount()).toBe(1);
+});
+
 test("зв'язок зник одразу після продажу: підсумок із рештою лишається на екрані", async ({ page, context, shop }) => {
   await cartWith(page, shop);
   await page.getByLabel("Отримано готівкою").fill("200");

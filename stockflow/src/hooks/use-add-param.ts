@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 /**
@@ -8,7 +8,6 @@ import { useState } from "react";
  * Після закриття параметр зникає з адреси, щоб оновлення сторінки не відкривало діалог знову.
  */
 export function useAddParam(): [boolean, (open: boolean) => void] {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const requested = params.get("add") === "1";
@@ -24,7 +23,8 @@ export function useAddParam(): [boolean, (open: boolean) => void] {
     const rest = new URLSearchParams(params);
     rest.delete("add");
     const query = rest.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    // Даних це не змінює, тому адресу міняємо без запиту до сервера: вікно закривається і без зв'язку.
+    window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
   };
   return [open, change];
 }

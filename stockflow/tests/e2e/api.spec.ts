@@ -244,7 +244,11 @@ const RULES: Record<string, Rule> = {
     idempotent: true,
   },
   "GET inventory/[id]/items": { needs: "stock.view" },
-  "POST inventory/[id]/items": { needs: "inventory.count", body: (ids) => ({ variantId: ids.variant, quantity: "1" }) },
+  "POST inventory/[id]/items": {
+    needs: "inventory.count",
+    body: (ids) => ({ variantId: ids.variant, quantity: "1" }),
+    idempotent: true,
+  },
   "GET inventory/[id]/summary": { needs: "stock.view" },
   "POST inventory/[id]/apply": { needs: "inventory.approve", idempotent: true },
   "POST inventory/[id]/cancel": { needs: "inventory.count" },

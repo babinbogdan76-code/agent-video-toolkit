@@ -11,6 +11,6 @@ export const GET = apiRoute({ permission: "stock.view", query: inventoryItemsSch
 );
 
 export const POST = apiRoute(
-  { permission: "inventory.count", body: inventoryCountSchema, failureTitle: "підрахунок товару" },
-  ({ ctx, params, body }) => countItem(ctx, params.id!, body),
+  { permission: "inventory.count", body: inventoryCountSchema, idempotent: true, failureTitle: "підрахунок товару" },
+  ({ ctx, params, body, operationKey }) => countItem(ctx, params.id!, body, operationKey),
 );

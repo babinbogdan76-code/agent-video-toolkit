@@ -1,4 +1,4 @@
-import { DEVICE_PREFIX, readDevice, writeDevice } from "@/lib/device";
+import { DEVICE_PREFIX, deviceKeys, readDevice, writeDevice } from "@/lib/device";
 
 const PREFIX = `${DEVICE_PREFIX}draft:`;
 /** Про форму, до якої людина не повернулася за три дні, пристрій забуває. */
@@ -114,12 +114,6 @@ export function createDraftStore<T extends object>(key: string, initial: T, edit
 
 /** На спільному пристрої не мають лишатися форми попередньої людини, а в них бувають закупівельні ціни. */
 export function dropStaleDrafts(userId: string): void {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(PREFIX) && (!key.startsWith(`${PREFIX}${userId}:`) || !parse(localStorage.getItem(key))))
-        localStorage.removeItem(key);
-    }
-  } catch {
-    // сховище недоступне: прибирати нічого
-  }
+  for (const key of deviceKeys(PREFIX))
+    if (!key.startsWith(`${PREFIX}${userId}:`) || !parse(readDevice(key))) writeDevice(key, null);
 }

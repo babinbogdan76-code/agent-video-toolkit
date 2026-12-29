@@ -65,7 +65,8 @@ export function Button({
     >
       {pending ? (
         <>
-          <span className="invisible inline-flex items-center gap-2">{children}</span>
+          {/* Прозорий, а не прихований: програма читання з екрана й далі називає дію, а не лише «Завантаження». */}
+          <span className="inline-flex items-center gap-2 opacity-0">{children}</span>
           <span className="absolute inset-0 grid place-items-center">
             <Spinner />
           </span>

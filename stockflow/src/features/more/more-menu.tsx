@@ -103,9 +103,10 @@ export function MoreMenu() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" pending={actions.pending} onClick={() => void actions.signOut()}>
+        <Button variant="outline" pending={actions.pending} onClick={actions.signOut}>
           <LogOut /> Вийти
         </Button>
+        {actions.dialog}
         <Link
           href="/settings/install"
           className="rounded px-1 py-2 text-sm font-medium underline-offset-4 hover:underline"

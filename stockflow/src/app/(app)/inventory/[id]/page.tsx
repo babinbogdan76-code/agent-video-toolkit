@@ -11,6 +11,7 @@ import { CancelInventory } from "@/features/inventory/cancel-inventory";
 import { CountList } from "@/features/inventory/count-list";
 import { CountSummary } from "@/features/inventory/count-summary";
 import { CountProgress, InventoryStatusBadge } from "@/features/inventory/inventory-status";
+import { LostCounts } from "@/features/inventory/unsaved-counts";
 import { formatDateTime } from "@/lib/format";
 import { inventoryItemsSchema } from "@/lib/schemas/stock";
 import { can, requirePage } from "@/server/auth/context";
@@ -105,6 +106,7 @@ export default async function InventoryPage({ params, searchParams }: PageProps<
           </div>
         )}
       </PageHeader>
+      {!editable && <LostCounts status={count.status} />}
       {active ? (
         items
       ) : (

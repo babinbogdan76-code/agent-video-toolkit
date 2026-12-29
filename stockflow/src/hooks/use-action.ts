@@ -59,6 +59,8 @@ class Unsettled extends Error {
   }
 }
 
+const CONNECTION = "connection";
+
 export function showProblem(error: unknown): void {
   if (isSessionExpired(error)) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
@@ -69,7 +71,14 @@ export function showProblem(error: unknown): void {
     });
     return;
   }
-  toast.error(messageOf(error), { duration: 8_000 });
+  // Кілька спроб без зв'язку дають одне повідомлення, а не стос однакових.
+  toast.error(messageOf(error), { id: error instanceof NoResponseError ? CONNECTION : undefined, duration: 8_000 });
+}
+
+export const showNoConnection = (): void => showProblem(new NoResponseError());
+export function showConnected(): void {
+  toast.dismiss(CONNECTION);
+  toast.success("З'єднання відновлено");
 }
 
 const subscribeStorage = (onChange: () => void): (() => void) => {

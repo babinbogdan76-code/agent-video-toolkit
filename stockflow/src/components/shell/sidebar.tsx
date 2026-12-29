@@ -132,11 +132,12 @@ function AccountMenu() {
             </>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={actions.pending} onSelect={() => void actions.signOut()}>
+          <DropdownMenuItem disabled={actions.pending} onSelect={actions.signOut}>
             <LogOut /> Вийти
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {actions.dialog}
     </div>
   );
 }

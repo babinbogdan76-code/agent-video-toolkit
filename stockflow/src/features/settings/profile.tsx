@@ -84,7 +84,7 @@ export function ChangePassword({ email }: { email: string }) {
 }
 
 export function Sessions({ sessions, timezone }: { sessions: SessionItem[]; timezone: string }) {
-  const { signOut, pending } = useSessionActions();
+  const { signOut, pending, dialog } = useSessionActions();
   const revoke = useAction<typeof RevokeRoute>("DELETE", "/api/auth/sessions", { success: "Сеанс завершено" });
   return (
     <Section
@@ -139,9 +139,10 @@ export function Sessions({ sessions, timezone }: { sessions: SessionItem[]; time
         })}
       </ul>
       <div className="border-t p-3">
-        <Button variant="ghost" pending={pending} onClick={() => void signOut()}>
+        <Button variant="ghost" pending={pending} onClick={signOut}>
           <LogOut /> Вийти на цьому пристрої
         </Button>
+        {dialog}
       </div>
     </Section>
   );

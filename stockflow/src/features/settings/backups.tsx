@@ -8,6 +8,7 @@ import { Notice } from "@/components/feedback/notice";
 import { Row, Section } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
+import { useOnline } from "@/hooks/use-online";
 import { formatBytes, formatRelative } from "@/lib/format";
 import type { BackupList } from "@/server/backup/backups";
 
@@ -25,6 +26,7 @@ const STATUS = {
 
 export function Backups({ list: { configured, items, last }, timezone }: { list: BackupList; timezone: string }) {
   const router = useRouter();
+  const online = useOnline();
   const running = items[0]?.status === "RUNNING";
   const create = useAction<typeof POST>("POST", "/api/backups", {
     onProblem: ({ code }) => {
@@ -34,10 +36,10 @@ export function Backups({ list: { configured, items, last }, timezone }: { list:
     },
   });
   useEffect(() => {
-    if (!running) return;
+    if (!running || !online) return;
     const timer = setInterval(() => router.refresh(), REFRESH_MS);
     return () => clearInterval(timer);
-  }, [running, router]);
+  }, [running, online, router]);
 
   return (
     <div className="grid gap-5 lg:max-w-3xl">

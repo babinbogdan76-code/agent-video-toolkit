@@ -56,7 +56,7 @@ export function Filters({ fields: own, period, className }: FiltersProps) {
   const active = fields.filter(isActive).length;
   const store = (field: FilterField, value: string): string | null =>
     !field.all && value === field.options[0]?.value ? null : value;
-  const reset = (): void =>
+  const reset = (): boolean =>
     apply({ ...Object.fromEntries(fields.map((field) => [field.name, null])), from: null, to: null });
 
   const select = (

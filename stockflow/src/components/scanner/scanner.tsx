@@ -1,8 +1,8 @@
 "use client";
 
-import { Camera, CircleAlert, CircleCheck, Flashlight, FlashlightOff, X } from "lucide-react";
+import { Camera, CircleAlert, CircleCheck, Flashlight, FlashlightOff, TriangleAlert, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type CameraState, useCamera } from "@/components/scanner/use-camera";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 export interface ScanStatus {
-  kind: "success" | "danger";
+  kind: "success" | "warning" | "danger";
   text: string;
   /** Новий номер запускає спалах рамки навіть для того самого тексту. */
   stamp: number;
@@ -48,7 +48,13 @@ const PROBLEMS: Partial<Record<CameraState, { title: string; text: string; retry
   },
 };
 
-/** Короткий сигнал підтверджує зчитування, коли око дивиться на товар, а не на екран. */
+const STATUS = {
+  success: { icon: CircleCheck, className: "text-success", flash: "[--flash:var(--sale)]" },
+  warning: { icon: TriangleAlert, className: "text-warning", flash: "[--flash:var(--warning)]" },
+  danger: { icon: CircleAlert, className: "text-destructive", flash: "[--flash:var(--destructive)]" },
+};
+
+/** Високий сигнал підтверджує зчитування, низький каже про невдачу: око дивиться на товар, а не на екран. */
 function useBeep(): (success: boolean) => void {
   const audio = useRef<AudioContext | null>(null);
   return (success) => {
@@ -85,7 +91,15 @@ export default function Scanner({
     beep(true);
     onCode(code);
   });
+  const heard = useRef(status?.stamp);
+  const alarm = useEffectEvent(() => beep(false));
+  useEffect(() => {
+    if (!status || status.stamp === heard.current) return;
+    heard.current = status.stamp;
+    if (status.kind === "danger") alarm();
+  }, [status]);
   const problem = PROBLEMS[state];
+  const { icon: StatusIcon, className: statusTone, flash } = STATUS[status?.kind ?? "success"];
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
@@ -136,7 +150,7 @@ export default function Scanner({
                   className={cn(
                     "absolute top-1/2 left-1/2 h-[min(38%,15rem)] w-[min(86%,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-3xl border-[3px] border-white/90 shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)]",
                     status && "animate-[scan-flash_700ms_ease-out]",
-                    status?.kind === "danger" ? "[--flash:var(--destructive)]" : "[--flash:var(--sale)]",
+                    flash,
                   )}
                 />
                 <p className="absolute inset-x-0 bottom-3 px-6 text-center text-sm text-white/90">{hint}</p>
@@ -172,11 +186,7 @@ export default function Scanner({
             <div aria-live="polite" className="empty:hidden">
               {status && (
                 <p className="flex items-start gap-2.5 text-sm font-medium">
-                  {status.kind === "success" ? (
-                    <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
-                  ) : (
-                    <CircleAlert aria-hidden className="size-5 shrink-0 text-destructive" />
-                  )}
+                  <StatusIcon aria-hidden className={cn("size-5 shrink-0", statusTone)} />
                   <span className="min-w-0 break-words">{status.text}</span>
                 </p>
               )}

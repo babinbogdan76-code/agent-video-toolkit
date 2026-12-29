@@ -6,11 +6,15 @@ import type { POST } from "@/app/api/inventory/[id]/apply/route";
 import { Unconfirmed } from "@/components/feedback/unconfirmed";
 import { SubmitBar } from "@/components/form/submit-bar";
 import { Button } from "@/components/ui/button";
+import { useCounting } from "@/features/inventory/counting";
+import { UnsavedCounts } from "@/features/inventory/unsaved-counts";
 import { useAction } from "@/hooks/use-action";
 import { DEVICE_PREFIX } from "@/lib/device";
 
 export function ApplyInventory({ countId, canApply, empty }: { countId: string; canApply: boolean; empty: boolean }) {
   const router = useRouter();
+  const { pending, writing, unsettled } = useCounting();
+  const unsaved = pending.some(({ item }) => !writing.includes(item.id));
   const action = useAction<typeof POST>("POST", `/api/inventory/${countId}/apply`, {
     idempotent: true,
     persist: `${DEVICE_PREFIX}inventory:${countId}`,
@@ -27,10 +31,16 @@ export function ApplyInventory({ countId, canApply, empty }: { countId: string; 
           <Link href={`/inventory/${countId}`}>До підрахунку</Link>
         </Button>
         {canApply && (
-          <Button pending={action.pending} disabled={empty || action.unconfirmed} onClick={() => void action.run()}>
+          // Поки останні числа записуються або не записані, підсумок на екрані ще не той, який буде застосовано.
+          <Button
+            pending={action.pending || (unsettled && !unsaved)}
+            disabled={empty || unsaved || action.unconfirmed}
+            onClick={() => void action.run()}
+          >
             Застосувати
           </Button>
         )}
+        <UnsavedCounts hint="Без них підсумок неповний" />
       </SubmitBar>
     </>
   );

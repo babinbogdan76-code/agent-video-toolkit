@@ -16,6 +16,14 @@ export const readDevice = (key: string): string | null => {
   }
 };
 
+export const deviceKeys = (prefix: string): string[] => {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+};
+
 export const writeDevice = (key: string, value: string | null): void => {
   try {
     if (value === null) localStorage.removeItem(key);

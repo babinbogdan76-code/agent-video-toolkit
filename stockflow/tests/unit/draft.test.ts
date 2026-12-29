@@ -1,25 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DRAFT_LIFETIME_MS, createDraftStore, draftKey, dropStaleDrafts } from "@/lib/draft";
+import { fakeStorage } from "./support/storage";
 
 const EMPTY = { supplier: "", items: [] as { id: string; quantity: string }[] };
 const FILLED = { supplier: "s1", items: [{ id: "v1", quantity: "3" }] };
 const KEY = draftKey("user-1", "tenant-1", "purchase:new");
 
-/** Сховище браузера: ключі лежать на самому об'єкті, як у справжнього localStorage. */
-function fakeStorage(): Storage {
-  const methods = {
-    getItem(this: Record<string, string>, key: string) {
-      return Object.hasOwn(this, key) ? this[key]! : null;
-    },
-    setItem(this: Record<string, string>, key: string, value: string) {
-      this[key] = value;
-    },
-    removeItem(this: Record<string, string>, key: string) {
-      delete this[key];
-    },
-  };
-  return Object.create(methods) as Storage;
-}
 const keys = () => Object.keys(localStorage);
 
 describe("чернетка форми на пристрої", () => {

@@ -86,6 +86,31 @@ test("пошук не зважає на регістр і знаходить з�
   expect(requests).toBeLessThanOrEqual(2);
 });
 
+test("пошук у повільній мережі: дописане, поки сервер думає, не губиться", async ({ page, shop }) => {
+  await shop.product({ name: "Кавник" });
+  await shop.product({ name: "Никелева ложка" });
+  await open(page, "/products");
+  const asked: string[] = [];
+  await page.route(/\/products\?.*_rsc=/, async (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.continue();
+  });
+  const field = page.getByRole("searchbox");
+  await field.pressSequentially("кав");
+  await expect.poll(() => asked).toContain("кав");
+  await field.pressSequentially("ник");
+  await expect(field).toHaveValue("кавник");
+  await expect(page).toHaveURL(`/products?q=${encodeURIComponent("кавник")}`);
+  await expect(card(page, "Никелева")).toHaveCount(0);
+  await expect(card(page, "Кавник")).toBeVisible();
+  await expect(field).toHaveValue("кавник");
+  await page.getByRole("button", { name: "Очистити пошук" }).click();
+  await expect(page).toHaveURL("/products");
+  await expect(card(page, "Никелева")).toBeVisible();
+  await expect(field).toHaveValue("");
+});
+
 test("категорії: вкладеність, перейменування і захист від видалення непорожньої", async ({ page, shop }) => {
   const parentId = (await shop.call("POST", "/api/categories", { name: "Одяг", parentId: "" })).id;
   await shop.product({ name: "Шапка", categoryId: parentId });

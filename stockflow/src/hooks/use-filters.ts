@@ -2,11 +2,20 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useTransition } from "react";
+import { showNoConnection } from "@/hooks/use-action";
+import { isOnline } from "@/hooks/use-online";
 
 export type FilterValues = Record<string, string | null | undefined>;
 
+interface Filters {
+  values: URLSearchParams;
+  /** false: зв'язку немає, список лишається як був. */
+  apply: (changes: FilterValues) => boolean;
+  pending: boolean;
+}
+
 /** Фільтри живуть в адресі сторінки: їх можна оновити, надіслати посиланням і повернути кнопкою «Назад». */
-export function useFilters(): { values: URLSearchParams; apply: (changes: FilterValues) => void; pending: boolean } {
+export function useFilters(): Filters {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -14,6 +23,10 @@ export function useFilters(): { values: URLSearchParams; apply: (changes: Filter
 
   const apply = useCallback(
     (changes: FilterValues) => {
+      if (!isOnline()) {
+        showNoConnection();
+        return false;
+      }
       const next = new URLSearchParams(params);
       next.delete("page");
       next.delete("before");
@@ -23,6 +36,7 @@ export function useFilters(): { values: URLSearchParams; apply: (changes: Filter
       }
       const query = next.toString();
       startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }));
+      return true;
     },
     [params, pathname, router],
   );

@@ -20,7 +20,7 @@ type Ctx = Awaited<ReturnType<typeof createOrg>>;
 const start = async (ctx: Ctx, categoryId: string | null = null) =>
   await startInventory(ctx, { warehouseId: await defaultWarehouse(ctx), categoryId, comment: null }, key());
 const count = (ctx: Ctx, id: string, variantId: string, quantity: string | null, mode: "set" | "add" = "set") =>
-  countItem(ctx, id, inventoryCountSchema.parse({ variantId, quantity, mode }));
+  countItem(ctx, id, inventoryCountSchema.parse({ variantId, quantity, mode }), key());
 const read = (ctx: Ctx, id: string) => inTenant(ctx, (tx) => getInventory(tx, ctx, id));
 
 describe("інвентаризація", () => {
@@ -98,6 +98,68 @@ describe("інвентаризація", () => {
     await expect(count(ctx, id, b.variantId, "0.5")).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
+  it("повтор після обриву зв'язку не додає вдруге", async () => {
+    const ctx = await createOrg();
+    const { variantId } = await addProduct(ctx, { quantity: "3" });
+    const { id } = await start(ctx);
+    const operation = key();
+    const send = (ago: number) =>
+      countItem(ctx, id, inventoryCountSchema.parse({ variantId, quantity: "1", mode: "add", ago }), operation);
+    const answers = await Promise.all([send(0), send(0)]);
+    expect([...answers, await send(4)]).toEqual([answers[0], answers[0], answers[0]]);
+    expect(answers[0]).toMatchObject({ counted_quantity: "1", expected_quantity: "3" });
+    expect((await read(ctx, id)).summary).toMatchObject({ counted: 1, shortage_quantity: "2" });
+  });
+
+  it("число, надіслане пізніше, порівнюється з обліком на момент підрахунку", async () => {
+    const ctx = await createOrg();
+    const early = await addProduct(ctx, { quantity: "10", cost: "5", price: "9" });
+    const late = await addProduct(ctx, { quantity: "10", cost: "5", price: "9" });
+    const { id } = await start(ctx);
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
+    // Порахували 10 штук секунду тому без зв'язку, а потім 3 із них продали. Нестачі немає.
+    for (const { variantId } of [early, late]) await sell(ctx, [{ variantId, quantity: "3" }], "27");
+    const send = (variantId: string, ago: number) =>
+      countItem(ctx, id, inventoryCountSchema.parse({ variantId, quantity: "10", before: null, ago }), key());
+    expect(await send(early.variantId, 1)).toMatchObject({ expected_quantity: "10", counted_quantity: "10" });
+    expect(await send(late.variantId, 0)).toMatchObject({ expected_quantity: "7", counted_quantity: "10" });
+    await applyInventory(ctx, id, key());
+    expect(await stockOf(ctx, early.variantId)).toEqual({ quantity: "7", cost: "35" });
+    expect(await stockOf(ctx, late.variantId)).toEqual({ quantity: "10", cost: "50" });
+    expect((await checkIntegrity(ctx)).stock).toEqual([]);
+  });
+
+  it("двоє рахують той самий товар: чуже число не затирається мовчки", async () => {
+    const owner = await createOrg();
+    const manager = await addMember(owner, "MANAGER");
+    const { variantId } = await addProduct(owner, { name: "Лампа", quantity: "9" });
+    const { id } = await start(owner);
+    const send = (ctx: Ctx, quantity: string | null, before?: string | null) =>
+      countItem(ctx, id, inventoryCountSchema.parse({ variantId, quantity, before }), key());
+
+    const results = await Promise.allSettled([send(owner, "5", null), send(manager, "7", null)]);
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const winner = results[0]!.status === "fulfilled" ? "5" : "7";
+    const [first, second] = winner === "5" ? [owner, manager] : [manager, owner];
+    const other = winner === "5" ? "7" : "5";
+    await expect(send(second, other, null)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(
+        new RegExp(
+          `^«Лампа»: тим часом уже записано ${winner}\\sшт\\. \\(.+\\), тому ваші ${other}\\sшт\\. не записано\\.$`,
+        ),
+      ),
+      extra: { details: { expected_quantity: "9", counted_quantity: winner } },
+    });
+    // Те саме число, пораховане двічі, суперечкою не є.
+    expect(await send(second, winner, null)).toMatchObject({ counted_quantity: winner });
+    expect(await send(second, "12", winner)).toMatchObject({ counted_quantity: "12" });
+    await expect(send(first, null, winner)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await send(first, null, "12")).toMatchObject({ counted_quantity: null });
+    await expect(send(second, "4", "12")).rejects.toMatchObject({ message: expect.stringContaining("скинуто") });
+    expect(await send(second, "4"), "без before перевірки немає").toMatchObject({ counted_quantity: "4" });
+  });
+
   it("за категорією рахуються лише її товари та підкатегорії", async () => {
     const ctx = await createOrg();
     const parent = await createCategory(ctx, { name: "Електроніка", parentId: null });
@@ -130,5 +192,9 @@ describe("інвентаризація", () => {
     await expect(cancelInventory(manager, other.id)).rejects.toMatchObject({ code: "CONFLICT" });
     await cancelInventory(owner, other.id);
     expect((await read(owner, other.id)).status).toBe("CANCELLED");
+    await expect(count(owner, other.id, variantId, "1")).rejects.toMatchObject({
+      message: "Цю інвентаризацію скасовано, змінити її не можна.",
+      extra: { details: { status: "CANCELLED" } },
+    });
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { GET } from "@/app/api/notifications/summary/route";
+import { isOnline } from "@/hooks/use-online";
 import { api, isSessionExpired } from "@/lib/api";
 
 const POLL_MS = 120_000;
@@ -20,7 +21,7 @@ const UnreadContext = createContext<{ unread: number; setUnread: (count: number)
 export function UnreadProvider({ initial, children }: { initial: number; children: React.ReactNode }) {
   const [unread, setUnread] = useState(initial);
   const check = useCallback(async () => {
-    if (document.visibilityState !== "visible" || !navigator.onLine) return;
+    if (document.visibilityState !== "visible" || !isOnline()) return;
     try {
       setUnread((await api<typeof GET>("GET", "/api/notifications/summary")).unread);
     } catch (error) {

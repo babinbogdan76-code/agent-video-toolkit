@@ -57,6 +57,26 @@ test("продаж: товар у кадрі додається один раз,
   expect(await shop.stock(product)).toBe(9);
 });
 
+test("продаж: невідомий код чути, навіть якщо не дивитися на екран", async ({ page, shop }) => {
+  await shop.product();
+  await page.addInitScript(() => {
+    const tones: number[] = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, ...when) {
+      tones.push(this.frequency.value);
+      start.apply(this, when);
+    };
+    Object.assign(window, { tones });
+  });
+  await open(page, "/sale");
+  await page.getByRole("button", { name: "Сканувати штрихкод" }).click();
+  await expect(page.getByText(`Товару з кодом ${CODE} немає в каталозі.`)).toBeVisible();
+  // Високий: код зчитано. Низький: товару з ним немає.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { tones: number[] }).tones.map((tone) => tone > 1_000)))
+    .toEqual([true, false]);
+});
+
 test("інвентаризація: сканування рахує одиниці", async ({ page, shop }) => {
   await shop.product({ name: "Кава мелена", barcode: CODE });
   const { id } = await shop.call("POST", "/api/inventory", {

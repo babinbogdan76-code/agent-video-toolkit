@@ -14,9 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CountDialog, parseCount } from "@/features/inventory/count-dialog";
+import { type CountState, type Countable, type CountingState, countedOf } from "@/features/inventory/count-queue";
+import { useCounting } from "@/features/inventory/counting";
 import { Difference } from "@/features/inventory/difference";
-import { ScanCountButton } from "@/features/inventory/scan-count";
-import { type CountState, type Countable, type Counting, useCounting } from "@/features/inventory/use-counting";
+import { type CountItem, ScanCountButton } from "@/features/inventory/scan-count";
+import { UnsavedCounts } from "@/features/inventory/unsaved-counts";
 import { dec } from "@/lib/decimal";
 import { formatMoney, formatQuantity, inputNumber, variantLabel } from "@/lib/format";
 import { selectOnFocus } from "@/lib/select-on-focus";
@@ -25,12 +27,11 @@ import type { InventoryItemRow } from "@/server/services/inventory";
 
 const nameOf = (item: InventoryItemRow): string => [item.product_name, variantLabel(item)].filter(Boolean).join(", ");
 const detailOf = (item: InventoryItemRow): string => [item.sku, item.storage_location].filter(Boolean).join(", ");
-const countable = (item: InventoryItemRow): Countable => ({
-  id: item.variant_id,
-  name: nameOf(item),
-  sku: item.sku,
-  unit: item.unit,
-});
+const countable = (item: InventoryItemRow): Countable => ({ id: item.variant_id, name: nameOf(item), unit: item.unit });
+
+/** writing: число ще йде на сервер. unsaved: воно лише на цьому пристрої. */
+type CountStatus = "saved" | "writing" | "unsaved";
+type RowState = CountState & { status: CountStatus };
 
 interface CountListProps {
   countId: string;
@@ -41,11 +42,43 @@ interface CountListProps {
 }
 
 export function CountList({ countId, warehouseId, items, editable }: CountListProps) {
-  const counting = useCounting(countId, items);
+  const counting = useCounting();
   const showCosts = useSession().can("costs.view");
   const [editing, setEditing] = useState<InventoryItemRow | null>(null);
-  const stateOf = (item: InventoryItemRow): CountState =>
-    counting.stateOf(item.variant_id) ?? { expected: item.expected_quantity, counted: item.counted_quantity };
+  const [shown, setShown] = useState({ items, at: 0 });
+  // Прийшли свіжі дані: відповіді сервера, старші за запит на них, уже враховано.
+  if (shown.items !== items) setShown({ items, at: counting.refreshedAt });
+
+  /** Відповідь сервера, новіша за дані сторінки, або самі ці дані. undefined: товар на іншій сторінці списку. */
+  const recordedOf = (id: string, { results }: CountingState): CountState | undefined => {
+    const answer = results.get(id);
+    if (answer && answer.at > shown.at) return answer;
+    const row = items.find((item) => item.variant_id === id);
+    return row && { expected: row.expected_quantity, counted: row.counted_quantity };
+  };
+  const countedNow = (id: string, state: CountingState): string | null | undefined => {
+    const recorded = recordedOf(id, state)?.counted;
+    const operation = state.pending.findLast(({ item }) => item.id === id);
+    return operation ? countedOf(operation, recorded) : recorded;
+  };
+  const stateOf = (item: InventoryItemRow): RowState => {
+    // Історія показує лише записане: про решту каже окреме повідомлення над нею.
+    if (!editable) return { expected: item.expected_quantity, counted: item.counted_quantity, status: "saved" };
+    const id = item.variant_id;
+    return {
+      expected: recordedOf(id, counting)?.expected ?? item.expected_quantity,
+      counted: countedNow(id, counting) ?? null,
+      status: !counting.pending.some((operation) => operation.item.id === id)
+        ? "saved"
+        : counting.writing.includes(id)
+          ? "writing"
+          : "unsaved",
+    };
+  };
+  const count: CountItem = (item, quantity, mode = "set") => {
+    const before = countedNow(item.id, counting.current());
+    return counting.count({ item, mode, quantity, before: mode === "set" ? (before ?? null) : before });
+  };
 
   return (
     <>
@@ -57,7 +90,7 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                 key={item.variant_id}
                 item={item}
                 state={stateOf(item)}
-                counting={counting}
+                count={count}
                 editable={editable}
                 showCosts={showCosts}
                 onEdit={() => setEditing(item)}
@@ -92,7 +125,7 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
                       <TableCell numeric>{formatQuantity(state.expected, item.unit)}</TableCell>
                       <TableCell numeric>
                         {editable ? (
-                          <CountCell key={state.counted ?? "none"} item={item} state={state} counting={counting} />
+                          <CountCell key={state.counted ?? "none"} item={item} state={state} count={count} />
                         ) : state.counted === null ? (
                           "–"
                         ) : (
@@ -117,10 +150,25 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
       )}
       {editable && (
         <SubmitBar>
-          <Button asChild variant="outline">
-            <Link href={`/inventory/${countId}/review`}>Підсумок</Link>
-          </Button>
-          <ScanCountButton counting={counting} warehouseId={warehouseId} />
+          {counting.pending.some(({ item }) => !counting.writing.includes(item.id)) ? (
+            <Button variant="outline" disabled>
+              Підсумок
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link href={`/inventory/${countId}/review`}>Підсумок</Link>
+            </Button>
+          )}
+          <ScanCountButton
+            warehouseId={warehouseId}
+            count={count}
+            stateOf={(item, state = counting) => ({
+              expected: recordedOf(item.id, state)?.expected ?? item.quantity,
+              counted: countedNow(item.id, state),
+            })}
+            current={counting.current}
+          />
+          <UnsavedCounts />
         </SubmitBar>
       )}
       {editing && (
@@ -131,7 +179,7 @@ export function CountList({ countId, warehouseId, items, editable }: CountListPr
           state={stateOf(editing)}
           onClose={() => setEditing(null)}
           onSave={(quantity) => {
-            void counting.count(countable(editing), quantity);
+            void count(countable(editing), quantity);
             setEditing(null);
           }}
         />
@@ -147,22 +195,24 @@ function costOf(item: InventoryItemRow, state: CountState): string {
   return fresh && item.difference_cost !== null ? formatMoney(item.difference_cost, "UAH", { sign: true }) : "…";
 }
 
+const Unsaved = () => <span className="block text-xs font-medium text-warning">не записано</span>;
+
 function CountRow({
   item,
   state,
-  counting,
+  count,
   editable,
   showCosts,
   onEdit,
 }: {
   item: InventoryItemRow;
-  state: CountState;
-  counting: Counting;
+  state: RowState;
+  count: CountItem;
   editable: boolean;
   showCosts: boolean;
   onEdit: () => void;
 }) {
-  const saving = counting.isSaving(item.variant_id);
+  const writing = state.status === "writing";
   const expected = formatQuantity(state.expected, item.unit);
   const content = (
     <>
@@ -171,14 +221,22 @@ function CountRow({
         as="span"
         className="items-center"
         end={
-          state.counted !== null && (
+          state.counted === null ? (
+            state.status === "unsaved" && <Unsaved />
+          ) : (
             <>
-              <span className="block font-semibold whitespace-nowrap tabular-nums">
+              <span className="flex items-center justify-end gap-1.5 font-semibold whitespace-nowrap tabular-nums">
+                {writing && <Spinner className="size-3.5" label="Записується" />}
                 {formatQuantity(state.counted, item.unit)}
               </span>
               <Difference expected={state.expected} counted={state.counted} unit={item.unit} />
-              {showCosts && !dec(state.counted).equals(dec(state.expected)) && (
-                <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>
+              {state.status === "unsaved" ? (
+                <Unsaved />
+              ) : (
+                showCosts &&
+                !dec(state.counted).equals(dec(state.expected)) && (
+                  <span className="block text-xs text-muted-foreground tabular-nums">{costOf(item, state)}</span>
+                )
               )}
             </>
           )
@@ -205,11 +263,11 @@ function CountRow({
           <Button
             variant="outline"
             size="icon"
-            disabled={saving}
+            disabled={writing}
             aria-label={`${nameOf(item)}: збігається з обліком, ${expected}`}
-            onClick={() => void counting.count(countable(item), dec(state.expected).toFixed())}
+            onClick={() => void count(countable(item), dec(state.expected).toFixed())}
           >
-            {saving ? <Spinner /> : <Check />}
+            {writing ? <Spinner /> : <Check />}
           </Button>
         </span>
       )}
@@ -218,44 +276,47 @@ function CountRow({
 }
 
 /** Поле в таблиці: число й Enter переводять до наступного товару, тож рахувати можна без миші. */
-function CountCell({ item, state, counting }: { item: InventoryItemRow; state: CountState; counting: Counting }) {
+function CountCell({ item, state, count }: { item: InventoryItemRow; state: RowState; count: CountItem }) {
   const initial = state.counted === null ? "" : inputNumber(state.counted);
   const [text, setText] = useState(initial);
   const commit = (): void => {
     if (text.trim() === initial) return;
     if (text.trim() === "") {
-      void counting.count(countable(item), null);
+      void count(countable(item), null);
       return;
     }
     const parsed = parseCount(text, item.unit);
     if ("error" in parsed) {
       toast.error(`${nameOf(item)}. ${parsed.error}.`);
       setText(initial);
-    } else void counting.count(countable(item), parsed.value);
+    } else void count(countable(item), parsed.value);
   };
   return (
-    <span className="flex items-center justify-end gap-1.5">
-      {counting.isSaving(item.variant_id) && <Spinner className="size-4" />}
-      <Input
-        data-count-input
-        inputMode={UNIT_INFO[item.unit].fractional ? "decimal" : "numeric"}
-        autoComplete="off"
-        aria-label={`Фактична кількість: ${nameOf(item)}`}
-        placeholder="–"
-        value={text}
-        className="h-9 w-24 text-right tabular-nums"
-        onFocus={selectOnFocus}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          const inputs = [...document.querySelectorAll<HTMLInputElement>("[data-count-input]")];
-          const next = inputs[inputs.indexOf(event.currentTarget) + 1];
-          if (next) next.focus();
-          else event.currentTarget.blur();
-        }}
-      />
+    <span className="grid justify-items-end gap-1">
+      <span className="flex items-center gap-1.5">
+        {state.status === "writing" && <Spinner className="size-4" label="Записується" />}
+        <Input
+          data-count-input
+          inputMode={UNIT_INFO[item.unit].fractional ? "decimal" : "numeric"}
+          autoComplete="off"
+          aria-label={`Фактична кількість: ${nameOf(item)}`}
+          placeholder="–"
+          value={text}
+          className="h-9 w-24 text-right tabular-nums"
+          onFocus={selectOnFocus}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            const inputs = [...document.querySelectorAll<HTMLInputElement>("[data-count-input]")];
+            const next = inputs[inputs.indexOf(event.currentTarget) + 1];
+            if (next) next.focus();
+            else event.currentTarget.blur();
+          }}
+        />
+      </span>
+      {state.status === "unsaved" && <Unsaved />}
     </span>
   );
 }
