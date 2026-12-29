@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { type APIRequestContext, type APIResponse, request } from "@playwright/test";
 import pg from "pg";
+import { today } from "../../support/dates";
 import { BASE_URL, DATABASE_URL } from "./server";
 
 export const PASSWORD = "довга-фраза-для-входу-42";
@@ -133,6 +134,43 @@ export class Shop extends Client {
     return { id: created.id, variantId: created.variantIds[0]!, name, price };
   }
 
+  async warehouse(name: string): Promise<string> {
+    return (await this.call("POST", "/api/warehouses", { name, address: "" })).id;
+  }
+
+  async supplier(name = "Гончарня", currency = "UAH"): Promise<string> {
+    return (
+      await this.call("POST", "/api/suppliers", {
+        name,
+        contactName: "",
+        phone: "",
+        email: "",
+        address: "",
+        currency,
+        notes: "",
+      })
+    ).id;
+  }
+
+  /** Замовлена закупівля, яку ще не отримали. */
+  async purchase(product: Product, options: { shipping?: string; place?: boolean } = {}): Promise<string> {
+    const { shipping, place = true } = options;
+    const { id } = await this.call("POST", "/api/purchases", {
+      supplierId: await this.supplier(),
+      warehouseId: this.warehouseId,
+      orderDate: today(),
+      expectedDate: "",
+      currency: "UAH",
+      exchangeRate: "1",
+      allocationMethod: "BY_VALUE",
+      comment: "",
+      items: [{ variantId: product.variantId, quantity: "10", unitPrice: "60" }],
+      costs: shipping ? [{ type: "SHIPPING", amount: shipping, currency: "UAH", exchangeRate: "1", comment: "" }] : [],
+      place,
+    });
+    return id;
+  }
+
   sell(
     product: Product,
     quantity = "1",
@@ -176,10 +214,12 @@ export class Shop extends Client {
     return { client, email, memberId: member!.id };
   }
 
-  async stock(product: Product): Promise<number> {
+  /** Залишок на одному складі або на всіх разом. */
+  async stock(product: Product, warehouseId: string | null = null): Promise<number> {
     const [row] = await query<{ quantity: string }>(
-      "SELECT COALESCE(SUM(quantity), 0) AS quantity FROM stock_balances WHERE variant_id = $1",
-      [product.variantId],
+      `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM stock_balances
+        WHERE variant_id = $1 AND ($2::uuid IS NULL OR warehouse_id = $2)`,
+      [product.variantId, warehouseId],
     );
     return Number(row!.quantity);
   }

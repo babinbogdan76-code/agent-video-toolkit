@@ -81,7 +81,7 @@ test("поле кількості не забирає фокус, коли лю�
 
 test("надходження зі своєю собівартістю змінює середню, а переміщення між складами ні", async ({ page, shop }) => {
   const product = await shop.product({ name: "Склянка", quantity: "10", cost: "60" });
-  const second = (await shop.call("POST", "/api/warehouses", { name: "Ринок", address: "" })).id;
+  const second = await shop.warehouse("Ринок");
   await open(page, "/stock/operation?type=RECEIPT");
   await pick(page, "Склянка");
   await enter(page, "Склянка", "5");

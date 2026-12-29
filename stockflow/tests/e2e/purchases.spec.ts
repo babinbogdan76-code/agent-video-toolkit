@@ -1,43 +1,8 @@
 import type { Page } from "@playwright/test";
-import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { pickProduct } from "./support/pick";
-import { type Product, type Shop, query } from "./support/shop";
+import { type Product, query } from "./support/shop";
 
-async function supplier(shop: Shop, currency = "UAH"): Promise<string> {
-  return (
-    await shop.call("POST", "/api/suppliers", {
-      name: "Гончарня",
-      contactName: "",
-      phone: "",
-      email: "",
-      address: "",
-      currency,
-      notes: "",
-    })
-  ).id;
-}
-async function purchase(
-  shop: Shop,
-  product: Product,
-  options: { quantity?: string; unitPrice?: string; shipping?: string; place?: boolean } = {},
-): Promise<string> {
-  const { quantity = "10", unitPrice = "60", shipping, place = true } = options;
-  const { id } = await shop.call("POST", "/api/purchases", {
-    supplierId: await supplier(shop),
-    warehouseId: shop.warehouseId,
-    orderDate: today(),
-    expectedDate: "",
-    currency: "UAH",
-    exchangeRate: "1",
-    allocationMethod: "BY_VALUE",
-    comment: "",
-    items: [{ variantId: product.variantId, quantity, unitPrice }],
-    costs: shipping ? [{ type: "SHIPPING", amount: shipping, currency: "UAH", exchangeRate: "1", comment: "" }] : [],
-    place,
-  });
-  return id;
-}
 const menu = async (page: Page, item: string): Promise<void> => {
   await page.getByRole("button", { name: "Інші дії" }).click();
   await page.getByRole("menuitem", { name: item }).click();
@@ -49,7 +14,7 @@ test("закупівля в юанях: курс, вага доставки й �
     await shop.product({ name: "Чохол", quantity: "0", weightKg: "0,1" }),
     await shop.product({ name: "Чайник", quantity: "0", weightKg: "0,9" }),
   ];
-  await supplier(shop, "CNY");
+  await shop.supplier("Гончарня", "CNY");
   await open(page, "/purchases/new");
   await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
   await expect(page.getByLabel("Валюта закупівлі")).toHaveValue("CNY");
@@ -86,7 +51,7 @@ test("закупівля в юанях: курс, вага доставки й �
 
 test("недопоставка: закупівлю завершено без решти, борг лише за отримане", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "0" });
-  const id = await purchase(shop, product, { shipping: "100" });
+  const id = await shop.purchase(product, { shipping: "100" });
   await open(page, `/purchases/${id}/receive`);
   await page.getByRole("textbox", { name: "Отримано: Глечик" }).fill("6");
   await page.getByRole("button", { name: "Отримати на склад" }).dblclick();
@@ -103,7 +68,7 @@ test("недопоставка: закупівлю завершено без р�
 
 test("скасована закупівля і видалена чернетка не змінюють залишків", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "2" });
-  const placed = await purchase(shop, product);
+  const placed = await shop.purchase(product);
   await open(page, `/purchases/${placed}`);
   await menu(page, "Скасувати закупівлю");
   await confirm(page).getByRole("button", { name: "Скасувати закупівлю" }).click();
@@ -162,7 +127,7 @@ test("калькулятор імпорту: повна собівартість
 
 test("постачальник: зміна реквізитів, архів, повернення і захист історії від видалення", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "0" });
-  await purchase(shop, product);
+  await shop.purchase(product);
   await open(page, "/suppliers");
   await page
     .getByRole("link", { name: /Гончарня/ })

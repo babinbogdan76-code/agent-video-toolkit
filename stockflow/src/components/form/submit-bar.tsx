@@ -10,7 +10,7 @@ export function SubmitBar({ className, children, ...props }: React.ComponentProp
     <div
       data-slot="submit-bar"
       className={cn(
-        "sticky bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-20 -mx-4 mt-5 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:px-0 keyboard:bottom-(--keyboard)",
+        "sticky bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-20 -mx-4 mt-5 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:px-0 keyboard:bottom-(--keyboard) cramped:static",
         className,
       )}
       {...props}

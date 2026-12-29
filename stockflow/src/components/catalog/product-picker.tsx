@@ -7,6 +7,7 @@ import type { GET as BarcodeRoute } from "@/app/api/catalog/barcode/[code]/route
 import { CatalogItemContent, itemName } from "@/components/catalog/catalog-item";
 import { ScanButton } from "@/components/scanner/scan-button";
 import type { ScanStatus } from "@/components/scanner/scanner";
+import { KEYBOARD_MIN } from "@/components/shell/keyboard-inset";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type CatalogItem, useCatalogSearch } from "@/hooks/use-catalog-search";
@@ -34,8 +35,6 @@ interface ProductPickerProps {
   invalid?: boolean;
 }
 
-/** Менша зміна висоти вікна означає панель Safari, а не клавіатуру. */
-const KEYBOARD_MIN = 120;
 /** Схоже на штрихкод або артикул, а не на слово: такий код шукаємо точно. */
 const CODE = /^[\dA-Z][\w.-]{3,}$/i;
 
@@ -66,7 +65,7 @@ export function ProductPicker({
   const [status, setStatus] = useState<ScanStatus | null>(null);
   const [raised, setRaised] = useState(false);
   const visible = open && (suggest || text.trim() !== "");
-  const search = useCatalogSearch(text, { warehouseId, enabled: visible });
+  const search = useCatalogSearch(text, { warehouseId, enabled: visible, suggest });
   const { loading, loaded, error, query } = search;
   const { items, panel, settling, moved, press, release } = useSteadyList(search.items);
 
@@ -192,7 +191,7 @@ export function ProductPicker({
           ref={panel}
           // Дотик до списку або до порожнього місця в ньому не забирає фокус із поля, інакше підказки закрилися б.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-lg keyboard:max-h-[min(22rem,calc(var(--visible)-env(safe-area-inset-top)-8.625rem))]"
+          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-1.5 shadow-lg keyboard:max-h-[min(22rem,calc(var(--visible)-env(safe-area-inset-top)-8.625rem))] cramped:max-h-[calc(var(--visible)-4.5rem)]"
         >
           <ul id={listId} role="listbox" aria-label="Знайдені товари" aria-busy={loading || settling}>
             {items.map((item, index) => (

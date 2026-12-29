@@ -27,12 +27,12 @@ export function AppShell({
           Перейти до вмісту
         </a>
         <Sidebar />
-        <div className="lg:pl-64">
+        <div className="px-safe lg:pl-64">
           <NetworkStatus />
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto min-h-dvh w-full max-w-[84rem] px-4 pb-[calc(var(--nav)+env(safe-area-inset-bottom)+1.5rem)] outline-none sm:px-6 lg:px-8 lg:pt-5 lg:pb-10"
+            className="mx-auto min-h-dvh w-full max-w-[84rem] px-4 pb-[calc(var(--nav)+env(safe-area-inset-bottom)+var(--keyboard)+1.5rem)] outline-none sm:px-6 lg:px-8 lg:pt-5 lg:pb-10"
           >
             {children}
           </main>

@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { Prisma, type InventoryStatus } from "@/generated/prisma/client";
 import { dec, roundCost, sum } from "@/lib/decimal";
-import { POSITIONS_FORMS, formatCount, formatMoney, formatQuantity } from "@/lib/format";
+import { POSITIONS_FORMS, POSITIONS_OBJECT_FORMS, formatCount, formatMoney, formatQuantity } from "@/lib/format";
 import type { inventoryCountSchema, inventoryItemsSchema, inventoryStartSchema } from "@/lib/schemas/stock";
 import type { Unit } from "@/lib/units";
 import { json } from "@/server/api/json";
@@ -260,14 +260,14 @@ export async function applyInventory(ctx: RequestContext, id: string, operationK
           action: "inventory.apply",
           entityType: "inventory",
           entityId: id,
-          summary: `Завершено інвентаризацію ${count.number}: пораховано ${formatCount(items.length, POSITIONS_FORMS)}, розбіжностей ${different.length}, нестача ${formatMoney(shortage)}, надлишок ${formatMoney(surplus)}`,
+          summary: `Завершено інвентаризацію ${count.number}: пораховано ${formatCount(items.length, POSITIONS_OBJECT_FORMS)}, розбіжностей ${different.length}, нестача ${formatMoney(shortage)}, надлишок ${formatMoney(surplus)}`,
         });
         await notify(tx, ctx, [
           {
             type: "INVENTORY_COMPLETED",
             severity: shortage.greaterThan(0) ? "WARNING" : "INFO",
             title: "Інвентаризацію завершено",
-            body: `${count.number}: пораховано ${formatCount(items.length, POSITIONS_FORMS)}, розбіжностей ${different.length}.`,
+            body: `${count.number}: пораховано ${formatCount(items.length, POSITIONS_OBJECT_FORMS)}, розбіжностей ${different.length}.`,
             link: `/inventory/${id}`,
             permission: "stock.view",
             key: `inventory:${id}`,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { useSession } from "@/components/session";
-import { createDraftStore, draftKey } from "@/lib/draft";
+import { changed, createDraftStore, draftKey } from "@/lib/draft";
 
 export interface Draft<T extends object> {
   /** Коли заповнювали форму, яку щойно відновлено. null: форма нова. */
@@ -21,7 +21,7 @@ export interface Draft<T extends object> {
 export function useDraft<T extends object>(
   name: string,
   initial: T,
-  apply: (value: T) => void,
+  apply: (value: T, restoring: boolean) => void,
   editing = false,
 ): Draft<T> {
   const { tenantId, userId } = useSession();
@@ -32,16 +32,16 @@ export function useDraft<T extends object>(
     latest.current = apply;
   });
   useEffect(() => {
-    if (restored) latest.current(restored.value);
+    if (restored) latest.current(restored.value, true);
   }, [restored]);
 
   const startOver = useCallback(() => {
     const before = store.startOver();
-    latest.current(store.initial);
+    latest.current(store.initial, false);
     if (before)
       toast("Форму очищено", {
         duration: 10_000,
-        action: { label: "Повернути", onClick: () => latest.current(before) },
+        action: { label: "Повернути", onClick: () => latest.current(before, false) },
       });
   }, [store]);
 
@@ -55,8 +55,15 @@ export function useFormDraft<V extends FieldValues, T>(
   initial: V,
   editing = false,
 ): Draft<V> {
-  const { reset, subscribe } = form;
-  const draft = useDraft<V>(name, initial, (value) => reset(value, { keepDefaultValues: true }), editing);
+  const { getValues, reset, subscribe } = form;
+  const draft = useDraft<V>(
+    name,
+    initial,
+    // Введене, поки сторінка завантажувалася, новіше за чернетку.
+    (value, restoring) =>
+      reset(restoring ? { ...value, ...changed(getValues(), initial) } : value, { keepDefaultValues: true }),
+    editing,
+  );
   const { save } = draft;
   useEffect(
     () => subscribe({ formState: { values: true }, callback: ({ values }) => save(values) }),

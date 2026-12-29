@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ApplyInventory } from "@/features/inventory/apply-inventory";
 import { CountList } from "@/features/inventory/count-list";
 import { CountSummary } from "@/features/inventory/count-summary";
-import { plural } from "@/lib/format";
+import { POSITIONS_OBJECT_FORMS, formatCount } from "@/lib/format";
 import { inventoryItemsSchema } from "@/lib/schemas/stock";
 import { can, requirePage } from "@/server/auth/context";
 import { withTenant } from "@/server/db/tenant";
@@ -78,7 +78,7 @@ export default async function InventoryReviewPage({ params, searchParams }: Page
           {pending > 0 && summary.counted > 0 && (
             <Notice
               kind="warning"
-              title={`Не пораховано ${pending} ${plural(pending, ["позицію", "позиції", "позицій"])}`}
+              title={`Не пораховано ${formatCount(pending, POSITIONS_OBJECT_FORMS)}`}
               actions={
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/inventory/${id}?filter=pending`}>Показати їх</Link>

@@ -54,17 +54,7 @@ test("пошук не зважає на регістр і знаходить з�
   shop,
 }) => {
   const categoryId = (await shop.call("POST", "/api/categories", { name: "Їдальня", parentId: "" })).id;
-  const supplierId = (
-    await shop.call("POST", "/api/suppliers", {
-      name: "Ґанок і Ко",
-      contactName: "",
-      phone: "",
-      email: "",
-      address: "",
-      currency: "UAH",
-      notes: "",
-    })
-  ).id;
+  const supplierId = await shop.supplier("Ґанок і Ко");
   const jug = await shop.product({ name: "Їжачок-сільничка", categoryId, sku: "ЇЖ-77", barcode: "4820000000017" });
   await shop.product({ name: "Підставка дерев'яна" });
   await shop.call("POST", "/api/products/bulk", { action: "supplier", ids: [jug.id], supplierId });

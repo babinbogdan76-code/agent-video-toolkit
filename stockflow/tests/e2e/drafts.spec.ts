@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { pickProduct as pick } from "./support/pick";
 import { type Shop, query } from "./support/shop";
@@ -13,17 +12,6 @@ const count = async (table: "purchases" | "products", shop: Shop): Promise<numbe
     (await query<{ count: string }>(`SELECT count(*) AS count FROM ${table} WHERE tenant_id = $1`, [shop.tenantId]))[0]!
       .count,
   );
-const supplier = (shop: Shop, name = "Гончарня") =>
-  shop.call<{ id: string }>("POST", "/api/suppliers", {
-    name,
-    contactName: "",
-    phone: "",
-    email: "",
-    address: "",
-    currency: "UAH",
-    notes: "",
-  });
-
 /** Сервер виконує операцію, але ні відповідь, ні перша перевірка до телефона не доходять. Потім сторінку перезавантажують. */
 async function loseReply(page: Page, url: string, press: () => Promise<void>, message: string): Promise<void> {
   let checks = 0;
@@ -43,28 +31,9 @@ async function loseReply(page: Page, url: string, press: () => Promise<void>, me
   await page.reload();
 }
 
-/** Замовлена закупівля на десять одиниць, яку ще не отримали. */
-async function orderedPurchase(shop: Shop, variantId: string): Promise<string> {
-  const { id: supplierId } = await supplier(shop);
-  const { id } = await shop.call<{ id: string }>("POST", "/api/purchases", {
-    supplierId,
-    warehouseId: shop.warehouseId,
-    orderDate: today(),
-    expectedDate: "",
-    currency: "UAH",
-    exchangeRate: "1",
-    allocationMethod: "BY_VALUE",
-    comment: "",
-    items: [{ variantId, quantity: "10", unitPrice: "60" }],
-    costs: [],
-    place: true,
-  });
-  return id;
-}
-
 async function halfPurchase(page: Page, shop: Shop): Promise<void> {
   await shop.product({ name: "Глечик", quantity: "0", cost: "60" });
-  await supplier(shop);
+  await shop.supplier();
   await open(page, "/purchases/new");
   await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
   await pick(page, "Глечик");
@@ -136,7 +105,7 @@ test("списання без відповіді сервера не прово�
 
 test("порахована поставка не губиться, але стара лічба не діє, якщо частину вже отримали", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "0" });
-  const id = await orderedPurchase(shop, product.variantId);
+  const id = await shop.purchase(product);
   const received = page.getByRole("textbox", { name: "Отримано: Глечик" });
   await open(page, `/purchases/${id}/receive`);
   await received.fill("7");
@@ -157,7 +126,7 @@ test("порахована поставка не губиться, але ста
 
 test("часткове отримання без відповіді сервера не збільшує залишок двічі", async ({ page, shop }) => {
   const product = await shop.product({ name: "Глечик", quantity: "0" });
-  const id = await orderedPurchase(shop, product.variantId);
+  const id = await shop.purchase(product);
   await open(page, `/purchases/${id}/receive`);
   await page.getByRole("textbox", { name: "Отримано: Глечик" }).fill("4");
   const press = () => page.getByRole("button", { name: "Отримати на склад" }).click();

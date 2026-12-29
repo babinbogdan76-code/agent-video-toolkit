@@ -33,6 +33,12 @@ const canonical = (value: unknown): string =>
     isRecord(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item,
   );
 
+/** Поля, у яких уже не те, що було на початку. */
+export const changed = <T extends object>(value: T, initial: T): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(value).filter(([name, item]) => canonical(item) !== canonical(initial[name as keyof T])),
+  ) as Partial<T>;
+
 function parse(raw: string | null): Stored<unknown> | null {
   try {
     const { savedAt, base, value } = JSON.parse(raw ?? "null") as Stored<unknown>;

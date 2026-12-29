@@ -10,16 +10,25 @@ const ANSWER_MS = 5_000;
 /** Телефон щойно розблокували, і мережа ще прокидається: перша невдача нічого не означає. */
 const WAKE_MS = 5_000;
 
+/** Версія StockFlow, яку сервер назвав востаннє. */
+let serverVersion: string | undefined;
+
+// Мережа готелю чи кафе відповідає власною сторінкою входу: без версії StockFlow це не наш сервер.
 const answers = (signal: AbortSignal): Promise<boolean> =>
   fetch("/api/health", {
     cache: "no-store",
     signal: withTimeout(ANSWER_MS, signal),
   })
     .then(async (response) => {
-      await response.text();
-      return response.ok;
+      const { version } = (await response.json()) as { version?: string };
+      if (response.ok) serverVersion = version;
+      return response.ok && version !== undefined;
     })
     .catch(() => false);
+
+/** На сервері вже інша версія StockFlow, ніж на екрані. */
+export const isOutdated = (): boolean =>
+  serverVersion !== undefined && serverVersion !== document.documentElement.dataset.version;
 
 /** Чекає, доки сервер відповість. false означає, що чекати вже не треба. */
 export async function serverAnswers(signal: AbortSignal, retryMs = RETRY_MS): Promise<boolean> {

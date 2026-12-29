@@ -35,7 +35,12 @@ export function ResponsiveDialog({
 }: ResponsiveDialogProps) {
   const desktop = useIsDesktop();
   const body = (
-    <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", flush ? "pb-2" : "px-5 py-4")}>
+    <div
+      className={cn(
+        "min-h-0 flex-1 scroll-pt-8 scroll-pb-4 overflow-y-auto overscroll-contain cramped:flex-none cramped:overflow-visible",
+        flush ? "pb-2" : "px-5 py-4",
+      )}
+    >
       {children}
     </div>
   );
@@ -61,7 +66,7 @@ export function ResponsiveDialog({
   return (
     <Drawer open={open} onOpenChange={onOpenChange} dismissible={!persistent} repositionInputs={false}>
       <DrawerContent
-        className="mb-(--keyboard) max-h-[calc(92dvh-var(--keyboard))]"
+        className="mb-(--keyboard) max-h-[calc(92dvh-var(--keyboard))] cramped:scroll-pt-8 cramped:scroll-pb-3 cramped:overflow-y-auto cramped:overscroll-contain"
         onInteractOutside={persistent ? (event) => event.preventDefault() : undefined}
         {...(description ? {} : { "aria-describedby": undefined })}
       >

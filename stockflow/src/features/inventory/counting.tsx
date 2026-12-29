@@ -68,7 +68,7 @@ function showRefusals(refusals: Refusal[]): void {
     showProblem(refusals[0]!.error);
     return;
   }
-  toast.error(`Не записано ${formatCount(refusals.length, PRODUCTS_FORMS)}. Порахуйте їх ще раз`, {
+  toast.error(`Не записано ${formatCount(refusals.length, PRODUCTS_FORMS)}. Порахуйте ще раз`, {
     description: (
       <ul className="grid gap-1">
         {refusals.map(({ item, error }) => (

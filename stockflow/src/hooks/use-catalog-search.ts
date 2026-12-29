@@ -14,20 +14,25 @@ interface SearchState {
   error: string | null;
 }
 
-/** Швидкий пошук варіантів товару. Порожній запит повертає найходовіші. */
+const LIMIT = "20";
+const NOTHING: SearchState = { key: null, items: [], error: null };
+
+/** Швидкий пошук варіантів товару. Порожній запит повертає найходовіші, якщо їх просять (suggest). */
 export function useCatalogSearch(
   query: string,
-  options: { warehouseId?: string | null; enabled?: boolean; limit?: number },
+  { warehouseId, enabled, suggest }: { warehouseId?: string | null; enabled: boolean; suggest: boolean },
 ) {
-  const { warehouseId, enabled = true, limit = 20 } = options;
   const q = useDebounced(query.trim(), 200);
-  const params = new URLSearchParams({ q, limit: String(limit) });
+  const params = new URLSearchParams({ q, limit: LIMIT });
   if (warehouseId) params.set("warehouse", warehouseId);
   const key = params.toString();
-  const [state, setState] = useState<SearchState>({ key: null, items: [], error: null });
+  const [state, setState] = useState(NOTHING);
+  // Перша літера нового пошуку: слово ще набирають, а знайдене попереднього разу вже ні до чого.
+  const early = q === "" && !suggest;
+  if (early && state !== NOTHING) setState(NOTHING);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || early) return;
     const controller = new AbortController();
     api<typeof SearchRoute>("GET", `/api/catalog/search?${key}`, { signal: controller.signal })
       .then((items) => setState({ key, items, error: null }))
@@ -36,7 +41,7 @@ export function useCatalogSearch(
           setState((previous) => ({ key, items: previous.items, error: messageOf(error) }));
       });
     return () => controller.abort();
-  }, [key, enabled]);
+  }, [key, enabled, early]);
 
   // Попередні результати лишаються на екрані, доки не прийдуть нові: список не блимає.
   return {

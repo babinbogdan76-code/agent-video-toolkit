@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
-import { expect, guest, open, test } from "./support/fixtures";
+import { SCRIPTS, expect, guest, holdScripts, open, started, test } from "./support/fixtures";
 import { BASE_URL, DATABASE_URL } from "./support/server";
 import { Client, PASSWORD, Shop, query } from "./support/shop";
 
@@ -29,8 +29,6 @@ guest("реєстрація створює облік і відкриває пе
   expect(user!.password, "пароль зберігається лише як хеш").not.toContain(PASSWORD);
 });
 
-const SCRIPTS = /\/_next\/static\/chunks\/.*\.js/;
-
 async function fillLogin(page: Page, email: string): Promise<void> {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Пароль", { exact: true }).fill(PASSWORD);
@@ -43,12 +41,7 @@ guest(
     const shop = await Shop.create();
     const addresses: string[] = [];
     page.on("request", (request) => addresses.push(decodeURIComponent(request.url())));
-    let arrive = (): void => undefined;
-    const arrived = new Promise<void>((resolve) => (arrive = resolve));
-    await page.route(SCRIPTS, async (route) => {
-      await arrived;
-      await route.continue();
-    });
+    const arrive = await holdScripts(page);
     await page.goto("/login?next=/products", { waitUntil: "domcontentloaded" });
     await fillLogin(page, shop.email);
     await expect(page.getByLabel("Email")).toHaveValue(shop.email);
@@ -71,7 +64,7 @@ guest("скрипти загубилися в мережі: сторінка д�
   let opened = 0;
   page.on("request", (request) => (opened += Number(request.isNavigationRequest())));
   await page.goto("/login?next=/products");
-  await expect(page.locator("html[data-started]")).toBeAttached();
+  await started(page);
   expect(lost.size).toBeGreaterThan(5);
   expect(opened, "сторінку не довелося оновлювати").toBe(1);
   await expect(page.getByText("StockFlow не запустився")).toBeHidden();
@@ -88,7 +81,7 @@ guest("скрипти не дійшли зовсім або вимкнені: с
   await expect(problem).toBeVisible();
   await broken.unroute(SCRIPTS);
   await broken.getByRole("link", { name: "Оновити сторінку" }).click();
-  await expect(broken.locator("html[data-started]")).toBeAttached();
+  await started(broken);
   await expect(problem).toBeHidden();
   await broken.close();
 

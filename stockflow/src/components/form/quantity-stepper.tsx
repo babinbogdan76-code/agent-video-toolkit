@@ -2,8 +2,9 @@
 
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
-import { cleanNumber } from "@/lib/schemas/common";
+import { useEarlyInput } from "@/hooks/use-early-input";
 import { type Dec, dec } from "@/lib/decimal";
+import { cleanNumber } from "@/lib/schemas/common";
 import { selectOnFocus } from "@/lib/select-on-focus";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,7 @@ export function QuantityStepper({
   live = true,
 }: QuantityStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const field = useEarlyInput<HTMLInputElement>(undefined, value);
   const current = isNumber(value) ? dec(value) : dec(0);
 
   const parse = (text: string): Dec | null => {
@@ -82,6 +84,7 @@ export function QuantityStepper({
         <Minus className="size-4" />
       </button>
       <input
+        ref={field}
         type="text"
         inputMode={fractional ? "decimal" : "numeric"}
         autoComplete="off"

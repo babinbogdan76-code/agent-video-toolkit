@@ -339,7 +339,7 @@ export function SaleScreen({ warehouses, popular, rates, allowNegative }: SaleSc
       {lines.length > 0 && (
         <>
           <div aria-hidden className="h-20 lg:hidden" />
-          <div className="fixed inset-x-0 bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-30 flex animate-in items-center gap-3 border-t bg-card px-4 py-3 duration-200 slide-in-from-bottom-4 lg:hidden keyboard:hidden">
+          <div className="fixed inset-x-0 bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] z-30 flex animate-in items-center gap-3 border-t bg-card py-3 pr-[calc(env(safe-area-inset-right)+1rem)] pl-[calc(env(safe-area-inset-left)+1rem)] duration-200 slide-in-from-bottom-4 lg:hidden keyboard:hidden">
             <p className="min-w-0 flex-1 tabular-nums">
               <span className="block text-xs text-muted-foreground">{formatCount(lines.length, POSITIONS_FORMS)}</span>
               <span className="block truncate text-xl leading-tight font-display">{total}</span>

@@ -8,7 +8,7 @@ export const test = base.extend<object, { filled: { shop: Shop; paths: string[] 
     async ({}, provide) => {
       const shop = await Shop.create();
       // Другий склад: лише з ним на касі та в операціях з'являється вибір складу.
-      await shop.call("POST", "/api/warehouses", { name: "Магазин на Подолі", address: "" });
+      await shop.warehouse("Магазин на Подолі");
       const category = (await shop.call("POST", "/api/categories", { name: "Посуд і кухонне приладдя", parentId: "" }))
         .id;
       const supplierId = (

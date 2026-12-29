@@ -100,7 +100,24 @@ export const test = guest.extend<{ shop: Shop }>({
 /** Так WebKit відповідає на адресу, введену, поки застосунок ще сам переходить на іншу сторінку. */
 const INTERRUPTED = /interrupted by another navigation|WebKit encountered an internal error/;
 
-/** Сторінка завантажилася, а React уже слухає кнопки. */
+export const SCRIPTS = /\/_next\/static\/chunks\/.*\.js/;
+
+/** Скрипти сторінки лишаються в дорозі, доки тест не дозволить їм дійти. */
+export async function holdScripts(page: Page): Promise<() => void> {
+  let arrive = (): void => undefined;
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(SCRIPTS, async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  return arrive;
+}
+
+/** Застосунок запустився: React уже слухає кнопки. */
+export const started = (page: Page): Promise<unknown> =>
+  page.locator("html[data-started]").waitFor({ state: "attached" });
+
+/** Сторінка завантажилася і вже відповідає на дотики. */
 export async function open(page: Page, path: string): Promise<void> {
   try {
     await page.goto(path);
@@ -110,6 +127,7 @@ export async function open(page: Page, path: string): Promise<void> {
     await page.goto(path);
   }
   await page.waitForLoadState("networkidle");
+  await started(page);
 }
 
 /**

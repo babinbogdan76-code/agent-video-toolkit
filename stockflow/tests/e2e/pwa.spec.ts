@@ -1,4 +1,6 @@
+import type { Page, Request } from "@playwright/test";
 import { cachedUrls, expect, guest, open, test } from "./support/fixtures";
+import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale";
 
 guest("маніфест, іконки та мітки для встановлення на iPhone", async ({ page, request }) => {
   await open(page, "/login");
@@ -112,6 +114,80 @@ test("сторінка просто відкрита на екрані: онов
   expect(refreshes, "людина щойно торкалася сторінки").toBe(0);
   await page.clock.fastForward("02:00");
   await expect(row).toContainText(/7\sшт\./);
+});
+
+/** Розгорнули нову версію: сервер називає її у відповідях, а сторінка на екрані ще стара. */
+async function deploy(page: Page): Promise<void> {
+  await page.route("**/api/health", (route) => route.fulfill({ json: { status: "ok", version: "next" } }));
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, headers: { ...response.headers(), "x-nextjs-deployment-id": "next" } });
+    },
+  );
+}
+const isDocument = (request: Request): boolean => request.isNavigationRequest();
+async function comeBack(page: Page): Promise<void> {
+  await page.clock.fastForward("02:00:00");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+}
+
+test("на сервері вже нова версія: після повернення в застосунок вона завантажується сама", async ({ page, shop }) => {
+  await shop.product({ name: "Кава мелена" });
+  await page.clock.install();
+  await open(page, "/products");
+  await deploy(page);
+  const reloaded = page.waitForEvent("request", isDocument);
+  await comeBack(page);
+  expect(new URL((await reloaded).url()).pathname).toBe("/products");
+  await expect(page.locator("main li", { hasText: "Кава мелена" })).toBeVisible();
+});
+
+test("нова версія чекає, доки людина закінчить із незбереженою формою", async ({ page, context, shop }) => {
+  void shop;
+  await page.clock.install();
+  await open(page, "/expenses?add=1");
+  const amount = page.getByRole("dialog").getByRole("textbox", { name: "Сума" });
+  await amount.fill("350");
+  await deploy(page);
+  const documents: string[] = [];
+  page.on("request", (request) => void (isDocument(request) && documents.push(request.url())));
+
+  // Під час розгортання зв'язок на мить зникає. Потім людина ще й повертається в застосунок.
+  await context.setOffline(true);
+  await expect(page.getByText("Дані на екрані можуть бути застарілими")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("З'єднання відновлено")).toBeVisible();
+  const checked = page.waitForResponse("**/api/health");
+  await comeBack(page);
+  await checked;
+  await page.waitForTimeout(500);
+  expect(documents).toEqual([]);
+  await expect(amount).toHaveValue("350");
+
+  // Перехід на іншу сторінку вже відкриває нову версію.
+  await page.getByRole("dialog").getByRole("button", { name: "Закрити" }).click();
+  const reloaded = page.waitForEvent("request", isDocument);
+  await page.getByRole("link", { name: "Товари", exact: true }).click();
+  expect(new URL((await reloaded).url()).pathname).toBe("/products");
+});
+
+test("каса відкрита цілий день: нову версію вона отримує між двома продажами", async ({ page, shop }) => {
+  await shop.product({ name: "Кава мелена" });
+  await page.clock.install();
+  await open(page, "/sale");
+  await deploy(page);
+  await addToCart(page, "Кава мелена");
+  await openCheckout(page);
+  await confirmButton(page).click();
+  await expect(receipt(page)).toBeVisible();
+  await page.waitForTimeout(800);
+  await receipt(page).getByRole("button", { name: "Новий продаж" }).click();
+  await expect(receipt(page)).toBeHidden();
+  const reloaded = page.waitForEvent("request", isDocument);
+  await comeBack(page);
+  expect(new URL((await reloaded).url()).pathname).toBe("/sale");
 });
 
 test("після виходу назад у застосунок не повернутися навіть кнопкою «Назад»", async ({ page, shop }) => {

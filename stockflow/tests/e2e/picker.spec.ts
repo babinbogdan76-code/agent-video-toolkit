@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, open, test } from "./support/fixtures";
+import { openKeyboard } from "./support/page-checks";
 import { suggestions } from "./support/pick";
 import { productSearch } from "./support/sale";
 
@@ -92,14 +93,9 @@ test("клавіатура не закриває підказки: поле пі
   for (let index = 1; index <= 8; index += 1) await shop.product({ name: `Миска ${index}` });
   await open(page, "/stock/operation?type=WRITE_OFF");
   const field = page.getByRole("combobox", { name: "Знайти товар і додати" });
-  // Емулятор не має клавіатури. На iPhone вона забирає нижню частину вікна, і браузер повідомляє про це так само.
   const keyboard = 282;
   await field.focus();
-  await page.evaluate((height) => {
-    const viewport = window.visualViewport!;
-    Object.defineProperty(viewport, "height", { configurable: true, get: () => window.innerHeight - height });
-    viewport.dispatchEvent(new Event("resize"));
-  }, keyboard);
+  await openKeyboard(page, keyboard);
   const visible = page.viewportSize()!.height - keyboard;
   await expect(options(page)).toHaveCount(8);
   await expect(async () => {

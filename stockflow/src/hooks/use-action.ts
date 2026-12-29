@@ -7,6 +7,7 @@ import type { DELETE as CancelRoute, GET as StatusRoute } from "@/app/api/operat
 import { ApiError, type ApiMethod, NoResponseError, api, isSessionExpired, messageOf } from "@/lib/api";
 import { readDevice, writeDevice } from "@/lib/device";
 import { newId } from "@/lib/id";
+import { noteSaved } from "@/lib/unsaved";
 import type { ApiBody, ApiResult } from "@/server/api/route";
 
 interface Attempt<H> {
@@ -140,6 +141,7 @@ export function useAction<H>(method: ApiMethod, url: string, options: ActionOpti
       try {
         const result = await work();
         remember(null);
+        noteSaved();
         setUncertain(false);
         const { success, onSuccess, leave, refresh = true } = latest.current;
         if (success) toast.success(typeof success === "function" ? success(result) : success);

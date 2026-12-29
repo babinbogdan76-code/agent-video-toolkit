@@ -377,7 +377,7 @@ async function fullShop(): Promise<{ shop: Shop; ids: Ids }> {
     headers: { "content-type": "image/png" },
   });
   expect(photo.ok(), await photo.text()).toBe(true);
-  const warehouse = (await shop.call("POST", "/api/warehouses", { name: "Другий", address: "" })).id;
+  const warehouse = await shop.warehouse("Другий");
   const order = (
     await shop.call("POST", "/api/purchases", {
       ...purchase({ supplier: supplierId, warehouse: shop.warehouseId, variant: item.variantId }),

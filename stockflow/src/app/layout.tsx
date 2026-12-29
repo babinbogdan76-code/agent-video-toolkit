@@ -8,6 +8,7 @@ import { ThemeSync } from "@/components/shell/theme-sync";
 import { Toaster } from "@/components/ui/toaster";
 import { startScript } from "@/lib/start-script";
 import { themeScript } from "@/lib/theme";
+import { appVersion } from "@/server/version";
 
 export const metadata: Metadata = {
   title: { default: "StockFlow", template: "%s | StockFlow" },
@@ -36,7 +37,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="uk" className={fixel.variable} suppressHydrationWarning>
+    <html lang="uk" className={fixel.variable} data-version={appVersion()} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}

@@ -110,7 +110,7 @@ export function IntegrityCheck({ owner, timezone }: { owner: boolean; timezone: 
                 method="POST"
                 url="/api/settings/integrity"
                 title="Відновити залишки з журналу?"
-                description={`Залишки ${formatCount(report.stock.length, POSITIONS_FORMS)} буде перераховано за журналом рухів. Сам журнал не зміниться, а дію буде записано в журнал дій.`}
+                description={`Залишки ${formatCount(report.stock.length, ["позиції", "позицій", "позицій"])} буде перераховано за журналом рухів. Сам журнал не зміниться, а дію буде записано в журнал дій.`}
                 confirmLabel="Відновити"
                 success={(result) => `Відновлено: ${formatCount(result.fixed, POSITIONS_FORMS)}`}
                 onSuccess={() => void check.run()}

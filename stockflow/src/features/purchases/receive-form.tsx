@@ -23,7 +23,7 @@ import { showProblem, useAction } from "@/hooks/use-action";
 import { useDraft } from "@/hooks/use-draft";
 import { dec, sum } from "@/lib/decimal";
 import { DEVICE_PREFIX } from "@/lib/device";
-import { POSITIONS_FORMS, formatCount, formatQuantity } from "@/lib/format";
+import { POSITIONS_OBJECT_FORMS, formatCount, formatQuantity } from "@/lib/format";
 import { receiveSchema } from "@/lib/schemas/purchases";
 import { UNIT_INFO, type Unit } from "@/lib/units";
 
@@ -229,7 +229,7 @@ export function ReceiveForm({ purchase, items, warehouses }: ReceiveFormProps) {
               ? "Вкажіть, скільки товару приїхало."
               : complete
                 ? "Приїхало все, закупівля завершиться."
-                : `Буде оприбутковано ${formatCount(lines.length, POSITIONS_FORMS)}, усього ${formatQuantity(sum(lines.map((item) => quantities[item.id] ?? "0")))} од. Решту можна отримати пізніше.`}
+                : `Буде оприбутковано ${formatCount(lines.length, POSITIONS_OBJECT_FORMS)}, усього ${formatQuantity(sum(lines.map((item) => quantities[item.id] ?? "0")))} од. Решту можна отримати пізніше.`}
           </p>
         </Section>
       </Stack>

@@ -110,7 +110,7 @@ export default function Scanner({
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => event.preventDefault()}
-          className="fixed inset-0 z-70 flex flex-col bg-black text-white outline-none"
+          className="fixed inset-0 z-70 flex flex-col bg-black px-safe text-white outline-none"
         >
           <div className="flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
             <DialogPrimitive.Close

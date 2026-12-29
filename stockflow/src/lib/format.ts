@@ -90,6 +90,8 @@ export const PRODUCTS_FORMS = ["товар", "товари", "товарів"] a
 export const SALES_FORMS = ["чек", "чеки", "чеків"] as const;
 export const VARIANTS_FORMS = ["варіант", "варіанти", "варіантів"] as const;
 export const POSITIONS_FORMS = ["позиція", "позиції", "позицій"] as const;
+/** Кого, що: «пораховано 1 позицію». */
+export const POSITIONS_OBJECT_FORMS = ["позицію", "позиції", "позицій"] as const;
 export const DAYS_FORMS = ["день", "дні", "днів"] as const;
 
 const MONTHS = [

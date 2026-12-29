@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { today } from "../support/dates";
 import { expect, open, test } from "./support/fixtures";
 import { pickProduct } from "./support/pick";
 import { addToCart, confirmButton, openCheckout, receipt } from "./support/sale";
@@ -9,18 +8,6 @@ const count = async (shop: Shop, table: string): Promise<number> =>
   Number(
     (await query<{ count: string }>(`SELECT COUNT(*) FROM ${table} WHERE tenant_id = $1`, [shop.tenantId]))[0]!.count,
   );
-const supplier = async (shop: Shop): Promise<string> =>
-  (
-    await shop.call("POST", "/api/suppliers", {
-      name: "Гончарня",
-      contactName: "",
-      phone: "",
-      email: "",
-      address: "",
-      currency: "UAH",
-      notes: "",
-    })
-  ).id;
 const pick = (page: Page): Promise<void> => pickProduct(page, "Глечик");
 
 interface Form {
@@ -48,7 +35,7 @@ const FORMS: Form[] = [
   {
     name: "закупівля",
     fill: async (page, shop) => {
-      await supplier(shop);
+      await shop.supplier();
       await open(page, "/purchases/new");
       await page.getByLabel("Постачальник").selectOption({ label: "Гончарня" });
       await pick(page);
@@ -61,19 +48,7 @@ const FORMS: Form[] = [
   {
     name: "часткове отримання",
     fill: async (page, shop, jug) => {
-      const { id } = await shop.call("POST", "/api/purchases", {
-        supplierId: await supplier(shop),
-        warehouseId: shop.warehouseId,
-        orderDate: today(),
-        expectedDate: "",
-        currency: "UAH",
-        exchangeRate: "1",
-        allocationMethod: "BY_VALUE",
-        comment: "",
-        items: [{ variantId: jug.variantId, quantity: "10", unitPrice: "60" }],
-        costs: [],
-        place: true,
-      });
+      const id = await shop.purchase(jug);
       await open(page, `/purchases/${id}/receive`);
       await page.getByRole("textbox", { name: "Отримано: Глечик" }).fill("4");
     },

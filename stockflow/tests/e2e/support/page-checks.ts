@@ -1,5 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { ElementHandle, Page } from "@playwright/test";
+
+declare global {
+  interface Window {
+    /** Чекає два кадри: після них видно, що застосунок зробив у відповідь на подію. */
+    nextFrames: () => Promise<void>;
+  }
+}
 
 /** Вміст, ширший за екран: на телефоні сторінка не повинна прокручуватися вбік. Графікам дається час перемалюватися. */
 export const overflow = (page: Page): Promise<string | null> =>
@@ -137,6 +144,106 @@ export const overlappingText = (page: Page): Promise<string[]> =>
       }
     return [...found];
   });
+
+/** Екранна клавіатура. Емулятор її не має, а iPhone повідомляє про неї саме так: видима частина вікна меншає. */
+export const openKeyboard = (page: Page, height: number): Promise<void> =>
+  page.evaluate((height) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", { configurable: true, get: () => window.innerHeight - height });
+    viewport.dispatchEvent(new Event("resize"));
+  }, height);
+
+/** Поля з текстом, дрібнішим за 16 пікселів: торкнувшись такого, Safari на iPhone збільшує всю сторінку. */
+export const zoomingFields = (page: Page): Promise<string[]> =>
+  page
+    .locator("input:not([type=checkbox], [type=radio], [type=file]), select, textarea")
+    .filter({ visible: true })
+    .evaluateAll((fields) =>
+      fields
+        .filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
+        .map((field) => `«${field.getAttribute("aria-label") ?? field.id}»: ${getComputedStyle(field).fontSize}`),
+    );
+
+/**
+ * Поля, яких не видно, коли в них пишуть. Перед дотиком поле стоїть у найгіршому місці: одразу над майбутньою
+ * клавіатурою, де браузер вважає його видимим, а панель дій могла б його закрити.
+ */
+export async function hiddenFields(page: Page, keyboard: number, within = "main"): Promise<string[]> {
+  const fields = page
+    .locator(within)
+    .locator("input:not([type=checkbox], [type=radio], [type=file], [type=date], [readonly]), textarea")
+    .filter({ visible: true });
+  // Застосунок відповідає на зміну клавіатури в наступному кадрі. Лік кадрами не залежить від швидкості комп'ютера.
+  await page.evaluate(() => {
+    window.nextFrames = () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  const hidden: string[] = [];
+  for (const field of (await fields.elementHandles()) as ElementHandle<HTMLInputElement>[]) {
+    await field.evaluate(async (element, keyboard) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      await window.nextFrames();
+      if (element.closest("[role=dialog]")) element.scrollIntoView({ block: "end" });
+      else window.scrollBy(0, element.getBoundingClientRect().top - (window.innerHeight - keyboard - 60));
+      element.focus({ preventScroll: true });
+    }, keyboard);
+    await openKeyboard(page, keyboard);
+    const problem = await field.evaluate(async (element, keyboard) => {
+      let place = "";
+      // Поле може ще їхати на своє місце: пів секунди людина цього й не помітить.
+      for (const deadline = performance.now() + 500; ;) {
+        await window.nextFrames();
+        if (!element.isConnected) return null;
+        const { left, top, bottom, width } = element.getBoundingClientRect();
+        // Високе поле для нотаток може виходити за край: має бути видно його початок.
+        const end = Math.min(bottom, top + 44);
+        const above = document.elementFromPoint(left + Math.min(width / 2, 60), (top + end) / 2);
+        const seen = top >= 0 && end <= window.innerHeight - keyboard + 1 && above?.parentElement?.contains(element);
+        if (seen) return null;
+        place = `${Math.round(top)}…${Math.round(end)}, видно до ${window.innerHeight - keyboard}`;
+        if (performance.now() > deadline) break;
+      }
+      return `«${element.getAttribute("aria-label") ?? element.labels?.[0]?.textContent}» ${place}`;
+    }, keyboard);
+    if (problem) hidden.push(problem);
+    await openKeyboard(page, 0);
+  }
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  return hidden;
+}
+
+/** Телефон боком: текст і кнопки, які зайшли на місце вирізу камери чи заокруглених кутів. */
+export const underCutout = (page: Page, cutout: number): Promise<string[]> =>
+  page.evaluate((cutout) => {
+    const found = new Set<string>();
+    const outside = ({ left, right, top, bottom, width }: DOMRect): boolean =>
+      width > 2 &&
+      bottom > 0 &&
+      top < window.innerHeight &&
+      ((left < cutout - 1 && right > 0) || (right > window.innerWidth - cutout + 1 && left < window.innerWidth));
+    const scrolls = (element: Element): boolean => {
+      for (let box: Element | null = element; box; box = box.parentElement) {
+        const { overflowX, clipPath } = getComputedStyle(box);
+        if (overflowX === "auto" || overflowX === "scroll" || clipPath !== "none") {
+          const { left, right } = box.getBoundingClientRect();
+          return clipPath !== "none" || (left >= cutout - 1 && right <= window.innerWidth - cutout + 1);
+        }
+      }
+      return false;
+    };
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (texts.nextNode()) {
+      const node = texts.currentNode;
+      if (!node.nodeValue?.trim() || !node.parentElement?.checkVisibility() || scrolls(node.parentElement)) continue;
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(outside)) found.add(`«${node.nodeValue.trim().slice(0, 30)}»`);
+    }
+    for (const element of document.querySelectorAll("a, button, input, select, textarea"))
+      if (element.checkVisibility() && !scrolls(element) && outside(element.getBoundingClientRect()))
+        found.add(`<${element.tagName.toLowerCase()}> ${element.getAttribute("aria-label") ?? element.textContent}`);
+    return [...found];
+  }, cutout);
 
 /**
  * Таблиця, яку доводиться прокручувати вбік: другорядні стовпці мають ховатися раніше. Той самий текст на іншому

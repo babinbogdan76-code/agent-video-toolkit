@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 
+/** Якщо видима частина вікна менша хоча б на стільки, це клавіатура, а не панель браузера. */
+export const KEYBOARD_MIN = 120;
+
 const TEXT_INPUTS = new Set(["text", "search", "email", "password", "tel", "url", "number", ""]);
 const opensKeyboard = (element: Element | null): boolean =>
   element instanceof HTMLTextAreaElement ||
@@ -14,6 +17,9 @@ const opensKeyboard = (element: Element | null): boolean =>
  *
  * Натискання на кнопку забирає фокус із поля, і панель опускається. Доки палець на екрані, вона мусить стояти на місці:
  * інакше кнопка втекла б з-під нього, а натискання зникло б.
+ *
+ * Safari показує поле над клавіатурою, але не знає про панель, яка туди щойно піднялася. Тому поле, яке опинилося під
+ * нею або за краєм нижчого вікна, прокручується назад у видиму частину: її межі задає scroll-padding у стилях.
  */
 export function KeyboardInset() {
   useEffect(() => {
@@ -22,6 +28,17 @@ export function KeyboardInset() {
     const touch = window.matchMedia("(pointer: coarse)");
     let frame = 0;
     let pressed = false;
+    let revealed: Element | null = null;
+    let height = 0;
+    const reveal = (field: Element | null): void => {
+      // Лише коли змінилася клавіатура або поле: сторінку, яку людина прокрутила сама, рухати не можна.
+      const same = field === revealed && viewport?.height === height;
+      revealed = field;
+      height = viewport?.height ?? 0;
+      if (same || !field || height > window.innerHeight - KEYBOARD_MIN) return;
+      // Пошук товару стає під шапку сам (ProductPicker).
+      if (field.getAttribute("role") !== "combobox") field.scrollIntoView({ block: "nearest" });
+    };
     const update = (): void => {
       cancelAnimationFrame(frame);
       if (pressed) return;
@@ -34,6 +51,7 @@ export function KeyboardInset() {
         root.style.setProperty("--keyboard", `${inset}px`);
         if (open && viewport) root.style.setProperty("--visible", `${Math.round(viewport.height)}px`);
         else root.style.removeProperty("--visible");
+        reveal(open ? document.activeElement : null);
       });
     };
     const press = (): void => {
