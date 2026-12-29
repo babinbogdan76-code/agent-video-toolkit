@@ -173,6 +173,22 @@ describe("інвентаризація", () => {
     await expect(start(ctx, empty.id)).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
+  it("після підрахунку продали більше, ніж нарахували: застосунок просить порахувати цей товар ще раз", async () => {
+    const ctx = await createOrg();
+    const { variantId } = await addProduct(ctx, { name: "Кава", quantity: "10", price: "100" });
+    const { id } = await start(ctx);
+    await count(ctx, id, variantId, "3");
+    await sell(ctx, [{ variantId, quantity: "5" }], "500");
+    await expect(applyInventory(ctx, id, key())).rejects.toMatchObject({
+      code: "INSUFFICIENT_STOCK",
+      message: "Порахуйте ще раз: «Кава». Після підрахунку товару вибуло більше, ніж було пораховано.",
+    });
+    expect((await stockOf(ctx, variantId)).quantity).toBe("5");
+    await count(ctx, id, variantId, "4");
+    await applyInventory(ctx, id, key());
+    expect((await stockOf(ctx, variantId)).quantity).toBe("4");
+  });
+
   it("менеджер рахує, але підтвердити не може; два підтвердження не застосуються двічі", async () => {
     const owner = await createOrg();
     const { variantId } = await addProduct(owner, { quantity: "10" });

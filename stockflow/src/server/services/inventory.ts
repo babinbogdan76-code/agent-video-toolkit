@@ -12,9 +12,9 @@ import { type Tx, withTenant } from "@/server/db/tenant";
 import { AppError, conflict, invalid, notFound } from "@/server/errors";
 import { once } from "@/server/idempotency";
 import { matchesSearch } from "@/server/repositories/catalog";
-import { notify } from "@/server/services/notifications";
+import { namesAndMore, notify } from "@/server/services/notifications";
 import { nextNumber } from "@/server/services/numbers";
-import { applyStock, assertQuantityFitsUnit, assertWarehouse } from "@/server/services/stock";
+import { type Shortage, applyStock, assertQuantityFitsUnit, assertWarehouse } from "@/server/services/stock";
 
 export const INVENTORY_PAGE_SIZE = 50;
 
@@ -208,6 +208,17 @@ const summarySql = (tenantId: string, id: string): Prisma.Sql => Prisma.sql`
     COALESCE(SUM(ROUND((i.expected_quantity - i.counted_quantity) * i.unit_cost, 4)) FILTER (WHERE i.counted_quantity < i.expected_quantity), 0) AS shortage_value
   FROM inventory_items i WHERE i.tenant_id = ${tenantId}::uuid AND i.count_id = ${id}::uuid`;
 
+/** Товару вибуло більше, ніж його нарахували, отже число застаріло. «Є 5, потрібно 24» цього не пояснило б. */
+function recount(error: unknown): never {
+  if (!(error instanceof AppError) || error.code !== "INSUFFICIENT_STOCK") throw error;
+  const names = (error.extra.details as Shortage[]).map(({ name }) => `«${name}»`);
+  throw new AppError(
+    error.code,
+    `Порахуйте ще раз: ${namesAndMore(names, names.length)}. Після підрахунку товару вибуло більше, ніж було пораховано.`,
+    error.extra,
+  );
+}
+
 /** Застосовує різницю до залишків. Непораховані товари лишаються без змін. */
 export async function applyInventory(ctx: RequestContext, id: string, operationKey: string) {
   assertCan(ctx, "inventory.approve");
@@ -233,7 +244,7 @@ export async function applyInventory(ctx: RequestContext, id: string, operationK
             quantity: dec(item.countedQuantity).minus(dec(item.expectedQuantity)),
             reason: `Інвентаризація ${count.number}`,
           })),
-        );
+        ).catch(recount);
         for (const [index, line] of applied.entries()) {
           const value = line.quantity.isNegative() ? line.cost.negated() : line.cost;
           await tx.inventoryItem.update({

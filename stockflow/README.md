@@ -63,7 +63,7 @@ npm run dev          # http://localhost:3000
 | Команда | Що перевіряє | Що потрібно |
 |---|---|---|
 | `npm run test:unit` | розрахунки, пошук, міграції, опис Railway | нічого |
-| `npm run test:integration` | закупівлі, продажі, повернення, права, ізоляція організацій, одночасні операції, копії | PostgreSQL і `pg_dump` тієї ж версії або Docker |
+| `npm run test:integration` | закупівлі, продажі, повернення, права, ізоляція організацій, одночасні операції, звірка обліку, копії | PostgreSQL і `pg_dump` тієї ж версії або Docker |
 | `npm run build && npm run test:e2e` | сценарії в браузері на телефоні та комп'ютері; на кожній сторінці доступність, вміст на вузькому екрані та дія кожної кнопки | PostgreSQL, Chromium (`npx playwright install chromium`) |
 | `E2E_SAFARI=1 npm run test:e2e -- --project=safari` | ті самі сценарії на рушії Safari | WebKit (`npx playwright install webkit`) |
 | `npm run build && npm run test:performance` | швидкість на великій базі | PostgreSQL |
@@ -73,6 +73,15 @@ npm run dev          # http://localhost:3000
 задають змінні `TEST_DATABASE_URL`, `E2E_DATABASE_URL` і `PERF_DATABASE_URL`.
 
 Усе це, крім вимірювання швидкості, GitHub Actions виконує на кожну зміну.
+
+Облік звіряється ще й з незалежним розрахунком: `tests/integration/ledger.test.ts` виконує довгі випадкові
+послідовності продажів, повернень, закупівель, переміщень та інвентаризацій і веде поруч той самий склад окремо від коду
+застосунку. Кількість і вартість мають збігатися після кожної операції, а наприкінці ще й прибуток, рух грошей і борг
+постачальникам. Після змін у собівартості варто запустити довшу перевірку:
+
+```bash
+LEDGER_FROM=100 LEDGER_RUNS=20 LEDGER_STEPS=120 npx vitest run tests/integration/ledger.test.ts
+```
 
 ## Структура
 
@@ -88,7 +97,7 @@ tests              unit, integration, e2e, performance
 .railway           опис інфраструктури Railway
 ```
 
-Зміни в залишках виконує одна функція, `applyStockChange`, а кожен запит до даних організації йде через
+Зміни в залишках виконує одна функція, `applyStock`, а кожен запит до даних організації йде через
 `withTenant()`. Докладніше: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Швидкодія
