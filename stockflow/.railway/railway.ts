@@ -60,6 +60,8 @@ export default defineRailway((ctx) => {
       sleepApplication: !production,
     },
     env: {
+      // Заданий явно, бо той самий порт потрібен застосунку, перевірці готовності й домену.
+      PORT: "3000",
       // Приватна адреса бази: з інтернету вона недоступна. Адресу з обмеженим логіном власник задає сам, бо в ній пароль.
       DATABASE_URL: LIMITED_LOGIN ? preserve() : database.env.DATABASE_URL,
       ...(LIMITED_LOGIN && { MIGRATION_DATABASE_URL: database.env.DATABASE_URL }),

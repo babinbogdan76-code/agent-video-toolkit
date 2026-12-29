@@ -52,7 +52,20 @@ export const isReady = (checks: Readiness): boolean => checks.database === "ok" 
  */
 export function startGate(check: () => Promise<Readiness>): () => Promise<boolean> {
   let started = false;
-  return async () => (started ||= isReady(await check()));
+  let explained = false;
+  return async () => {
+    if (started) return true;
+    const checks = await check();
+    started = isReady(checks);
+    // Railway напише лише, що версія не пройшла перевірку. Причину власник знайде в журналі розгортання.
+    if (!started && !explained && checks.database === "ok") {
+      explained = true;
+      logger.warn(
+        "Застосунок чекає на міграції бази. Їх виконує Pre-deploy Command: node migrate/scripts/migrate.ts (RAILWAY_DEPLOYMENT.md)",
+      );
+    }
+    return started;
+  };
 }
 
 function withTimeout<T>(work: Promise<T>): Promise<T> {

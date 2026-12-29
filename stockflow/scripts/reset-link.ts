@@ -9,6 +9,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
+import { POSTGRES_URL_HINT, connectionProblem, isPostgresUrl } from "../src/server/db/url.ts";
 
 const LINK_MINUTES = 60;
 
@@ -18,10 +19,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 async function main(): Promise<number> {
   const email = process.argv[2]?.trim().toLowerCase();
   const { DATABASE_URL, APP_URL, RAILWAY_PUBLIC_DOMAIN, PORT } = process.env;
-  if (!email || !DATABASE_URL) {
-    console.error(email ? "Не вказано DATABASE_URL." : "Вкажіть email: npm run auth:reset-link -- адреса@example.com");
-    return 1;
-  }
+  if (!email) throw new Error("вкажіть email: npm run auth:reset-link -- адреса@example.com");
+  if (!isPostgresUrl(DATABASE_URL)) throw new Error(`DATABASE_URL: ${POSTGRES_URL_HINT}.`);
   const origin =
     APP_URL || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${PORT ?? 3000}`);
   const client = new pg.Client({
@@ -55,6 +54,6 @@ async function main(): Promise<number> {
 }
 
 process.exitCode = await main().catch((error: unknown) => {
-  console.error(`Посилання не створено: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Посилання не створено: ${connectionProblem(error)}`);
   return 1;
 });

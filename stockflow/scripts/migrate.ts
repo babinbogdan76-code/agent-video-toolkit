@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
+import { POSTGRES_URL_HINT, connectionProblem, isPostgresUrl } from "../src/server/db/url.ts";
 import { destructiveStatements, isTransactional } from "./lib/destructive-sql.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -30,7 +31,7 @@ if (existsSync(path.join(root, ".env"))) process.loadEnvFile(path.join(root, ".e
 /** На першому розгортанні база може ще запускатися, тому чекаємо на неї, а не падаємо відразу. */
 async function connect(url: string): Promise<pg.Client> {
   const deadline = Date.now() + WAIT_FOR_DATABASE_MS;
-  for (;;) {
+  for (let explained = ""; ;) {
     const client = new pg.Client({
       connectionString: url,
       connectionTimeoutMillis: 5_000,
@@ -40,10 +41,15 @@ async function connect(url: string): Promise<pg.Client> {
       await client.connect();
       return client;
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
       // Неправильний пароль або назва бази самі не виправляться.
-      if (/^(28|3D)/.test(code) || Date.now() > deadline) throw error;
-      console.warn("База ще не відповідає, пробуємо знову.");
+      if (/^(28|3D)/.test((error as { code?: string }).code ?? "")) throw error;
+      const problem = connectionProblem(error);
+      if (Date.now() > deadline)
+        throw new Error(
+          `база не відповіла за хвилину (${problem}). Перевірте, чи працює сервіс PostgreSQL і чи правильна адреса в DATABASE_URL.`,
+        );
+      if (problem !== explained) console.warn(`База ще не відповідає (${problem}). Чекаємо до хвилини.`);
+      explained = problem;
       await sleep(2_000);
     }
   }
@@ -103,16 +109,14 @@ async function rehearse(client: pg.Client, pending: Migration[]): Promise<string
 }
 
 async function main(): Promise<number> {
-  const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
-  if (!url) {
-    console.error("Не вказано DATABASE_URL.");
-    return 1;
-  }
-  const client = await connect(url);
+  const { DATABASE_URL = "", MIGRATION_DATABASE_URL } = process.env;
+  if (MIGRATION_DATABASE_URL && !isPostgresUrl(MIGRATION_DATABASE_URL))
+    throw new Error(`MIGRATION_DATABASE_URL: ${POSTGRES_URL_HINT}.`);
+  if (!isPostgresUrl(DATABASE_URL)) throw new Error(`DATABASE_URL: ${POSTGRES_URL_HINT}.`);
+  const client = await connect(MIGRATION_DATABASE_URL || DATABASE_URL);
   try {
     const status = await deploy(client);
-    if (status === 0 && process.env.MIGRATION_DATABASE_URL && process.env.DATABASE_URL)
-      await ensureLogin(client, process.env.DATABASE_URL);
+    if (status === 0 && MIGRATION_DATABASE_URL) await ensureLogin(client, DATABASE_URL);
     return status;
   } finally {
     await client.end();
@@ -216,6 +220,6 @@ async function deploy(client: pg.Client): Promise<number> {
 
 process.exitCode = await main().catch((error: unknown) => {
   // Рядок підключення з паролем у повідомленнях драйвера не трапляється, але стек журналу не потрібен.
-  console.error(`Міграції не виконано: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Міграції не виконано: ${connectionProblem(error)}`);
   return 1;
 });

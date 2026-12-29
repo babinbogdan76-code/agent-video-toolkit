@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createDump } from "../src/server/backup/dump.ts";
+import { POSTGRES_URL_HINT, connectionProblem, isPostgresUrl } from "../src/server/db/url.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const envFile = path.join(root, ".env");
@@ -16,10 +17,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 async function main(): Promise<number> {
   const url = process.env.BACKUP_DATABASE_URL || process.env.DATABASE_URL;
-  if (!url) {
-    console.error("Не вказано DATABASE_URL або BACKUP_DATABASE_URL.");
-    return 1;
-  }
+  if (!isPostgresUrl(url)) throw new Error(`BACKUP_DATABASE_URL або DATABASE_URL: ${POSTGRES_URL_HINT}.`);
   const directory = path.join(root, "backups");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = path.join(directory, `stockflow-${new Date().toISOString().slice(0, 19).replaceAll(":", "-")}.dump`);
@@ -34,6 +32,6 @@ async function main(): Promise<number> {
 }
 
 process.exitCode = await main().catch((error: unknown) => {
-  console.error(`Копію не створено: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Копію не створено: ${connectionProblem(error)}`);
   return 1;
 });

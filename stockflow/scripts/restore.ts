@@ -19,6 +19,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { type Manifest, compareWithManifest, serverMajor, sha256 } from "../src/server/backup/dump.ts";
 import { dockerAvailable, runPostgresTool } from "../src/server/backup/tools.ts";
+import { POSTGRES_URL_HINT, connectionProblem, isPostgresUrl } from "../src/server/db/url.ts";
 import { type Bucket, openBucket } from "../src/server/storage/bucket.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -170,6 +171,8 @@ async function main(): Promise<number> {
     console.error("Вкажіть копію: npm run db:restore -- latest або npm run db:restore -- backups/файл.dump");
     return 1;
   }
+  const given = process.env.RESTORE_DATABASE_URL;
+  if (given && !isPostgresUrl(given)) throw new Error(`RESTORE_DATABASE_URL: ${POSTGRES_URL_HINT}.`);
   const file = existsSync(name) ? path.resolve(name) : await download(name);
   const description = file.replace(/\.dump$/, ".json");
   if (!existsSync(description)) throw new Error(`Немає опису копії: ${description}`);
@@ -177,7 +180,6 @@ async function main(): Promise<number> {
   if ((await sha256(file)) !== manifest.sha256)
     throw new Error("Файл копії пошкоджено або опис належить іншій копії. Візьміть іншу.");
 
-  const given = process.env.RESTORE_DATABASE_URL;
   const target: Target = given ? { url: given, remove: () => {} } : temporaryServer(manifest.postgres);
   try {
     const problems = await restore(file, manifest, target.url);
@@ -201,6 +203,6 @@ async function main(): Promise<number> {
 }
 
 process.exitCode = await main().catch((error: unknown) => {
-  console.error(`Не відновлено: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`Не відновлено: ${connectionProblem(error)}`);
   return 1;
 });

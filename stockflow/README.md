@@ -50,7 +50,7 @@ npm run dev          # http://localhost:3000
 | Команда | Що робить |
 |---|---|
 | `npm run dev` | режим розробки |
-| `npm run build`, `npm start` | робоча збірка і її запуск |
+| `npm run build`, `npm start` | робоча збірка і її запуск. У `.env` потрібна `APP_URL=http://localhost:3000` |
 | `npm run lint`, `npm run typecheck`, `npm run format` | ESLint, перевірка типів, форматування |
 | `npm run db:migrate` | нова міграція після зміни `prisma/schema.prisma` |
 | `npm run db:deploy` | застосувати міграції, як на Railway: з репетицією і захистом від видалення даних |

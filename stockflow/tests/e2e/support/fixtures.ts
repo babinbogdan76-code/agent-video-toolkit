@@ -90,6 +90,8 @@ export const guest = base.extend({
     const problems = watch(page);
     const report = await trail(page);
     await provide(page);
+    // Перехоплений запит може ще бути в дорозі. Завершений тест на нього не чекає, і підмінена відповідь уже нікому не потрібна.
+    if (!page.isClosed()) await page.unrouteAll({ behavior: "ignoreErrors" });
     if (testInfo.status !== testInfo.expectedStatus) console.log(`Слід «${testInfo.title}»\n${await report()}`);
     expect(problems, "помилки на сторінці").toEqual([]);
   },

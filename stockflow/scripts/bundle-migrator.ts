@@ -62,6 +62,7 @@ const FILES = [
   "scripts/restore.ts",
   "src/server/backup/dump.ts",
   "src/server/backup/tools.ts",
+  "src/server/db/url.ts",
   "src/server/storage/bucket.ts",
 ];
 for (const file of FILES) cpSync(path.join(root, file), path.join(target, file), { recursive: true });

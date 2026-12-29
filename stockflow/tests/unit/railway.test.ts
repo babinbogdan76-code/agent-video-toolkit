@@ -69,6 +69,24 @@ describe("опис інфраструктури Railway", () => {
   it("усі змінні з опису відомі застосунку", async () => {
     const { web } = await define("production");
     const example = readFileSync(".env.example", "utf8");
-    for (const name of Object.keys(web.variables!)) expect(example, name).toMatch(new RegExp(`^${name}=`, "m"));
+    for (const name of Object.keys(web.variables!)) expect(example, name).toMatch(new RegExp(`^(# )?${name}=`, "m"));
+  });
+
+  it("інструкція для панелі задає ті самі змінні й команди, що й файл", async () => {
+    const { web } = await define("production");
+    const guide = readFileSync("RAILWAY_DEPLOYMENT.md", "utf8");
+    const editor = /Raw Editor\*\*:\n\n```\n(.*?)```/s.exec(guide)![1]!;
+    expect(editor.match(/^\w+(?==)/gm)!.sort()).toEqual(Object.keys(web.variables!).sort());
+    const port = /^PORT=(\d+)$/m.exec(editor)![1];
+    expect(JSON.stringify(web.variables!.PORT)).toContain(`"${port}"`);
+    expect(guide, "той самий порт для домену").toContain(`Якщо Railway запитає порт, впишіть \`${port}\``);
+    const { preDeployCommand, healthcheckPath, healthcheckTimeout, restartPolicyMaxRetries } = web.deploy!;
+    for (const [field, value] of [
+      ["Pre-deploy Command", `\`${preDeployCommand![0]}\``],
+      ["Healthcheck Path", `\`${healthcheckPath}\``],
+      ["Healthcheck Timeout", `\`${healthcheckTimeout}\``],
+      ["Restart Policy", `On Failure, ${restartPolicyMaxRetries} спроб`],
+    ])
+      expect(guide).toContain(`| ${field} | ${value} |`);
   });
 });

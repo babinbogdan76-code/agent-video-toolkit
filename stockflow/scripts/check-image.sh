@@ -11,7 +11,7 @@ port="${CHECK_PORT:-3900}"
 secret="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
 work="$(mktemp -d)"
 cleanup() {
-  docker rm -f "$name-db" "$name-app" > /dev/null 2>&1 || true
+  docker rm -f "$name-db" "$name-app" "$name-wrong" > /dev/null 2>&1 || true
   docker network rm "$name" > /dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -22,15 +22,33 @@ docker network create "$name" > /dev/null
 docker run -d --name "$name-db" --network "$name" --network-alias db -e POSTGRES_PASSWORD=postgres "$postgres" > /dev/null
 settings=(-e DATABASE_URL=postgresql://postgres:postgres@db:5432/postgres -e BETTER_AUTH_SECRET="$secret" -e APP_URL="http://localhost:$port" -e PORT=8080)
 
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://localhost:$port$1"; }
+launch() {
+  docker rm -f "$name-app" > /dev/null 2>&1 || true
+  docker run -d --name "$name-app" --network "$name" --memory 1g --memory-swap 1g -p "$port:8080" "${settings[@]}" "$image" > /dev/null
+}
+
+# Помилки першого запуску: власник бачить лише журнал, тому причина має бути в ньому.
+status=0
+wrong="$(timeout 30 docker run --rm --name "$name-wrong" -e DATABASE_URL= -e BETTER_AUTH_SECRET="$secret" -e APP_URL=oblik.example.com "$image" 2>&1)" || status=$?
+[ "$status" = 1 ] || fail "з неправильними змінними застосунок мав зупинитися сам із кодом 1, а не $status"
+grep -q "DATABASE_URL: " <<< "$wrong" && grep -q "APP_URL: " <<< "$wrong" || fail "журнал не називає неправильних змінних: $wrong"
+launch
+for _ in $(seq 1 60); do
+  [ "$(code /api/health)" != 200 ] || fail "версія без міграцій прийняла користувачів"
+  docker logs "$name-app" 2>&1 | grep "чекає на міграції" > /dev/null && break
+  sleep 0.5
+done
+docker logs "$name-app" 2>&1 | grep "чекає на міграції" > /dev/null || fail "журнал не пояснює, що бракує міграцій"
+echo "Без міграцій або з неправильними змінними версія не запускається, журнал пояснює причину."
+
 # Railway запускає Pre-deploy Command в окремому контейнері з того самого образу.
 docker run --rm --network "$name" "${settings[@]}" "$image" node migrate/scripts/migrate.ts
 echo "Міграції застосовано."
 
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://localhost:$port$1"; }
 # Як і Railway, чекаємо на успішну відповідь /api/health.
 start() {
-  docker rm -f "$name-app" > /dev/null 2>&1 || true
-  docker run -d --name "$name-app" --network "$name" --memory 1g --memory-swap 1g -p "$port:8080" "${settings[@]}" "$image" > /dev/null
+  launch
   for _ in $(seq 1 60); do
     [ "$(code /api/health)" = 200 ] && return
     sleep 0.5

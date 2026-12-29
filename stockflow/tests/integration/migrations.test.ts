@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { type Readiness, checkReadiness, startGate } from "@/server/readiness";
 import { TEST_DATABASE_URL } from "./support/database";
@@ -61,9 +61,15 @@ describe("міграції production", () => {
   });
 
   it("порожня база стає готовою лише після міграцій, повторний запуск нічого не змінює", async () => {
+    const journal = vi.spyOn(console, "warn").mockImplementation(() => {});
     const hasStarted = startGate(() => checkReadiness(client, LAST));
     expect(await checkReadiness(client, LAST)).toEqual({ database: "ok", migrations: "pending" });
     expect(await hasStarted(), "нова версія не отримує користувачів до міграцій").toBe(false);
+    expect(await hasStarted()).toBe(false);
+    expect(journal.mock.calls.flat(), "причина в журналі названа один раз").toEqual([
+      expect.stringMatching(/чекає на міграції.*Pre-deploy Command: node migrate\/scripts\/migrate\.ts/),
+    ]);
+    journal.mockRestore();
     expect(migrate()).toMatchObject({ status: 0 });
     expect(await checkReadiness(client, LAST)).toEqual({ database: "ok", migrations: "ok" });
     expect(await hasStarted()).toBe(true);
@@ -141,6 +147,28 @@ describe("міграції production", () => {
     );
     expect(migrate()).toMatchObject({ status: 0 });
     expect(await checkReadiness(client, broken)).toMatchObject({ migrations: "ok" });
+  });
+
+  it("помилка в посиланні на базу пояснюється відразу в кожному сценарії", () => {
+    const link = "${{Postgres.DATABASE_URL}}";
+    const hint = "потрібна адреса PostgreSQL. На Railway це посилання ${{Postgres.DATABASE_URL}}";
+    for (const url of ["", link])
+      expect(migrate({ DATABASE_URL: url })).toMatchObject({
+        status: 1,
+        output: expect.stringContaining(`DATABASE_URL: ${hint}`),
+      });
+    expect(migrate({ MIGRATION_DATABASE_URL: link })).toMatchObject({
+      status: 1,
+      output: expect.stringContaining(`MIGRATION_DATABASE_URL: ${hint}`),
+    });
+    expect(run(["scripts/restore.ts", "latest"], { RESTORE_DATABASE_URL: link })).toMatchObject({
+      status: 1,
+      output: expect.stringContaining(`RESTORE_DATABASE_URL: ${hint}`),
+    });
+    expect(run(["scripts/reset-link.ts", "a@example.com"], { DATABASE_URL: link })).toMatchObject({
+      status: 1,
+      output: expect.stringContaining(`DATABASE_URL: ${hint}`),
+    });
   });
 
   it("неправильний пароль до бази зупиняє міграції відразу і не потрапляє в журнал", () => {

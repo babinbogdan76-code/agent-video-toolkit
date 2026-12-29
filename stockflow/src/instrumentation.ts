@@ -1,10 +1,10 @@
 import type { Instrumentation } from "next";
 
-/** Неправильні змінні середовища зупиняють запуск одразу, а не під час першого запиту користувача. */
+/** Неправильні змінні середовища зупиняють запуск відразу, а не під час першого запиту користувача. */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { env } = await import("@/server/env");
-  env();
+  const { requireEnv } = await import("@/server/env");
+  requireEnv();
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
